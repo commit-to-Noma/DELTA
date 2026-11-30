@@ -59,7 +59,7 @@ describe('Upgrade 4: governance settings + seed', () => {
   it('seed searches before creating and reuses existing', async () => {
     __resetInMemoryStore();
     let created = 0;
-    const client = { requestJira: async (url: string) => { if (url.includes('/search/')) return { issues: created ? [{ key: 'PLAT-9' }] : [] }; created++; return { key: 'PLAT-9' }; } };
+    const client = { requestJira: async (url: string) => { if (url.includes('/search/')) return { issues: created ? [{ key: 'PLAT-9' }] : [] }; if (url.includes('/project/')) return { issueTypes: [{ name: 'Task' }] }; created++; return { key: 'PLAT-9' }; } };
     const ctx = { extension: { project: { key: 'PLAT' } } };
     expect((await createSampleFloodIncident({}, { customJiraClient: client, context: ctx })).status).toBe('CREATED');
     expect((await createSampleFloodIncident({}, { customJiraClient: client, context: ctx })).status).toBe('EXISTING');

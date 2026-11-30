@@ -23,6 +23,7 @@ import {
   AUTHORIZATION_POLICY_NAME
 } from './authPolicy.js';
 import { resolveProjectForRecord, assertProjectBinding } from './projectContext.js';
+import { resolveIssueTypeName } from './issueTypeResolver.js';
 
 function buildIssueBrowseUrl(created) {
   if (!created?.key) return null;
@@ -435,7 +436,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     initiatedBy: authenticatedCaller
   });
 
-  const issueTypeName = dispatchOrder.issueType || 'Task';
+  const issueTypeName = await resolveIssueTypeName(projectKey, { customJiraClient: customJiraClient || null, preferred: dispatchOrder.issueType || 'Task' });
   const summary = dispatchOrder.summary ||
     `FIELD DISPATCH: ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} [${decision.decisionId}]`;
 

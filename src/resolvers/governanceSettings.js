@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import { getStorageClient } from './decisionStorage.js';
 import { resolveTrustedProject, projectKeyFromIssueKey } from './projectContext.js';
+import { resolveIssueTypeName } from './issueTypeResolver.js';
 
 export const GOVERNANCE_SETTINGS_KEY = 'governance:settings';
 export const DEFAULT_GOVERNANCE_SETTINGS = { commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true };
@@ -22,7 +23,8 @@ function hasForgeRuntime() { return typeof globalThis !== 'undefined' && (typeof
   else return { success: false, status: 'OFFLINE_NO_FORGE_RUNTIME', message: 'Sample incident creation requires the Forge runtime.' };
   if (existing.length) return { success: true, status: 'EXISTING', issueKey: existing[0].key, projectKey };
   const settings = (await getGovernanceSettings(options.storageOverride || null)).data;
-  const body = { fields: { project: { key: projectKey }, summary: '[DELTA Sample] Flood incident — Brookline culvert blockage', issuetype: { name: settings.dispatchIssueType || 'Task' }, labels: ['delta-sample', 'delta-flood'], description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sample flood incident created from DELTA Governance Settings for judge/demo validation. It should trigger the DELTA proactive summary and can be used for the workflow-validator gate test. Screening context only.' }] }] } } };
+  const sampleIssueType = await resolveIssueTypeName(projectKey, { customJiraClient: options.customJiraClient || null, preferred: settings.dispatchIssueType || 'Task' });
+  const body = { fields: { project: { key: projectKey }, summary: '[DELTA Sample] Flood incident — Brookline culvert blockage', issuetype: { name: sampleIssueType }, labels: ['delta-sample', 'delta-flood'], description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Sample flood incident created from DELTA Governance Settings for judge/demo validation. It should trigger the DELTA proactive summary and can be used for the workflow-validator gate test. Screening context only.' }] }] } } };
   let created;
   if (options.customJiraClient?.requestJira) created = await options.customJiraClient.requestJira('/rest/api/3/issue', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   else { const resp = await api.asApp().requestJira(route`/rest/api/3/issue`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!resp.ok) return { success: false, status: `CREATE_FAILED_${resp.status}`, projectKey }; created = await resp.json(); }

@@ -89,3 +89,9 @@ Distribution (2026-11-28): Developer Console → delta-decision-engine → Distr
 - Production verification: `forge install list -e production` initially showed **zero** production installs (both sites were development). Installed production on `nomathembancube2005.atlassian.net` (Jira + Confluence, major v3, Up-to-date) — judge build now verified on a second site. `one-atlas` stays on development v5 for ongoing testing.
 - Gates: lint ✅, 262/262 tests ✅, build ✅, forge lint ✅ (0 issues).
 - Remaining: Phase 2 (rovo:skill + TWG curated-query spike + live external MCP), Phase 3 (Blocked→Linked→Unlocked evidence, Confluence page inspection, fresh-site edge cases), Week 3 (Devpost, Marketplace ticket, video).
+
+## 3-Week Hardening — Phase 2 + Phase 3 code (2026-11-30)
+
+- **Phase 2 deployed (development v5.3.0):** `rovo:skill` module added (`skills/delta-hydraulic-advisor/SKILL.md`, space-delimited `allowed-tools`, GET-only tools, `forge lint` clean) and attached to DELTA Hydraulic Advisor. TWG client upgraded to `requestTeamworkGraph` (`api.asUser()`, named `delta_TeamworkGraphSearch`, `json.errors` parsing, 25-row cap, exponential backoff) with honest `TWG_UNAVAILABLE` fallback. Stale `delta_*` names fixed in `mcp/SKILL.md`. Dev installs on one-atlas upgraded/up-to-date.
+- **Phase 3 code:** fresh-site issue-type fallback (`src/resolvers/issueTypeResolver.js`): dispatch + sample incident resolve a valid type from `/rest/api/3/project/<key>` (preference -> Task -> Incident -> Story -> first non-subtask), failing soft to the configured type. Tests: **269 passing** (+3 TWG/skill, +4 issue-type; one seed mock updated for the extra project lookup).
+- **Still manual (needs user/browser):** live external MCP client call, Blocked->Linked->Unlocked recording on PLAT-33511, Confluence EO page visual inspection, iframe visual pass, Marketplace ticket, demo video, Devpost submission.
