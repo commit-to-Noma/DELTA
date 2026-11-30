@@ -71,6 +71,7 @@ modules:
         - evaluate-interventions
         - get-decision-record
         - list-decision-records
+        - approve-plan-for-issue
         - query-teamwork-graph
         - query-facility-dependencies
         - query-related-context
@@ -101,6 +102,17 @@ modules:
       function: rovo-action-handler
       actionVerb: GET
       description: Lists recent immutable hydraulic mitigation decision records.
+    - key: approve-plan-for-issue
+      name: Approve Plan for Issue
+      function: rovo-action-handler
+      actionVerb: UPDATE
+      description: Records the approved Plan Gamma culvert-jetting decision in Forge KVS, links it to the given Jira issue so the DELTA workflow gate unlocks, and publishes the Confluence audit page.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to link the approved decision to (for example PLAT-33511)
     - key: query-teamwork-graph
       name: Query Teamwork Graph
       function: rovo-action-handler
