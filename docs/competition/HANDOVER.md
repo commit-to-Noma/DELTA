@@ -81,3 +81,11 @@ Target from the plan (243+ tests always green) is met and rising (253). To resum
 Production deploy (2026-11-28): `forge deploy -e production` ✅ (app v3.1.0 production versioning, "Runs on Atlassian" eligible) after local visual check of v5.2.0 dev build passed (zoom controls, quickstart, human hero, specs drawer present). Judge Sharing Link serves this build once Distribution status is Sharing (manual Developer Console step).
 
 Distribution (2026-11-28): Developer Console → delta-decision-engine → Distribution set to **Sharing with anyone** (Company: DELTA, support: GitHub Issues, Privacy: PRIVACY.md URL), Jira+Confluence selected, installation link generated (production v3.1.0, deployed Nov 28 2026 17:26 UTC). Test-install on nomathembancube2005.atlassian.net pending: console tab logged out before link copy/test — sign in at developer.atlassian.com/console, copy link from Distribution page, install once on that site to verify.
+
+## 3-Week Hardening — Phase 1 (2026-11-30)
+
+- Repo confirmed **PUBLIC** (`gh repo view`: visibility PUBLIC). Root cleaned: 7 internal docs moved to `docs/archive/` (root now only README.md + PRIVACY.md).
+- README front door: Codegeist 2026 Specialized Industries category, production Jira installation link, 3-step judge test, archive pointer.
+- Production verification: `forge install list -e production` initially showed **zero** production installs (both sites were development). Installed production on `nomathembancube2005.atlassian.net` (Jira + Confluence, major v3, Up-to-date) — judge build now verified on a second site. `one-atlas` stays on development v5 for ongoing testing.
+- Gates: lint ✅, 262/262 tests ✅, build ✅, forge lint ✅ (0 issues).
+- Remaining: Phase 2 (rovo:skill + TWG curated-query spike + live external MCP), Phase 3 (Blocked→Linked→Unlocked evidence, Confluence page inspection, fresh-site edge cases), Week 3 (Devpost, Marketplace ticket, video).
