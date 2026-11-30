@@ -204,6 +204,9 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(ok.nodes[0].name).toBe('Runbook');
     expect(TWG_OPERATION_NAME).toMatch(/^delta_.{4,}$/);
     expect(TWG_PAGE_SIZE).toBe(25);
+    const conn = parseTeamworkGraphResponse({ data: { atlassianUserRecentlyViewed: { edges: [{ node: { __typename: 'JiraWorkItem', id: 'ari:1', summary: 'Flood incident', status: { name: 'To Do' }, webUrl: 'https://x/browse/PLAT-1' } }] } } });
+    expect(conn.nodes).toHaveLength(1);
+    expect(conn.nodes[0]).toMatchObject({ type: 'JiraWorkItem', name: 'Flood incident', metadata: { url: 'https://x/browse/PLAT-1', summary: 'Status: To Do' } });
   });
 
   it('TEST-ROVO-12: fetchWithBackoff retries 429/5xx then succeeds', async () => {

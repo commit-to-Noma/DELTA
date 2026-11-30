@@ -445,7 +445,7 @@ resolver.define('queryTeamworkGraph', async (req) => {
   return result;
 });
 resolver.define('queryFacilityDrainageDependencies', async (req) => await queryFacilityDrainageDependencies(req?.payload?.facilityId || req?.facilityId, { context: req?.context }));
-resolver.define('queryRelatedContext', async (req) => { const projectKey = req?.context?.extension?.project?.key || null; const twg = await fetchTeamworkGraphContext({}); const rel = await fetchRelatedContext(projectKey, {}); return { success: true, nodes: [...twg.nodes, ...rel.nodes], liveStatus: `${twg.liveStatus}+${rel.liveStatus}` }; });
+resolver.define('queryRelatedContext', async (req) => { const projectKey = req?.context?.extension?.project?.key || null; const twg = await fetchTeamworkGraphContext({ context: req?.context }); const rel = await fetchRelatedContext(projectKey, { context: req?.context }); return { success: true, nodes: [...twg.nodes, ...rel.nodes], liveStatus: `${twg.liveStatus}+${rel.liveStatus}` }; });
 resolver.define('publishAuditToConfluence', async (req) => {
   const result = await publishAuditToConfluence(req?.payload || req, { context: req?.context });
   console.info('[DELTA] publishAuditToConfluence', { spaceKey: result?.spaceKey || null, success: result?.success === true, pageId: result?.pageId || null });
@@ -533,7 +533,7 @@ export async function handler(event, context) {
 
     case 'query-related-context':
     case 'queryRelatedContext': {
-      const twg = await fetchTeamworkGraphContext({}); const rel = await fetchRelatedContext(null, {}); return { success: true, nodes: [...twg.nodes, ...rel.nodes], liveStatus: `${twg.liveStatus}+${rel.liveStatus}` };
+      const twg = await fetchTeamworkGraphContext({ context: effectiveContext }); const rel = await fetchRelatedContext(null, { context: effectiveContext }); return { success: true, nodes: [...twg.nodes, ...rel.nodes], liveStatus: `${twg.liveStatus}+${rel.liveStatus}` };
     }
 
     case 'publish-audit-to-confluence':

@@ -28,9 +28,14 @@ export const TWG_PAGE_SIZE = 25;
 export function parseTeamworkGraphResponse(json) {
   if (!json || typeof json !== 'object') return { nodes: [], error: 'TWG_EMPTY_RESPONSE' };
   if (Array.isArray(json.errors) && json.errors.length) return { nodes: [], error: `TWG_GRAPHQL_ERROR: ${json.errors[0]?.message || 'unknown'}` };
-  const results = json?.data?.search?.results || [];
-  return { nodes: results.slice(0, TWG_PAGE_SIZE).map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.excerpt || null } })) };
+  const legacy = json?.data?.search?.results;
+  if (Array.isArray(legacy)) return { nodes: legacy.slice(0, TWG_PAGE_SIZE).map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.excerpt || null } })) };
+  const connection = Object.values(json?.data || {}).find((v) => v && Array.isArray(v.edges));
+  const items = (connection?.edges || []).map((e) => e?.node).filter(Boolean);
+  return { nodes: items.slice(0, TWG_PAGE_SIZE).map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.__typename || it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.title || it.summary || it.key || it.name || 'Related entity', metadata: { url: it.webUrl || it.url || null, source: 'teamwork-graph', summary: it.status?.name ? `Status: ${it.status.name}` : (it.excerpt || null) } })) };
 }
+
+export const TWG_CURATED_QUERY = `query ${TWG_OPERATION_NAME}($userId: ID!, $since: String!) { atlassianUserRecentlyViewed(userId: $userId, since: $since, first: ${TWG_PAGE_SIZE}) { edges { node { __typename ... on JiraWorkItem { id key summary status { name } webUrl } ... on ConfluencePage { id title webUrl } } } pageInfo { hasNextPage endCursor } } }`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -57,17 +62,18 @@ export async function fetchTeamworkGraphContext(options = {}) {
       return { nodes: items.map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.name || it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.summary || it.excerpt || null } })), liveStatus: 'LIVE_TEAMWORK_GRAPH' };
     }
     if (hasForgeRuntime()) {
-      const doc = `query ${TWG_OPERATION_NAME} { search(query: "${query}") { results { id title url type excerpt } } }`;
+      let accountId = options.accountId || options.context?.accountId || null;
       const asUser = typeof api.asUser === 'function' ? api.asUser() : null;
-      const request = typeof asUser?.requestTeamworkGraph === 'function'
-        ? () => asUser.requestTeamworkGraph(doc, {}, TWG_OPERATION_NAME)
-        : (typeof api.asApp().requestGraphQL === 'function' ? () => api.asApp().requestGraphQL(doc) : null);
-      if (request) {
-        const resp = await fetchWithBackoff(request, options).catch(() => null);
+      if (!accountId && typeof asUser?.requestJira === 'function') { try { const me = await asUser.requestJira(route`/rest/api/3/myself`); if (me?.ok) accountId = (await me.json())?.accountId || null; } catch { /* best effort */ } }
+      if (!accountId) console.warn('[DELTA] TWG unavailable', { error: 'NO_ACCOUNT_ID' });
+      if (typeof asUser?.requestTeamworkGraph === 'function' && accountId) {
+        const vars = { userId: `ari:cloud:identity::user/${accountId}`, since: 'P30D' };
+        const resp = await fetchWithBackoff(() => asUser.requestTeamworkGraph(TWG_CURATED_QUERY, vars, TWG_OPERATION_NAME), options).catch(() => null);
         const json = resp?.json ? await resp.json().catch(() => null) : (resp?.data ? resp : null);
-        const parsed = parseTeamworkGraphResponse(json);
-        if (parsed.error || !parsed.nodes.length) return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' };
-        return { nodes: parsed.nodes, liveStatus: 'LIVE_TEAMWORK_GRAPH' };
+        const parsed = parseTeamworkGraphResponse(json || {});
+        if (!parsed.error && parsed.nodes.length) { console.info('[DELTA] TWG live', { nodes: parsed.nodes.length, first: parsed.nodes[0]?.name || null }); return { nodes: parsed.nodes, liveStatus: 'LIVE_TEAMWORK_GRAPH' }; }
+        console.warn('[DELTA] TWG unavailable', { status: resp?.status ?? null, error: parsed.error || 'NO_NODES', body: JSON.stringify(json)?.slice(0, 300) || null });
+        return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' };
       }
     }
   } catch { return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' }; }
@@ -81,7 +87,7 @@ export async function fetchRelatedContext(projectKey, options = {}) {
   try {
     if (options.customJiraClient?.requestConfluence) { const r = await options.customJiraClient.requestConfluence('/wiki/rest/api/content/search?cql=text~"flood%20drainage"&limit=5'); push(Array.isArray(r) ? r : r?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); }
     else if (options.customConfluenceClient?.search) { const r = await options.customConfluenceClient.search('flood drainage'); push(Array.isArray(r) ? r : r?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); }
-    else if (hasForgeRuntime()) { const resp = await api.asApp().requestConfluence(route`/wiki/rest/api/content/search?cql=text~"flood drainage"&limit=5`).catch(() => null); if (resp?.ok) { const j = await resp.json(); push(j?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); } else statuses.push('CONFLUENCE_UNAVAILABLE'); }
+    else if (hasForgeRuntime()) { const cqlRoute = route`/wiki/rest/api/content/search?cql=text~"flood drainage"&limit=5`; let resp = null; try { resp = await api.asUser().requestConfluence(cqlRoute); } catch { resp = null; } if (!resp?.ok) resp = await api.asApp().requestConfluence(cqlRoute).catch(() => null); if (resp?.ok) { const j = await resp.json(); push(j?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); } else { console.warn('[DELTA] Confluence context unavailable', { status: resp?.status ?? null }); statuses.push('CONFLUENCE_UNAVAILABLE'); } }
     else statuses.push('CONFLUENCE_UNAVAILABLE');
   } catch { statuses.push('CONFLUENCE_UNAVAILABLE'); }
   try {

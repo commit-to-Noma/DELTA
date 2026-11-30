@@ -7,7 +7,10 @@ function hasForgeRuntime() {
 
 export function buildAuditStorageHtml(decision) {
   const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return `<h1>DELTA Decision Audit ${esc(decision.decisionId)}</h1><p>Project: ${esc(decision.projectKey || '')}</p><p>Status: ${esc(decision.status)}</p><p>Plan: ${esc(decision.chosenPlan?.name)}</p><p>Approver: ${esc(decision.humanApprover?.displayName)} (${esc(decision.humanApprover?.role)})</p><p>Scenario hash: ${esc(decision.scenarioHash)}</p><p>Rationale: ${esc(decision.engineeringRationale)}</p>`;
+  const num = (v, d = 3) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
+  const b = decision.baselineMetrics || {}; const i = decision.interventionMetrics || {}; const d = decision.differentialMetrics || {};
+  const jira = decision.linkedIssueKey ? `<p>Jira issue: <a href="/browse/${esc(decision.linkedIssueKey)}">${esc(decision.linkedIssueKey)}</a></p>` : '';
+  return `<h1>DELTA Decision Audit ${esc(decision.decisionId)}</h1><p>Project: ${esc(decision.projectKey || '')}</p><p>Status: ${esc(decision.status)}</p><p>Plan: ${esc(decision.chosenPlan?.name)}</p><p>Approver: ${esc(decision.humanApprover?.displayName)} (${esc(decision.humanApprover?.role)})</p><p>Scenario hash: ${esc(decision.scenarioHash)}</p>${jira}<table><tbody><tr><th>Metric</th><th>Baseline</th><th>Intervention</th><th>Difference</th></tr><tr><td>Surface storage (m³)</td><td>${num(b.currentStorageM3, 1)}</td><td>${num(i.currentStorageM3, 1)}</td><td>${num(d.avoidedSurfaceVolumeM3, 1)}</td></tr><tr><td>Peak depth (m)</td><td>${num(b.maxWaterDepthM)}</td><td>${num(i.maxWaterDepthM)}</td><td>${num(d.peakDepthReductionM)}</td></tr><tr><td>Impassable roads</td><td>${b.impassableRoadCount ?? '—'}</td><td>${i.impassableRoadCount ?? '—'}</td><td>${d.protectedRoadCount ?? '—'}</td></tr></tbody></table><p>Rationale: ${esc(decision.engineeringRationale)}</p>`;
 }
 
 async function listSpaces(options) {

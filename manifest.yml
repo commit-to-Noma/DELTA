@@ -152,6 +152,10 @@ permissions:
     - read:comment:confluence
     - write:comment:confluence
     - read:jira-user
+    - read:graph:user:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
+    - search:confluence
 
 app:
   id: ari:cloud:ecosystem::app/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12

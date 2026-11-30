@@ -82,8 +82,10 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
       decisionId: 'DEC-CONF-1', scenarioHash: 'hash-2', status: 'APPROVED', linkedIssueKey: 'DEMO-20',
       chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' }, engineeringRationale: 'Approved based on deterministic solver output.', humanApprover: { accountId: 'qm:commander-demo', displayName: 'Cmdr Demo' }
     }, null, { accountId: 'qm:commander-demo' });
-    const ok: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-1', spaceKey: 'OPS' }, { customConfluenceClient: { async createPage() { return { id: '123', _links: { webui: '/wiki/pages/123' } }; } } });
+    const ok: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-1', spaceKey: 'OPS' }, { customConfluenceClient: { async createPage(body: any) { (globalThis as any).__auditBody = body.body.storage.value; return { id: '123', _links: { webui: '/wiki/pages/123' } }; } } });
     expect(ok.success).toBe(true); expect(ok.pageId).toBe('123');
+    const html = (globalThis as any).__auditBody as string;
+    expect(html).toContain('<table'); expect(html).toContain('Scenario hash: hash-2'); expect(html).toContain('/browse/DEMO-20');
     await expect(publishAuditToConfluence({ decisionId: 'DEC-CONF-1', spaceKey: 'OPS' }, {})).rejects.toThrow(/No Confluence space available|requires a Forge runtime/);
   });
 
