@@ -34,6 +34,19 @@ modules:
       name: DELTA Decision Record Approval Gate
       description: Blocks issue transitions to Dispatched or Resolved unless an approved DELTA Decision Record is linked in Forge KVS.
       function: workflow-validator
+  rovo:skill:
+    - key: delta-hydraulic-advisor
+      source:
+        dir: skills/delta-hydraulic-advisor
+      dependencies:
+        tools:
+          - get-simulation-status
+          - evaluate-interventions
+          - get-decision-record
+          - list-decision-records
+          - query-teamwork-graph
+          - query-facility-dependencies
+          - query-related-context
   rovo:agent:
     - key: delta-incident-agent
       name: DELTA Hydraulic Advisor
@@ -51,6 +64,8 @@ modules:
         - Compare the flood interventions for the active storm and explain the trade-offs.
         - Show me the latest approved DELTA decision records.
         - Which hospital access roads are at risk if the Brookline culvert is blocked?
+      skills:
+        - delta-hydraulic-advisor
       actions:
         - get-simulation-status
         - evaluate-interventions

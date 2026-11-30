@@ -39,15 +39,15 @@ When explaining intervention options to responders or Incident Commanders:
 ## Available MCP Tool Workflows
 
 ### 1. Situational Assessment
-Call `delta_get_catchment_state` to inspect geographic bounds and facility locations.
-Call `delta_query_teamwork_graph` to identify which drainage culverts directly affect specific hospitals.
+Call `get-simulation-status` to inspect the stored run, active disruptions, and water balance.
+Call `query-teamwork-graph` or `query-facility-dependencies` to identify which drainage culverts directly affect specific hospitals.
 
 ### 2. Multi-Scenario Evaluation
-Call `delta_evaluate_interventions` with `simulatedSeconds: 1800` to retrieve computed comparative differentials across Plans Alpha, Beta, and Gamma.
+Call `evaluate-interventions` to retrieve computed comparative differentials across Plans Alpha, Beta, and Gamma.
 Explain the ranking using the returned physical parameters and avoided surface storage.
 
 ### 3. Verification of Incident Decisions
-Call `delta_get_decision_records` to verify whether an Incident Commander has signed an approved mitigation plan before advising Jira field dispatch.
+Call `list-decision-records` (or `get-decision-record` with a decision ID) to verify whether an Incident Commander has signed an approved mitigation plan before advising Jira field dispatch.
 
 ## Live tool names (Forge `rovo:mcp` server `DELTA Hydraulic MCP`)
 Use these exact tool/action keys when calling from an external agent (Copilot Desktop, Claude, Cursor):

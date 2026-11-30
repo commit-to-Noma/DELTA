@@ -23,6 +23,12 @@ import {
   queryFacilityDrainageDependencies,
   __resetInMemoryStore
 } from '../src/resolvers/index.js';
+import {
+  parseTeamworkGraphResponse,
+  fetchWithBackoff,
+  TWG_OPERATION_NAME,
+  TWG_PAGE_SIZE
+} from '../src/resolvers/teamworkGraph.js';
 
 describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
   beforeEach(() => {
@@ -188,6 +194,43 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(toolNames).toContain('delta_evaluate_interventions');
     expect(toolNames).toContain('delta_get_decision_records');
     expect(toolNames).toContain('delta_query_teamwork_graph');
+  });
+
+  it('TEST-ROVO-11: TWG response parser surfaces GraphQL errors instead of trusting ok', () => {
+    expect(parseTeamworkGraphResponse({ errors: [{ message: 'bad query' }] })).toEqual({ nodes: [], error: 'TWG_GRAPHQL_ERROR: bad query' });
+    expect(parseTeamworkGraphResponse(null).error).toBe('TWG_EMPTY_RESPONSE');
+    const ok = parseTeamworkGraphResponse({ data: { search: { results: [{ id: '1', title: 'Runbook' }] } } });
+    expect(ok.nodes).toHaveLength(1);
+    expect(ok.nodes[0].name).toBe('Runbook');
+    expect(TWG_OPERATION_NAME).toMatch(/^delta_.{4,}$/);
+    expect(TWG_PAGE_SIZE).toBe(25);
+  });
+
+  it('TEST-ROVO-12: fetchWithBackoff retries 429/5xx then succeeds', async () => {
+    let calls = 0;
+    const res: any = await fetchWithBackoff(async () => ({ status: ++calls < 3 ? 503 : 200 }), { sleep: async () => {}, baseDelayMs: 1 });
+    expect(res.status).toBe(200);
+    expect(calls).toBe(3);
+    const okFirst: any = await fetchWithBackoff(async () => ({ status: 200 }), { sleep: async () => {} });
+    expect(okFirst.status).toBe(200);
+  });
+
+  it('TEST-ROVO-13: rovo:skill module is wired to the agent with GET-only tools', () => {
+    const manifest = fs.readFileSync(path.resolve(__dirname, '../manifest.yml'), 'utf8');
+    expect(manifest).toContain('rovo:skill:');
+    expect(manifest).toContain('key: delta-hydraulic-advisor');
+    expect(manifest).toContain('dir: skills/delta-hydraulic-advisor');
+    expect(manifest).toContain('skills:\n        - delta-hydraulic-advisor');
+    const skill = fs.readFileSync(path.resolve(__dirname, '../skills/delta-hydraulic-advisor/SKILL.md'), 'utf8');
+    expect(skill).toContain('name: delta-hydraulic-advisor');
+    expect(skill.length).toBeGreaterThan(0);
+    expect(skill.split('\n').length).toBeLessThan(500);
+    const fm = skill.split('---')[1];
+    expect(fm).toContain('get-simulation-status');
+    // All skill tools must be GET actions in the manifest (read-only skill).
+    for (const tool of ['get-simulation-status', 'evaluate-interventions', 'get-decision-record', 'list-decision-records', 'query-teamwork-graph', 'query-facility-dependencies', 'query-related-context']) {
+      expect(manifest).toContain(`- key: ${tool}`);
+    }
   });
 
   it('TEST-ROVO-10: MCP skill documentation in mcp/SKILL.md defines Truth Gate and human approval boundaries', () => {

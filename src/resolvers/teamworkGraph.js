@@ -21,20 +21,54 @@ function hasForgeRuntime() {
  * Public-preview API, no allowlisting. Best-effort: any failure returns TWG_UNAVAILABLE
  * and callers merge Jira nodes — never fabricated as graph data.
  */
+export const TWG_OPERATION_NAME = 'delta_TeamworkGraphSearch';
+export const TWG_SEARCH_QUERY = 'flood drainage culvert Longwood';
+export const TWG_PAGE_SIZE = 25;
+
+export function parseTeamworkGraphResponse(json) {
+  if (!json || typeof json !== 'object') return { nodes: [], error: 'TWG_EMPTY_RESPONSE' };
+  if (Array.isArray(json.errors) && json.errors.length) return { nodes: [], error: `TWG_GRAPHQL_ERROR: ${json.errors[0]?.message || 'unknown'}` };
+  const results = json?.data?.search?.results || [];
+  return { nodes: results.slice(0, TWG_PAGE_SIZE).map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.excerpt || null } })) };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function fetchWithBackoff(fn, options = {}) {
+  const retries = options.retries ?? 2;
+  const baseDelayMs = options.baseDelayMs ?? 200;
+  const doSleep = options.sleep || sleep;
+  let last;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    last = await fn();
+    const status = last?.status ?? 200;
+    if (status !== 429 && status < 500) return last;
+    if (attempt < retries) await doSleep(baseDelayMs * 2 ** attempt);
+  }
+  return last;
+}
+
 export async function fetchTeamworkGraphContext(options = {}) {
-  const query = 'flood drainage culvert Longwood';
+  const query = TWG_SEARCH_QUERY;
   try {
     if (typeof options.customGraphClient?.search === 'function') {
       const r = await options.customGraphClient.search(query);
       const items = Array.isArray(r) ? r : (r?.results || r?.nodes || []);
       return { nodes: items.map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.name || it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.summary || it.excerpt || null } })), liveStatus: 'LIVE_TEAMWORK_GRAPH' };
     }
-    if (hasForgeRuntime() && typeof api.asApp().requestGraphQL === 'function') {
-      const resp = await api.asApp().requestGraphQL(`query { search(query: "${query}") { results { id title url type excerpt } } }`).catch(() => null);
-      const json = resp?.data ? resp : (resp?.json ? await resp.json().catch(() => null) : null);
-      const results = json?.data?.search?.results || [];
-      if (!results.length) return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' };
-      return { nodes: results.map((it, i) => ({ id: it.id || `TWG-${i + 1}`, type: it.type || 'TEAMWORK_GRAPH_ENTITY', name: it.title || 'Related entity', metadata: { url: it.url || null, source: 'teamwork-graph', summary: it.excerpt || null } })), liveStatus: 'LIVE_TEAMWORK_GRAPH' };
+    if (hasForgeRuntime()) {
+      const doc = `query ${TWG_OPERATION_NAME} { search(query: "${query}") { results { id title url type excerpt } } }`;
+      const asUser = typeof api.asUser === 'function' ? api.asUser() : null;
+      const request = typeof asUser?.requestTeamworkGraph === 'function'
+        ? () => asUser.requestTeamworkGraph(doc, {}, TWG_OPERATION_NAME)
+        : (typeof api.asApp().requestGraphQL === 'function' ? () => api.asApp().requestGraphQL(doc) : null);
+      if (request) {
+        const resp = await fetchWithBackoff(request, options).catch(() => null);
+        const json = resp?.json ? await resp.json().catch(() => null) : (resp?.data ? resp : null);
+        const parsed = parseTeamworkGraphResponse(json);
+        if (parsed.error || !parsed.nodes.length) return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' };
+        return { nodes: parsed.nodes, liveStatus: 'LIVE_TEAMWORK_GRAPH' };
+      }
     }
   } catch { return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' }; }
   return { nodes: [], liveStatus: 'TWG_UNAVAILABLE' };
