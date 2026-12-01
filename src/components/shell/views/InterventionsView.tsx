@@ -34,6 +34,8 @@ import {
   AUTHORITATIVE_STRESS_PROFILES,
   EffectivenessClassification,
   InterventionDefinition,
+  type PlanDifferential,
+  type ScenarioRunMetrics,
   plainStormHint,
   plainStormLabel
 } from '../../../simulation/interventionEngine';
@@ -61,6 +63,29 @@ function formatSecondsCompact(seconds: number | null): string {
     return `${hrs}h ${remMins}m`;
   }
   return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+}
+
+function toDecisionSnapshotMetrics(metrics: ScenarioRunMetrics) {
+  return {
+    totalWaterVolumeM3: metrics.totalWaterVolumeM3,
+    cumulativeDrainageM3: metrics.cumulativeDrainageM3,
+    currentStorageM3: metrics.currentStorageM3,
+    cumulativeInfiltrationM3: metrics.cumulativeInfiltrationM3,
+    cumulativeBoundaryOutflowM3: metrics.cumulativeBoundaryOutflowM3,
+    initialStorageM3: metrics.initialStorageM3,
+    massBalanceErrorM3: metrics.massBalanceErrorM3,
+    maxWaterDepthM: metrics.maxWaterDepthM,
+    impassableRoadCount: metrics.impassableRoadCount
+  };
+}
+
+function toDecisionSnapshotDifferential(metrics: PlanDifferential) {
+  return {
+    avoidedSurfaceVolumeM3: metrics.avoidedSurfaceVolumeM3,
+    peakDepthReductionM: metrics.peakDepthReductionM,
+    protectedRoadCount: metrics.protectedRoadCount,
+    protectedRoadNames: metrics.protectedRoadNames
+  };
 }
 
 export const InterventionsView: React.FC<InterventionsViewProps> = ({
@@ -197,48 +222,47 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     setIsSubmitting(true);
     setApprovalError(null);
 
+    const canonicalScenario = {
+      stormId: activeProfile.id,
+      stormLabel: activeProfile.name,
+      stormDepthMm: activeProfile.totalRainfallMm,
+      durationHours: activeProfile.durationHours,
+      disruptionId: evaluationResult.simulationMetadata.disruptionId,
+      activeDisruptionIds: evaluationResult.simulationMetadata.activeDisruptionIds,
+      briefingScenarioHash: activeScenarioHash,
+      cellResolutionM: 25.0,
+      gridDimensions: '64x64',
+      infiltrationRateMmPerHour: 2.0,
+      manningN: 0.025,
+      sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+      provenance: activeProfile.provenance
+    };
+    const evaluationSnapshot = {
+      canonicalScenario,
+      baseline: toDecisionSnapshotMetrics(evaluationResult.baseline),
+      planAlpha: toDecisionSnapshotMetrics(evaluationResult.planAlpha),
+      planBeta: toDecisionSnapshotMetrics(evaluationResult.planBeta),
+      planGamma: toDecisionSnapshotMetrics(evaluationResult.planGamma),
+      differentials: {
+        'plan-alpha': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-alpha']),
+        'plan-beta': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-beta']),
+        'plan-gamma': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-gamma'])
+      }
+    };
     const payload = {
       chosenPlan: {
         planId: selectedPlanDef.id,
         name: selectedPlanDef.name,
         type: selectedPlanDef.type
       },
-      canonicalScenario: {
-        stormId: activeProfile.id,
-        stormLabel: activeProfile.name,
-        stormDepthMm: activeProfile.totalRainfallMm,
-        durationHours: activeProfile.durationHours,
-        disruptionId: evaluationResult.simulationMetadata.disruptionId,
-        activeDisruptionIds: evaluationResult.simulationMetadata.activeDisruptionIds,
-        briefingScenarioHash: activeScenarioHash,
-        cellResolutionM: 25.0,
-        gridDimensions: '64x64',
-        infiltrationRateMmPerHour: 2.0,
-        manningN: 0.025,
-        sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
-        provenance: activeProfile.provenance
-      },
+      canonicalScenario,
       baselineMetrics: {
-        totalWaterVolumeM3: evaluationResult.baseline.totalWaterVolumeM3,
+        ...toDecisionSnapshotMetrics(evaluationResult.baseline),
         totalDrainedM3: evaluationResult.baseline.cumulativeDrainageM3,
-        currentStorageM3: evaluationResult.baseline.currentStorageM3,
-        cumulativeInfiltrationM3: evaluationResult.baseline.cumulativeInfiltrationM3,
-        cumulativeBoundaryOutflowM3: evaluationResult.baseline.cumulativeBoundaryOutflowM3,
-        initialStorageM3: evaluationResult.baseline.initialStorageM3,
-        massBalanceErrorM3: evaluationResult.baseline.massBalanceErrorM3,
-        maxWaterDepthM: evaluationResult.baseline.maxWaterDepthM,
-        impassableRoadCount: evaluationResult.baseline.impassableRoadCount
       },
       interventionMetrics: {
-        totalWaterVolumeM3: selectedPlanMetrics.totalWaterVolumeM3,
+        ...toDecisionSnapshotMetrics(selectedPlanMetrics),
         totalDrainedM3: selectedPlanMetrics.cumulativeDrainageM3,
-        currentStorageM3: selectedPlanMetrics.currentStorageM3,
-        cumulativeInfiltrationM3: selectedPlanMetrics.cumulativeInfiltrationM3,
-        cumulativeBoundaryOutflowM3: selectedPlanMetrics.cumulativeBoundaryOutflowM3,
-        initialStorageM3: selectedPlanMetrics.initialStorageM3,
-        massBalanceErrorM3: selectedPlanMetrics.massBalanceErrorM3,
-        maxWaterDepthM: selectedPlanMetrics.maxWaterDepthM,
-        impassableRoadCount: selectedPlanMetrics.impassableRoadCount
       },
       differentialMetrics: {
         avoidedSurfaceVolumeM3: selectedDiff.avoidedSurfaceVolumeM3,
@@ -255,6 +279,14 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     };
 
     try {
+      const evaluationSave: any = await invokeSafe('saveInterventionsEvaluation', evaluationSnapshot);
+      if (!evaluationSave?.success) {
+        throw new Error(
+          evaluationSave?.error?.message ||
+          evaluationSave?.message ||
+          'Server rejected the scenario evaluation snapshot.'
+        );
+      }
       const res: any = await invokeSafe('recordDecision', payload);
       if (res && res.success) {
         const saved = res.data || res.record || {
