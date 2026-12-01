@@ -10,6 +10,19 @@ import crypto from 'crypto';
 export const MAX_SIMULATION_PAYLOAD_BYTES = 65536; // 64 KB
 export const DEFAULT_STALENESS_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const CANONICAL_SCENARIO_HASH_VERSION = 'v2';
+export const SIMULATION_RUN_KEY = 'simulation:latest-run';
+export const INTERVENTIONS_EVAL_KEY = 'simulation:latest-interventions';
+export const SIMULATION_SNAPSHOT_KEY_PREFIX = 'simulation:snapshot:';
+export const INTERVENTION_EVALUATION_KEY_PREFIX = 'simulation:evaluation:';
+const WATER_BALANCE_ABSOLUTE_TOLERANCE_M3 = 2;
+
+export function simulationSnapshotKey(scenarioHash) {
+  return `${SIMULATION_SNAPSHOT_KEY_PREFIX}${scenarioHash}`;
+}
+
+export function interventionEvaluationKey(scenarioHash) {
+  return `${INTERVENTION_EVALUATION_KEY_PREFIX}${scenarioHash}`;
+}
 
 function canonicalScenarioV1(inputs) {
   return {
@@ -65,6 +78,108 @@ export function verifyCanonicalScenarioHash(record) {
       : canonicalScenarioV2(record.canonicalScenario);
     return hashCanonicalScenario(canonical) === record.scenarioHash;
   });
+}
+
+function addWaterBalanceErrors(metrics, label, errors) {
+  const totalWaterVolumeM3 = metrics.totalWaterVolumeM3;
+  const totalDrainedM3 = metrics.totalDrainedM3 ?? metrics.cumulativeDrainageM3;
+  const currentStorageM3 = metrics.currentStorageM3;
+  const hasWaterBalanceValues = [
+    totalWaterVolumeM3,
+    metrics.totalDrainedM3,
+    metrics.cumulativeDrainageM3,
+    currentStorageM3
+  ].some((value) => value !== undefined && value !== null);
+  if (!hasWaterBalanceValues) return;
+  if (![totalWaterVolumeM3, totalDrainedM3, currentStorageM3].every(Number.isFinite)) {
+    errors.push(`${label} water balance requires finite totalWaterVolumeM3, totalDrainedM3, and currentStorageM3 values`);
+    return;
+  }
+
+  const tolerance = Math.max(WATER_BALANCE_ABSOLUTE_TOLERANCE_M3, totalWaterVolumeM3 * 1e-6);
+  if (
+    totalDrainedM3 > totalWaterVolumeM3 + tolerance ||
+    currentStorageM3 > totalWaterVolumeM3 + tolerance ||
+    Math.abs(totalWaterVolumeM3 - totalDrainedM3 - currentStorageM3) > tolerance
+  ) {
+    errors.push(`${label} water balance must satisfy totalWaterVolumeM3 = totalDrainedM3 + currentStorageM3`);
+  }
+}
+
+function addMetricBoundsErrors(metrics, label, errors) {
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
+    errors.push(`${label} must be an object`);
+    return;
+  }
+
+  /** @type {Record<string, [number, number]>} */
+  const bounds = {
+    totalWaterVolumeM3: [0, 1e9],
+    totalDrainedM3: [0, 1e9],
+    cumulativeDrainageM3: [0, 1e9],
+    currentStorageM3: [0, 1e9],
+    maxWaterDepthM: [0, 50],
+    peakInundationDepthM: [0, 50],
+    peakInundationDepthCm: [0, 5000],
+    impassableRoadsCount: [0, 5000],
+    impassableRoadCount: [0, 5000],
+    protectedRoadCount: [0, 5000],
+    protectedRoadsCount: [0, 5000],
+    atRiskHospitalCount: [0, 100]
+  };
+
+  for (const [field, [minimum, maximum]] of Object.entries(bounds)) {
+    if (metrics[field] === undefined || metrics[field] === null) continue;
+    const value = metrics[field];
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < minimum ||
+      value > maximum ||
+      (field.toLowerCase().includes('count') && !Number.isInteger(value))
+    ) {
+      errors.push(`${label}.${field} must be a finite number between ${minimum} and ${maximum}${field.toLowerCase().includes('count') ? ' and an integer' : ''}`);
+    }
+  }
+
+  addWaterBalanceErrors(metrics, label, errors);
+}
+
+/**
+ * Validates decision-record metrics without claiming to reproduce the hydraulic solver.
+ */
+export function validateDecisionPhysicalMetrics(payload) {
+  const errors = [];
+  for (const key of ['baselineMetrics', 'interventionMetrics', 'physicalMetrics']) {
+    if (payload[key] !== undefined && payload[key] !== null) {
+      addMetricBoundsErrors(payload[key], key, errors);
+    }
+  }
+
+  const differential = payload.differentialMetrics;
+  if (differential !== undefined && differential !== null) {
+    addMetricBoundsErrors(differential, 'differentialMetrics', errors);
+    /** @type {[string, number, number][]} */
+    const differentialBounds = [
+      ['avoidedSurfaceVolumeM3', -1e9, 1e9],
+      ['peakDepthReductionM', -50, 50],
+      ['maxDepthReductionM', -50, 50]
+    ];
+    for (const [field, minimum, maximum] of differentialBounds) {
+      if (differential[field] === undefined || differential[field] === null) continue;
+      const value = differential[field];
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
+        errors.push(`differentialMetrics.${field} must be a finite number between ${minimum} and ${maximum}`);
+      }
+    }
+  }
+
+  if (errors.length) {
+    const err = new Error(`Decision physical validation failed: ${errors.join('; ')}`);
+    err.code = 'INVALID_PHYSICAL_METRICS';
+    err.details = errors;
+    throw err;
+  }
 }
 
 /**
@@ -146,6 +261,7 @@ export function validateSimulationRunPayload(payload) {
   } else if (typeof payload.currentStorageM3 !== 'number' || !Number.isFinite(payload.currentStorageM3) || payload.currentStorageM3 < 0 || payload.currentStorageM3 > 1e9) {
     errors.push('currentStorageM3 must be a non-negative finite volume (max 1e9 m³)');
   }
+  addWaterBalanceErrors(payload, 'simulation', errors);
 
   if (typeof payload.maxWaterDepthM !== 'number' || !Number.isFinite(payload.maxWaterDepthM) || payload.maxWaterDepthM < 0 || payload.maxWaterDepthM > 50) {
     errors.push('maxWaterDepthM must be a non-negative finite depth between 0 and 50 meters');

@@ -87,7 +87,7 @@ export async function fetchRelatedContext(projectKey, options = {}) {
   try {
     if (options.customJiraClient?.requestConfluence) { const r = await options.customJiraClient.requestConfluence('/wiki/rest/api/content/search?cql=text~"flood%20drainage"&limit=5'); push(Array.isArray(r) ? r : r?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); }
     else if (options.customConfluenceClient?.search) { const r = await options.customConfluenceClient.search('flood drainage'); push(Array.isArray(r) ? r : r?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); }
-    else if (hasForgeRuntime()) { const cqlRoute = route`/wiki/rest/api/content/search?cql=text~"flood drainage"&limit=5`; let resp = null; try { resp = await api.asUser().requestConfluence(cqlRoute); } catch { resp = null; } if (!resp?.ok) resp = await api.asApp().requestConfluence(cqlRoute).catch(() => null); if (resp?.ok) { const j = await resp.json(); push(j?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); } else { console.warn('[DELTA] Confluence context unavailable', { status: resp?.status ?? null }); statuses.push('CONFLUENCE_UNAVAILABLE'); } }
+    else if (hasForgeRuntime()) { const cqlRoute = route`/wiki/rest/api/content/search?cql=text~"flood drainage"&limit=5`; const resp = await api.asUser().requestConfluence(cqlRoute).catch(() => null); if (resp?.ok) { const j = await resp.json(); push(j?.results, 'CONFLUENCE'); statuses.push('LIVE_CONFLUENCE'); } else { console.warn('[DELTA] Confluence context unavailable', { status: resp?.status ?? null }); statuses.push('CONFLUENCE_UNAVAILABLE'); } }
     else statuses.push('CONFLUENCE_UNAVAILABLE');
   } catch { statuses.push('CONFLUENCE_UNAVAILABLE'); }
   try {
@@ -118,7 +118,7 @@ export async function fetchLiveJiraNodes(projectKey, options = {}) {
       });
       issues = Array.isArray(res?.issues) ? res.issues : (Array.isArray(res) ? res : []);
     } else if (hasForgeRuntime()) {
-      const resp = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+      const resp = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ jql, maxResults: 50, fields: ['summary', 'status', 'priority', 'issuetype', 'created', 'labels'] })

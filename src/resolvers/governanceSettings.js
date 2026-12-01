@@ -31,7 +31,7 @@ export function parseWorkflowValidatorConfig(value) {
 export async function getGovernanceSettings(storageOverride = null) { const c = getStorageClient(storageOverride); const s = await c.get(GOVERNANCE_SETTINGS_KEY); return { success: true, data: { ...DEFAULT_GOVERNANCE_SETTINGS, ...(s || {}) } }; }
 export async function saveGovernanceSettings(input = {}, storageOverride = null) { const data = validateGovernanceSettings(input); const c = getStorageClient(storageOverride); await c.set(GOVERNANCE_SETTINGS_KEY, { ...data, updatedAt: new Date().toISOString() }); return { success: true, data }; }
 function hasForgeRuntime() { return typeof globalThis !== 'undefined' && (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function'); }
-{}export async function createSampleFloodIncident(payload = {}, options = {}) {
+export async function createSampleFloodIncident(payload = {}, options = {}) {
   const trusted = resolveTrustedProject(options.context || null);
   const projectKey = trusted.projectKey || projectKeyFromIssueKey(payload.issueKey) || (typeof payload.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : null);
   if (!projectKey) return { success: false, status: 'NO_PROJECT', message: 'No trusted project could be resolved. Open DELTA from a Jira project and retry.' };

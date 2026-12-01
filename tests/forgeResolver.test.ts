@@ -18,10 +18,12 @@ import {
   evaluateInterventions,
   __resetInMemoryStore
 } from '../src/resolvers/index.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Forge Resolver & Rovo Action Handler Suite', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
+    await seedSimulationSnapshots(SAMPLE_DECISION.scenarioHash);
   });
 
   const SAMPLE_DECISION = {
@@ -82,15 +84,17 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     expect(res.message).toContain('No multi-scenario intervention evaluation recorded');
   });
 
-  it('TEST-RES-03: Handles Rovo action invocation for get-simulation-status (truth gate: NO_RUN without hardcoded literals)', async () => {
+  it('TEST-RES-03: Handles project-authorized Rovo status action (truth gate: NO_RUN without hardcoded literals)', async () => {
     const rovoEvent = {
       action: {
         key: 'get-simulation-status'
       },
-      payload: {}
+      payload: { projectKey: 'DEMO' }
     };
 
-    const res = await handler(rovoEvent, {});
+    const res = await handler(rovoEvent, {}, {
+      asUserClient: { async requestJira() { return { ok: true }; } }
+    });
     expect(res.success).toBe(true);
     expect(res.status).toBe('NO_RUN');
     expect(res.data).toBeUndefined();
@@ -116,10 +120,12 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
       action: {
         key: 'get-simulation-status'
       },
-      payload: {}
+      payload: { projectKey: 'DEMO' }
     };
 
-    const res = await handler(rovoEvent, {});
+    const res = await handler(rovoEvent, {}, {
+      asUserClient: { async requestJira() { return { ok: true }; } }
+    });
     expect(res.success).toBe(true);
     expect(res.status).toBe('COMPLETED_RUN');
     expect(res.data.maxWaterDepthM).toBe(0.28);
@@ -144,7 +150,11 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
 
   it('TEST-RES-05b: Resolves the real Forge Rovo event shape (context.moduleKey, no action field)', async () => {
     // Live-captured shape: event = { context: { moduleKey }, orgId, contextToken }
-    const res = await handler({ context: { moduleKey: 'get-simulation-status' }, orgId: 'org-1', contextToken: 'x' }, {});
+    const res = await handler(
+      { context: { moduleKey: 'get-simulation-status' }, orgId: 'org-1', contextToken: 'x', projectKey: 'DEMO' },
+      {},
+      { asUserClient: { async requestJira() { return { ok: true }; } } }
+    );
     expect(res.success).toBe(true);
     expect(res.status).toBe('NO_RUN');
   });
@@ -156,8 +166,9 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
   });
 
   it('TEST-RES-06: Confirms no API keys, tokens, or credentials exposed in payloads', async () => {
-    const statusRes = await handler({ action: { key: 'get-simulation-status' } }, {});
-    const evalRes = await handler({ action: { key: 'evaluate-interventions' } }, {});
+    const dependencies = { asUserClient: { async requestJira() { return { ok: true }; } } };
+    const statusRes = await handler({ action: { key: 'get-simulation-status' }, projectKey: 'DEMO' }, {}, dependencies);
+    const evalRes = await handler({ action: { key: 'evaluate-interventions' }, projectKey: 'DEMO' }, {}, dependencies);
 
     const statusStr = JSON.stringify(statusRes);
     const evalStr = JSON.stringify(evalRes);

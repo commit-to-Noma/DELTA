@@ -39,6 +39,8 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     stormId: '50-year',
     stormLabel: 'NOAA Atlas 14 50-Year Design Burst (104.2 mm total depth)',
     baseline: {
+      totalWaterVolumeM3: 50000,
+      cumulativeDrainageM3: 8567,
       currentStorageM3: 41433,
       maxWaterDepthM: 0.384,
       impassableRoadCount: 6,
@@ -145,13 +147,13 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     await saveInterventionsEvaluation(SAMPLE_EVALUATION, null, AUTHENTICATED_SESSION);
 
     const rovoEvent = {
-      action: {
-        key: 'evaluate-interventions'
-      },
-      payload: {}
+      action: { key: 'evaluate-interventions' },
+      payload: { projectKey: 'DEMO' }
     };
 
-    const res = await handler(rovoEvent, {});
+    const res = await handler(rovoEvent, {}, {
+      asUserClient: { async requestJira() { return { ok: true }; } }
+    });
     expect(res.success).toBe(true);
     expect(res.status).toBe('COMPLETED_EVALUATION');
     expect(res.rovoExplanation.recommendationReasoning).toContain('Plan Gamma');
@@ -181,19 +183,20 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(bwhDeps.drainingNodes[0].metadata.capacityM3PerSec).toBe(12.5);
   });
 
-  it('TEST-ROVO-09: MCP tools schema in mcp/tools.json is valid and exposes 5 core operations', () => {
+  it('TEST-ROVO-09: MCP tools schema in mcp/tools.json matches all 7 Rovo actions', () => {
     const toolsPath = path.resolve(__dirname, '../mcp/tools.json');
     expect(fs.existsSync(toolsPath)).toBe(true);
 
     const content = JSON.parse(fs.readFileSync(toolsPath, 'utf8'));
-    expect(content.tools).toHaveLength(5);
-
-    const toolNames = content.tools.map((t: any) => t.name);
-    expect(toolNames).toContain('delta_get_catchment_state');
-    expect(toolNames).toContain('delta_step_hydraulic_simulation');
-    expect(toolNames).toContain('delta_evaluate_interventions');
-    expect(toolNames).toContain('delta_get_decision_records');
-    expect(toolNames).toContain('delta_query_teamwork_graph');
+    expect(content.tools.map((t: any) => t.name)).toEqual([
+      'get-simulation-status',
+      'evaluate-interventions',
+      'get-decision-record',
+      'list-decision-records',
+      'query-teamwork-graph',
+      'query-facility-dependencies',
+      'query-related-context'
+    ]);
   });
 
   it('TEST-ROVO-11: TWG response parser surfaces GraphQL errors instead of trusting ok', () => {
@@ -244,6 +247,6 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(content).toContain('name: delta-hydraulic-assistant');
     expect(content).toContain('Zero Invented Numbers');
     expect(content).toContain('Human Approval Gate');
-    expect(content).toContain('Plan Gamma: Emergency Hydro-Jetting Culvert Clearance');
+    expect(content).toContain('matching Forge KVS simulation/evaluation snapshot hash');
   });
 });

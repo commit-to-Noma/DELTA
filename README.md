@@ -1,6 +1,6 @@
 # DELTA — Deterministic Flood Decision & Dispatch for Jira
 
-DELTA helps an Incident Commander answer, during a storm: *which intervention protects hospital access most, and can I prove and dispatch that decision?* It runs a deterministic 2D diffusive-wave hydraulic screening model (25 m cells, Boston Longwood / Muddy River catchment), ranks interventions from computed physics — never invented numbers — and records the human-approved decision immutably in Forge KVS before any field ticket exists.
+DELTA helps an Incident Commander answer, during a storm: *which intervention protects hospital access most, and can I prove and dispatch that decision?* It runs a deterministic 2D diffusive-wave hydraulic screening model (25 m cells; active catchment preloaded with Boston Longwood / Muddy River), ranks interventions from computed physics — never invented numbers — and records the human-approved decision in Forge KVS before any field ticket exists. Decision records receive server-side physical-bounds and water-balance validation and must match a stored KVS simulation/evaluation snapshot hash; the backend does not re-run the PDE solver.
 
 **Codegeist 2026 category:** Apps for Specialized Industries (municipal flood response / healthcare access). **Runs on Atlassian** (100% Forge, Forge KVS only, no external egress).
 
@@ -22,9 +22,9 @@ flowchart LR
   W[jira:workflowValidator] --> K
 ```
 
-- **Dynamic project scoping:** approvals, links, dispatch, and the workflow gate bind to the project from Forge invocation context (or the linked issue), not a hard-coded key. Rovo read tools accept an optional project key and verify project access as the calling Jira user before reading KVS; decision records are filtered to the authorized project.
+- **Dynamic project scoping:** approvals, links, dispatch, and the workflow gate bind to the project from Forge invocation context (or the linked issue), not a hard-coded key. All seven Rovo read actions verify project access as the calling Jira user before reading project data; headless clients must provide a project key or issue context.
 - **Authorization:** approval writes use Jira project role `Incident Commanders` (direct or verified-group membership), with the existing Administrators fallback only when that role is not configured. Workflow validators separately default to requiring `Incident Commanders`, with validator-level Administrators fallback disabled and standard strictness; configure these per workflow rule.
-- **Live dispatch:** human-triggered only. A ticket counts as dispatched only when Jira returns a real issue key; the UI shows its clickable browse link. Nothing is fabricated outside Forge.
+- **Jira Work Order dispatch:** human-triggered only and uses Jira REST API v3 to create a Jira issue in Jira or Jira Service Management projects. A Work Order counts as dispatched only when Jira returns a real issue key; the UI shows its clickable browse link. Nothing is fabricated outside Forge.
 - **Audit:** Confluence export is an opt-in checkbox (OFF by default) on decision approval; the space key is optional/editable and otherwise the first available Confluence space is auto-discovered.
 
 ## Setup (judge demo site)
@@ -56,7 +56,7 @@ npm run lint && npm test && npm run build && forge lint
 Full plan: `docs/competition/championship-upgrades.md`. In one line each:
 1. **Click-Anywhere Sandbox** (Simulation screen): enable, pick Pump/Barrier/Blockage + strength + rainfall scale, click any cell — the real 2D solver recomputes and reports avoided volume + adverse cells (screening representation). Golden Journey is untouched unless you place an action.
 2. **Proactive trigger + panel snapshot**: creating a flood/drainage Jira issue posts one deduped DELTA risk comment (honest `NO_RUN` if no run is stored); the issue panel shows a compact flood-impact snapshot with a deep link back to the DELTA Engine.
-3. **Teamwork Graph + related context**: live Jira nodes plus best-effort Teamwork Graph / Confluence runbook / Compass context (`query-related-context`); unavailable sources report `*_UNAVAILABLE`, never fabricated nodes.
+3. **Teamwork Graph + related context**: live Jira nodes plus best-effort Teamwork Graph and Confluence runbook context (`query-related-context`); unavailable sources report `*_UNAVAILABLE`, never fabricated nodes.
 4. **Governance Settings + judge seed**: header **Settings** drawer (Forge KVS) with commander role, dispatch issue type, Confluence space, trigger toggle — and **Create Sample Flood Incident** for a 30-second fresh-site test.
 5. **External `rovo:mcp` proof**: exact tool keys are in `mcp/SKILL.md`; `node scripts/verify-rovo-mcp.mjs` prints the 20-second external-agent (Copilot/Claude/Cursor) verification sequence to record for the demo video.
 

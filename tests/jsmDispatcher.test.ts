@@ -35,10 +35,12 @@ import {
 } from '../src/resolvers/coordinates.js';
 import { recordDecision, getDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
 import { SOURCED_ROAD_FEATURE_1377084984 } from '../src/data/interventionSites.js';
+import { seedSimulationSnapshots, seedSimulationSnapshotsIn } from './helpers/seedSimulationSnapshot';
 
 describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (Mocked)', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
+    await seedSimulationSnapshots('hash-abc12345', 'hash-def67890');
   });
 
   const COMMANDER_AUTH = {
@@ -499,6 +501,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       async delete(key: string) { store.delete(key); }
     };
 
+    await seedSimulationSnapshotsIn(storageClient, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
     await recordDecision(SAMPLE_APPROVED_DECISION_BETA, storageClient, COMMANDER_AUTH);
 
     // Simulate an abandoned/stuck in-flight lease initiated 75 seconds ago
@@ -546,6 +549,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       async delete(key: string) { store.delete(key); }
     };
 
+    await seedSimulationSnapshotsIn(storageClient, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
     await recordDecision(SAMPLE_APPROVED_DECISION_BETA, storageClient, COMMANDER_AUTH);
 
     const gatewayErrorClient = {
@@ -690,6 +694,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       async delete(key: string) { store.delete(key); }
     };
 
+    await seedSimulationSnapshotsIn(failingStorageClient, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
     await recordDecision(SAMPLE_APPROVED_DECISION_BETA, failingStorageClient, COMMANDER_AUTH);
 
     const result = await createTestDispatchTicket(
@@ -715,6 +720,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       async delete(key: string) { store.delete(key); }
     };
 
+    await seedSimulationSnapshotsIn(flakyStorage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
     await recordDecision(SAMPLE_APPROVED_DECISION_BETA, flakyStorage, COMMANDER_AUTH);
 
     const jiraStore = new Map<string, any>();

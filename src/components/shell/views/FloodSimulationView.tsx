@@ -272,10 +272,22 @@ export const FloodSimulationView: React.FC = () => {
         elapsedSeconds:
           stageMode === 'disruption-analysis' ? activeProfile.durationSeconds : simStateRef.current.totalTimeSeconds,
         peakDepthM: Math.round(peak * 1000) / 1000,
-        currentStorageM3:
-          stageMode === 'disruption-analysis' && disruptionComparison
-            ? disruptionComparison.disrupted.currentStorageM3
-            : Math.round(simStateRef.current.accounting.currentStorageM3),
+        currentStorageM3: stageMode === 'disruption-analysis' && disruptionComparison
+          ? disruptionComparison.disrupted.currentStorageM3
+          : Math.round(simStateRef.current.accounting.currentStorageM3),
+        totalDrainedM3: stageMode === 'disruption-analysis' && disruptionComparison
+          ? disruptionComparison.disrupted.cumulativeDrainageM3
+          : Math.round(simStateRef.current.accounting.cumulativeDrainageM3),
+        totalWaterVolumeM3: stageMode === 'disruption-analysis' && disruptionComparison
+          ? disruptionComparison.disrupted.currentStorageM3 + disruptionComparison.disrupted.cumulativeDrainageM3
+          : Math.round(simStateRef.current.accounting.cumulativeRainfallM3),
+        sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+        stormDepthMm: activeProfile.totalRainfallMm,
+        durationHours: activeProfile.durationHours,
+        cellResolutionM: 25,
+        gridDimensions: '64x64',
+        infiltrationRateMmPerHour: 2,
+        manningN: 0.025,
         timestamp: new Date().toISOString()
       });
       setSaveTelemetryStatus(res?.success ? 'Snapshot saved' : 'Saved locally');

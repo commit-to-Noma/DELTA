@@ -73,12 +73,12 @@ describe('Rovo project-scoped read authorization', () => {
     expect(storage.calls).toEqual([]);
   });
 
-  it('derives and authorizes project scope from Jira context when projectKey is omitted', async () => {
+  it('fails with PROJECT_KEY_REQUIRED when no project key or Jira UI context exists', async () => {
     const storage = createStorage();
     const jiraCalls: string[] = [];
     const result = await handler(
       { action: { key: 'get-simulation-status' } },
-      { extension: { project: { key: 'DEMO' } } },
+      {},
       {
         asUserClient: {
           async requestJira(url: { value_?: string }) {
@@ -90,8 +90,43 @@ describe('Rovo project-scoped read authorization', () => {
       }
     );
 
-    expect(jiraCalls[0]).toContain('/rest/api/3/project/DEMO');
-    expect(storage.calls).toEqual(['simulation:latest-run']);
-    expect(result.status).toBe('NO_RUN');
+    expect(result.error.code).toBe('PROJECT_KEY_REQUIRED');
+    expect(jiraCalls).toEqual([]);
+    expect(storage.calls).toEqual([]);
+  });
+
+  it('requires the same user-authorized project scope for all seven read actions', async () => {
+    const actions = [
+      ['get-simulation-status', {}],
+      ['evaluate-interventions', {}],
+      ['get-decision-record', { decisionId: 'DEC-MISSING' }],
+      ['list-decision-records', {}],
+      ['query-teamwork-graph', {}],
+      ['query-facility-dependencies', { facilityId: 'FACILITY-BWH' }],
+      ['query-related-context', {}]
+    ];
+
+    for (const [actionKey, inputs] of actions) {
+      const storage = createStorage();
+      const jiraCalls: string[] = [];
+      const result = await handler(
+        { action: { key: actionKey }, payload: { ...inputs, projectKey: 'DEMO' } },
+        {},
+        {
+          asUserClient: {
+            async requestJira(url: { value_?: string } | string) {
+              const normalizedUrl = typeof url === 'string' ? url : url.value_ || String(url);
+              jiraCalls.push(normalizedUrl);
+              return { ok: true, status: 200 };
+            }
+          },
+          storageOverride: storage
+        }
+      );
+
+      expect(jiraCalls[0]).toContain('/rest/api/3/project/DEMO');
+      expect(result.error?.code).not.toBe('PROJECT_SCOPE_DENIED');
+      expect(result.error?.code).not.toBe('PROJECT_KEY_REQUIRED');
+    }
   });
 });

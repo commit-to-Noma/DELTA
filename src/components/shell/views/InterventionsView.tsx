@@ -219,11 +219,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         provenance: activeProfile.provenance
       },
       baselineMetrics: {
+        totalWaterVolumeM3: evaluationResult.baseline.totalWaterVolumeM3,
+        totalDrainedM3: evaluationResult.baseline.cumulativeDrainageM3,
         currentStorageM3: evaluationResult.baseline.currentStorageM3,
         maxWaterDepthM: evaluationResult.baseline.maxWaterDepthM,
         impassableRoadCount: evaluationResult.baseline.impassableRoadCount
       },
       interventionMetrics: {
+        totalWaterVolumeM3: selectedPlanMetrics.totalWaterVolumeM3,
+        totalDrainedM3: selectedPlanMetrics.cumulativeDrainageM3,
         currentStorageM3: selectedPlanMetrics.currentStorageM3,
         maxWaterDepthM: selectedPlanMetrics.maxWaterDepthM,
         impassableRoadCount: selectedPlanMetrics.impassableRoadCount

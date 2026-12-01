@@ -29,10 +29,15 @@ import {
 } from './coordinates.js';
 import {
   validateSimulationRunPayload,
+  validateDecisionPhysicalMetrics,
   computeCanonicalScenarioHash,
   validateSimulationRecordIntegrity,
   isRecordStale,
-  DEFAULT_STALENESS_THRESHOLD_MS
+  DEFAULT_STALENESS_THRESHOLD_MS,
+  SIMULATION_RUN_KEY,
+  INTERVENTIONS_EVAL_KEY,
+  simulationSnapshotKey,
+  interventionEvaluationKey
 } from './simulationValidation.js';
 import {
   buildRovoEngineeringExplanation
@@ -72,10 +77,15 @@ export {
   AUTHORITATIVE_INTERVENTION_LOCATIONS,
   CATCHMENT_BOUNDS,
   validateSimulationRunPayload,
+  validateDecisionPhysicalMetrics,
   computeCanonicalScenarioHash,
   validateSimulationRecordIntegrity,
   isRecordStale,
   DEFAULT_STALENESS_THRESHOLD_MS,
+  SIMULATION_RUN_KEY,
+  INTERVENTIONS_EVAL_KEY,
+  simulationSnapshotKey,
+  interventionEvaluationKey,
   buildRovoEngineeringExplanation,
   queryTeamworkGraph,
   queryFacilityDrainageDependencies,
@@ -97,9 +107,6 @@ function resolveResolverConstructor(mod) {
 
 const Resolver = resolveResolverConstructor(ResolverModule);
 const resolver = new Resolver();
-
-export const SIMULATION_RUN_KEY = 'simulation:latest-run';
-export const INTERVENTIONS_EVAL_KEY = 'simulation:latest-interventions';
 
 /**
  * Persists the latest real simulation run summary into Forge KVS.
@@ -148,10 +155,12 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
     canonicalScenario,
     savedByAccountId: effectiveAccountId,
     savedAt: new Date().toISOString(),
-    schemaVersion: '1.1.0'
+    schemaVersion: '1.1.0',
+    snapshotValidation: 'bounds-v1'
   };
 
   await client.set(SIMULATION_RUN_KEY, record);
+  await client.set(simulationSnapshotKey(scenarioHash), record);
   console.info('[DELTA] saveSimulationRun', { status: 'COMPLETED_RUN', stormId: record.stormId });
   return { success: true, data: record };
 }
@@ -159,18 +168,27 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
 export function normalizeSimulationSnapshot(snapshot = {}) {
   const stormId = String(snapshot.profileId || snapshot.stormId || 'simulation-snapshot')
     .replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64);
-  const currentStorageM3 = Number(snapshot.currentStorageM3 ?? snapshot.totalWaterVolumeM3 ?? 0) || 0;
+  const currentStorageM3 = snapshot.currentStorageM3 ?? 0;
+  const totalDrainedM3 = snapshot.totalDrainedM3 ?? snapshot.cumulativeDrainageM3 ?? 0;
+  const totalWaterVolumeM3 = snapshot.totalWaterVolumeM3 ?? currentStorageM3 + totalDrainedM3;
   return {
-    sector: 'Boston Longwood Medical Area & Muddy River Catchment',
+    sector: snapshot.sector || 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
     stormId,
     stormLabel: `Simulation snapshot (${stormId})`,
-    elapsedSimulationSeconds: Number(snapshot.elapsedSeconds ?? snapshot.elapsedSimulationSeconds ?? 0) || 0,
-    totalWaterVolumeM3: currentStorageM3,
+    elapsedSimulationSeconds: snapshot.elapsedSeconds ?? snapshot.elapsedSimulationSeconds ?? 0,
+    totalWaterVolumeM3,
+    totalDrainedM3,
     currentStorageM3,
-    maxWaterDepthM: Number(snapshot.peakDepthM ?? snapshot.maxWaterDepthM ?? 0) || 0,
-    impassableRoadsCount: Number(snapshot.impassableRoadsCount ?? 0) || 0,
+    maxWaterDepthM: snapshot.peakDepthM ?? snapshot.maxWaterDepthM ?? 0,
+    impassableRoadsCount: snapshot.impassableRoadsCount ?? 0,
     atRiskFacilities: Array.isArray(snapshot.atRiskFacilities) ? snapshot.atRiskFacilities : [],
     activeDisruptionIds: Array.isArray(snapshot.activeDisruptionIds) ? snapshot.activeDisruptionIds : [],
+    stormDepthMm: snapshot.stormDepthMm,
+    durationHours: snapshot.durationHours,
+    cellResolutionM: snapshot.cellResolutionM,
+    gridDimensions: snapshot.gridDimensions,
+    infiltrationRateMmPerHour: snapshot.infiltrationRateMmPerHour,
+    manningN: snapshot.manningN,
     snapshotTimestamp: snapshot.timestamp || null,
     source: 'saveSimulationSnapshot'
   };
@@ -278,15 +296,54 @@ export async function saveInterventionsEvaluation(evaluation = null, storageOver
     throw err;
   }
 
+  if (evaluation.baseline) {
+    validateDecisionPhysicalMetrics({ baselineMetrics: evaluation.baseline });
+  }
+  for (const [planId, metricsKey] of [
+    ['plan-alpha', 'planAlpha'],
+    ['plan-beta', 'planBeta'],
+    ['plan-gamma', 'planGamma']
+  ]) {
+    if (evaluation[metricsKey]) {
+      validateDecisionPhysicalMetrics({ interventionMetrics: evaluation[metricsKey] });
+    }
+    if (evaluation.differentials[planId]) {
+      validateDecisionPhysicalMetrics({ differentialMetrics: evaluation.differentials[planId] });
+    }
+  }
+
+  let scenarioHash = evaluation.scenarioHash;
+  if (evaluation.canonicalScenario) {
+    const computed = computeCanonicalScenarioHash(evaluation.canonicalScenario);
+    if (scenarioHash && scenarioHash !== computed.scenarioHash) {
+      const err = new Error('Evaluation scenarioHash does not match the canonical scenario.');
+      err.code = 'SCENARIO_HASH_MISMATCH';
+      throw err;
+    }
+    scenarioHash = computed.scenarioHash;
+  } else if (scenarioHash) {
+    const err = new Error('Evaluation scenarioHash cannot be stored without canonicalScenario inputs.');
+    err.code = 'INVALID_EVALUATION_PAYLOAD';
+    throw err;
+  }
+  if (scenarioHash !== undefined && (typeof scenarioHash !== 'string' || !scenarioHash.trim())) {
+    const err = new Error('Evaluation scenarioHash must be a non-empty string when supplied.');
+    err.code = 'INVALID_EVALUATION_PAYLOAD';
+    throw err;
+  }
+
   const client = getStorageClient(storageOverride);
   const record = {
     ...evaluation,
+    ...(scenarioHash ? { scenarioHash } : {}),
     savedByAccountId: effectiveAccountId,
     savedAt: new Date().toISOString(),
+    snapshotValidation: 'bounds-v1',
     schemaVersion: '1.0.0'
   };
 
   await client.set(INTERVENTIONS_EVAL_KEY, record);
+  if (scenarioHash) await client.set(interventionEvaluationKey(scenarioHash), record);
   return { success: true, data: record };
 }
 
@@ -469,10 +526,20 @@ function projectScopeDenied(message) {
   return { success: false, error: { code: 'PROJECT_SCOPE_DENIED', message } };
 }
 
+function projectKeyRequired() {
+  return {
+    success: false,
+    error: {
+      code: 'PROJECT_KEY_REQUIRED',
+      message: 'A projectKey or Jira project/issue context is required for this action.'
+    }
+  };
+}
+
 async function authorizeRovoRead(payload, context, dependencies) {
   const scope = resolveReadProjectScope({ context, authContext: context, payload });
   if (scope.denied) return { error: projectScopeDenied(scope.message) };
-  if (!scope.projectKey) return { projectKey: null };
+  if (!scope.projectKey) return { error: projectKeyRequired() };
   const access = await verifyProjectReadAccess(scope.projectKey, { asUserClient: dependencies.asUserClient });
   if (!access.allowed) {
     return { error: projectScopeDenied(`Caller does not have Jira read access to project '${scope.projectKey}'.`) };
@@ -583,16 +650,54 @@ export async function handler(event, context, dependencies = {}) {
       });
 
     case 'query-teamwork-graph':
-    case 'queryTeamworkGraph':
-      return await queryTeamworkGraph(payload.filterType, { context: effectiveContext });
+    case 'queryTeamworkGraph': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      return await queryTeamworkGraph(payload.filterType, {
+        context: effectiveContext,
+        projectKey: scope.projectKey,
+        customJiraClient: dependencies.asUserClient
+      });
+    }
 
     case 'query-facility-dependencies':
-    case 'queryFacilityDrainageDependencies':
-      return await queryFacilityDrainageDependencies(payload.facilityId, { context: effectiveContext });
+    case 'queryFacilityDrainageDependencies': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      return await queryFacilityDrainageDependencies(payload.facilityId, {
+        context: effectiveContext,
+        projectKey: scope.projectKey,
+        customJiraClient: dependencies.asUserClient
+      });
+    }
 
     case 'query-related-context':
     case 'queryRelatedContext': {
-      const twg = await fetchTeamworkGraphContext({ context: effectiveContext }); const rel = await fetchRelatedContext(null, { context: effectiveContext }); return { success: true, nodes: [...twg.nodes, ...rel.nodes], liveStatus: `${twg.liveStatus}+${rel.liveStatus}` };
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      const contextOptions = {
+        context: effectiveContext,
+        projectKey: scope.projectKey,
+        customJiraClient: dependencies.asUserClient
+      };
+      const twg = await fetchTeamworkGraphContext(contextOptions);
+      const related = await fetchRelatedContext(scope.projectKey, contextOptions);
+      const nodes = [...twg.nodes, ...related.nodes];
+      let facilityContext = null;
+      if (payload.facilityId) {
+        facilityContext = await queryFacilityDrainageDependencies(payload.facilityId, contextOptions);
+        if (facilityContext.success && facilityContext.facility) {
+          nodes.push(facilityContext.facility, ...facilityContext.drainingNodes, ...facilityContext.activeDispatches);
+        }
+      }
+      return {
+        success: true,
+        projectKey: scope.projectKey,
+        issueKey: payload.issueKey || null,
+        nodes,
+        ...(facilityContext ? { facilityContext } : {}),
+        liveStatus: `${twg.liveStatus}+${related.liveStatus}`
+      };
     }
 
     case 'publish-audit-to-confluence':
@@ -614,6 +719,7 @@ export async function handler(event, context, dependencies = {}) {
             'dispatch-field-team',
             'query-teamwork-graph',
             'query-facility-dependencies',
+            'query-related-context',
             'publish-audit-to-confluence'
           ]
         }

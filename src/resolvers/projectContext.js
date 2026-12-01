@@ -94,7 +94,10 @@ export function resolveReadProjectScope({ context = null, authContext = null, pa
     return { denied: true, message: 'The requested Jira project key is invalid.' };
   }
 
-  const projectKey = requestedProjectKey || trustedProjectKey;
+  const projectKey =
+    requestedProjectKey ||
+    trustedProjectKey ||
+    projectKeyFromIssueKey(issueKey || payload?.issueKey || payload?.linkedIssueKey);
   const candidateIssueKey = issueKey || payload?.issueKey || payload?.linkedIssueKey;
   const mismatch = assertProjectBinding({
     trustedProjectKey: trustedProjectKey || projectKey,

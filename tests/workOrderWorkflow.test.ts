@@ -43,11 +43,13 @@ import {
   getWorkOrderForIssue,
   __resetInMemoryStore
 } from '../src/resolvers/decisionStorage.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Workstream 4A: Operational Work Orders & Provenance Architecture', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
     __resetStoredWorkOrders();
+    await seedSimulationSnapshots(MOCK_GAMMA_DECISION.scenarioHash);
     try {
       if (typeof localStorage !== 'undefined' && typeof (localStorage as any).clear === 'function') {
         (localStorage as any).clear();

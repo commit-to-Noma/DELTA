@@ -37,10 +37,12 @@ import {
   computeCanonicalScenarioHash
 } from '../src/resolvers/simulationValidation.js';
 import { handler } from '../src/resolvers/index.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Phase 5: Decision Records & Human Approval Suite', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
+    await seedSimulationSnapshots(computeCanonicalScenarioHash(CANONICAL_SCENARIO_INPUTS).scenarioHash);
   });
 
   const AUTHENTICATED_COMMANDER_AUTH = {
@@ -74,11 +76,15 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
     },
     engineeringRationale: 'Authorized emergency culvert jetting to restore nominal 12.5 m³/s drainage conveyance and protect critical hospital emergency access along Francis Street.',
     baselineMetrics: {
+      totalWaterVolumeM3: 50000,
+      totalDrainedM3: 11750,
       currentStorageM3: 38250,
       maxWaterDepthM: 0.285,
       impassableRoadCount: 3
     },
     interventionMetrics: {
+      totalWaterVolumeM3: 40000,
+      totalDrainedM3: 13170,
       currentStorageM3: 26830,
       maxWaterDepthM: 0.165,
       impassableRoadCount: 1
@@ -130,6 +136,33 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
 
     await expect(recordDecision(missingHashPayload, null, AUTHENTICATED_COMMANDER_AUTH))
       .rejects.toThrow(/scenarioHash must be a non-empty cryptographic/);
+  });
+
+  it('rejects physically impossible decision metrics and records without a matching KVS snapshot', async () => {
+    const invalidMetrics = {
+      ...VALID_PHASE5_DECISION_PAYLOAD,
+      decisionId: 'DEC-INVALID-PHYSICS',
+      baselineMetrics: {
+        totalWaterVolumeM3: 100,
+        totalDrainedM3: 10,
+        currentStorageM3: 10,
+        maxWaterDepthM: 0.2
+      }
+    };
+    await expect(recordDecision(invalidMetrics, null, AUTHENTICATED_COMMANDER_AUTH))
+      .rejects.toMatchObject({ code: 'INVALID_PHYSICAL_METRICS' });
+
+    const incompleteWaterBalance = {
+      ...VALID_PHASE5_DECISION_PAYLOAD,
+      decisionId: 'DEC-INCOMPLETE-WATER-BALANCE',
+      baselineMetrics: { totalWaterVolumeM3: 100, currentStorageM3: 50 }
+    };
+    await expect(recordDecision(incompleteWaterBalance, null, AUTHENTICATED_COMMANDER_AUTH))
+      .rejects.toMatchObject({ code: 'INVALID_PHYSICAL_METRICS' });
+
+    __resetInMemoryStore();
+    await expect(recordDecision(VALID_PHASE5_DECISION_PAYLOAD, null, AUTHENTICATED_COMMANDER_AUTH))
+      .rejects.toMatchObject({ code: 'SIMULATION_SNAPSHOT_NOT_FOUND' });
   });
 
   it('TEST-DEC-03B: Derives scenarioHash server-side when UI omits it but supplies canonicalScenario', async () => {

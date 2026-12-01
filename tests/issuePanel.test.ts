@@ -28,10 +28,12 @@ import {
   __resetInMemoryStore
 } from '../src/resolvers/decisionStorage.js';
 import { handler } from '../src/resolvers/index.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Phase 6: Jira Issue Panel & Linkage Verification Suite', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
+    await seedSimulationSnapshots(APPROVED_DECISION_PAYLOAD.scenarioHash);
   });
 
   const COMMANDER_AUTH = {
@@ -58,11 +60,15 @@ describe('Phase 6: Jira Issue Panel & Linkage Verification Suite', () => {
     engineeringRationale: 'Authorized emergency jetting to clear Muddy River Brookline culvert obstruction and restore Francis Street hospital corridor passability.',
     status: 'APPROVED',
     baselineMetrics: {
+      totalWaterVolumeM3: 50000,
+      totalDrainedM3: 11750,
       currentStorageM3: 38250,
       maxWaterDepthM: 0.285,
       impassableRoadCount: 3
     },
     interventionMetrics: {
+      totalWaterVolumeM3: 40000,
+      totalDrainedM3: 13170,
       currentStorageM3: 26830,
       maxWaterDepthM: 0.165,
       impassableRoadCount: 1

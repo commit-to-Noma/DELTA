@@ -7,6 +7,7 @@ import { validateTransition } from '../src/resolvers/workflowValidator.js';
 import { queryTeamworkGraph } from '../src/resolvers/teamworkGraph.js';
 import { publishAuditToConfluence } from '../src/resolvers/confluenceAudit.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG } from '../src/resolvers/governanceSettings.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 function roleClient(roles: Record<string, number>, actors: Record<number, any[]>, groups: string[] = []) {
   return {
@@ -22,7 +23,10 @@ function roleClient(roles: Record<string, number>, actors: Record<number, any[]>
 const userActor = (accountId: string) => ({ type: 'atlassian-user-role-actor', actorUser: { accountId } });
 
 describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
-  beforeEach(() => __resetInMemoryStore());
+  beforeEach(async () => {
+    __resetInMemoryStore();
+    await seedSimulationSnapshots('hash-1', 'hash-2', 'hash-3');
+  });
 
   it('Admin fallback authorizes only when no Incident Commanders role exists', async () => {
     const client = roleClient({ Administrators: 2 }, { 2: [userActor('qm:alice')] });
@@ -114,10 +118,14 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
     expect(unknownKey.spaceKey).toBe('FRESH'); expect(unknownKey.spaceDiscovered).toBe(true);
   });
 
-  it('manifest declares scopes for Jira user-groups lookup and Confluence space discovery', () => {
+  it('manifest declares required scopes and excludes superseded broad configuration scopes', () => {
     const manifest = fs.readFileSync(path.resolve(__dirname, '../manifest.yml'), 'utf8');
     expect(manifest).toContain('read:jira-user');
     expect(manifest).toContain('read:space:confluence');
-    expect(manifest).toContain('write:confluence-content');
+    expect(manifest).toContain('write:page:confluence');
+    expect(manifest).not.toContain('manage:jira-configuration');
+    expect(manifest).not.toContain('write:confluence-content');
+    expect(manifest).not.toContain('read:comment:confluence');
+    expect(manifest).not.toContain('write:comment:confluence');
   });
 });

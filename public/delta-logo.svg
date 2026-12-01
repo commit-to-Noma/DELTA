@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none">
   <!-- Outer Technical Triangular Frame -->
   <path d="M24 5L44 41H4L24 5Z" stroke="#FF5E1E" stroke-width="2.5" stroke-linejoin="round" />
   <!-- Inner Contour Level 1 -->

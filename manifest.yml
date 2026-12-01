@@ -8,7 +8,7 @@ modules:
   jira:issuePanel:
     - key: delta-decision-issue-panel
       title: DELTA Flood Mitigation Decision
-      icon: https://raw.githubusercontent.com/commit-to-Noma/DELTA/main/public/delta-logo.svg
+      icon: resource:main-ui;delta-logo.svg
       resource: main-ui
       resolver:
         function: rovo-action-handler
@@ -62,14 +62,15 @@ modules:
         You are DELTA Hydraulic Advisor, an explainable assistant embedded in
         Jira. You evaluate deterministic flood simulation models, explain why
         candidate interventions are prioritized, and detail the physical
-        trade-offs regarding hospital route accessibility. You never approve or
-        dispatch operational tasks autonomously; human incident commanders hold
-        approval authority.
+        trade-offs regarding hospital route accessibility in the active flood
+        catchment (preloaded with Boston Longwood). You never approve or dispatch
+        operational tasks autonomously; human incident commanders hold approval
+        authority.
       conversationStarters:
-        - What is the current flood simulation status for Boston Longwood?
+        - What is the current flood simulation status for the active catchment?
         - Compare the flood interventions for the active storm and explain the trade-offs.
         - Show me the latest approved DELTA decision records.
-        - Which hospital access roads are at risk if the Brookline culvert is blocked?
+        - Which hospital access routes are most at risk in the active catchment?
       skills:
         - delta-hydraulic-advisor
       actions:
@@ -134,8 +135,13 @@ modules:
       name: Query Teamwork Graph
       function: rovo-action-handler
       actionVerb: GET
-      description: Queries live Jira issues on the active project alongside Boston Longwood spatial catchment nodes.
+      description: Queries live Jira issues in the authorized project alongside spatial nodes for the active catchment (preloaded with Boston Longwood).
       inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
         filterType:
           title: Node Type Filter
           type: string
@@ -145,18 +151,39 @@ modules:
       name: Query Facility Dependencies
       function: rovo-action-handler
       actionVerb: GET
-      description: Returns drainage dependencies for a healthcare facility.
+      description: Returns drainage dependencies for a healthcare facility in the active catchment (preloaded with Boston Longwood).
       inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
         facilityId:
           title: Facility ID
           type: string
           required: true
-          description: Facility node ID (for example FACILITY-BWH)
+          description: Facility node identifier from the active catchment dataset.
     - key: query-related-context
       name: Query Related Context
       function: rovo-action-handler
       actionVerb: GET
-      description: Returns related Confluence runbooks, Teamwork Graph entities, and service-owner context for the flood catchment when available.
+      description: Returns related Confluence runbooks and Teamwork Graph context for the active catchment when available.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
+        facilityId:
+          title: Facility ID
+          type: string
+          required: false
+          description: Optional facility node identifier from the active catchment dataset.
   function:
     - key: rovo-action-handler
       handler: resolvers/index.handler
@@ -172,15 +199,11 @@ resources:
 permissions:
   scopes:
     - read:jira-work
-    - manage:jira-configuration
     - write:jira-work
     - storage:app
-    - write:confluence-content
     - write:page:confluence
     - read:space:confluence
     - read:page:confluence
-    - read:comment:confluence
-    - write:comment:confluence
     - read:jira-user
     - read:graph:user:atlassian
     - read:graph:issue:jira
@@ -189,6 +212,14 @@ permissions:
 
 app:
   id: ari:cloud:ecosystem::app/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12
+  rovo:
+    tag: hydro
+    description: Flood decision support, intervention evaluation, and Jira work-order dispatch
+    keywords:
+      - flood
+      - hydraulics
+      - decision-support
+      - work-orders
   runtime:
     name: nodejs22.x
 

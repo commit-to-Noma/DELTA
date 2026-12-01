@@ -76,6 +76,10 @@ describe('Task 0.7.3.1 Architectural Remediation Suite', () => {
 
       const negativeVolume = { ...VALID_RUN_SUMMARY, totalWaterVolumeM3: -500 };
       expect(() => validateSimulationRunPayload(negativeVolume)).toThrow(/totalWaterVolumeM3 must be a non-negative finite volume/);
+
+      const unbalancedVolume = { ...VALID_RUN_SUMMARY, currentStorageM3: 30000 };
+      await expect(saveSimulationRun(unbalancedVolume, null, VALID_USER_AUTH))
+        .rejects.toMatchObject({ code: 'INVALID_SIMULATION_PAYLOAD' });
     });
 
     it('TEST-SEC-03: Rejects oversized simulation payloads (> 64 KB)', async () => {

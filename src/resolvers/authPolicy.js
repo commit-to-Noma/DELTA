@@ -64,6 +64,9 @@ async function checkRoleMembership({ projectKey, roleUrl, roleLabel, accountId, 
   return { found: true, isAuthorized: false, reason: `User '${accountId}' is not an assigned actor in role '${roleName}' for project '${projectKey}'.` };
 }
 
+/**
+ * @param {{ accountId?: string|null, projectKey?: string|null, projectId?: string|null, context?: object|null, customAuthPolicy?: object|null, customJiraClient?: object|null }} [options]
+ */
 export async function verifyIncidentCommanderAuthorization({ accountId, projectKey = null, projectId = null, context = null, customAuthPolicy = null, customJiraClient = null } = {}) {
   if (!accountId || typeof accountId !== 'string' || accountId === 'anonymous') {
     return { isAuthorized: false, reason: 'Authentication failure: Missing or invalid accountId in server invocation context. Client-supplied identities are strictly rejected.' };

@@ -10,10 +10,12 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { validateTransition, handler, GATE_ERROR_MESSAGES } from '../src/resolvers/workflowValidator.js';
 import { recordDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../src/resolvers/governanceSettings.js';
+import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Jira Workflow Validator Gate Suite', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     __resetInMemoryStore();
+    await seedSimulationSnapshots(SAMPLE_APPROVED_DECISION.scenarioHash);
   });
 
   const SAMPLE_APPROVED_DECISION = {

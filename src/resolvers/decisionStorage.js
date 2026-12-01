@@ -59,7 +59,17 @@ function projectBindingError(context, payload, issueKey = null) {
 function bindingAuthProject(binding, issueKey = null) {
   return binding.projectKey || projectKeyFromIssueKey(issueKey);
 }
-import { computeCanonicalScenarioHash, verifyCanonicalScenarioHash } from './simulationValidation.js';
+import {
+  computeCanonicalScenarioHash,
+  verifyCanonicalScenarioHash,
+  validateDecisionPhysicalMetrics,
+  validateSimulationRecordIntegrity,
+  validateSimulationRunPayload,
+  SIMULATION_RUN_KEY,
+  INTERVENTIONS_EVAL_KEY,
+  simulationSnapshotKey,
+  interventionEvaluationKey
+} from './simulationValidation.js';
 
 // Fallback in-memory map for environments where Forge KVS runtime fetch bridge is not bound (e.g. unit tests, local preview)
 const inMemoryStore = new Map();
@@ -68,6 +78,58 @@ const inMemoryStore = new Map();
  * Permitted intervention plans from the evaluated physical catalog.
  */
 export const VALID_INTERVENTION_PLAN_IDS = ['plan-alpha', 'plan-beta', 'plan-gamma'];
+
+function storedRunMatchesScenario(run, scenarioHash) {
+  if (!run || run.scenarioHash !== scenarioHash || !validateSimulationRecordIntegrity(run)) return false;
+  try {
+    validateSimulationRunPayload({ ...run });
+  } catch {
+    return false;
+  }
+  return !run.canonicalScenario || verifyCanonicalScenarioHash(run);
+}
+
+function storedEvaluationMatchesScenario(evaluation, scenarioHash) {
+  if (
+    !evaluation ||
+    evaluation.scenarioHash !== scenarioHash ||
+    evaluation.snapshotValidation !== 'bounds-v1' ||
+    typeof evaluation.savedAt !== 'string' ||
+    !evaluation.canonicalScenario
+  ) return false;
+
+  if (!verifyCanonicalScenarioHash(evaluation)) return false;
+  try {
+    validateDecisionPhysicalMetrics({
+      baselineMetrics: evaluation.baseline,
+      interventionMetrics: evaluation.planAlpha,
+      differentialMetrics: evaluation.differentials?.['plan-alpha']
+    });
+    for (const [planId, metricsKey] of [
+      ['plan-beta', 'planBeta'],
+      ['plan-gamma', 'planGamma']
+    ]) {
+      validateDecisionPhysicalMetrics({
+        interventionMetrics: evaluation[metricsKey],
+        differentialMetrics: evaluation.differentials?.[planId]
+      });
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+async function hasMatchingScenarioSnapshot(client, scenarioHash) {
+  const [run, evaluation, latestRun, latestEvaluation] = await Promise.all([
+    client.get(simulationSnapshotKey(scenarioHash)),
+    client.get(interventionEvaluationKey(scenarioHash)),
+    client.get(SIMULATION_RUN_KEY),
+    client.get(INTERVENTIONS_EVAL_KEY)
+  ]);
+  return [run, latestRun].some((candidate) => storedRunMatchesScenario(candidate, scenarioHash)) ||
+    [evaluation, latestEvaluation].some((candidate) => storedEvaluationMatchesScenario(candidate, scenarioHash));
+}
 
 /**
  * Returns the active storage client.
@@ -234,8 +296,17 @@ export async function recordDecision(payload, storageOverride = null, authContex
 
   // 4. Schema & Canonical Scenario Validation
   validateDecisionPayload(payloadToValidate);
+  validateDecisionPhysicalMetrics(payloadToValidate);
 
   const client = getStorageClient(storageOverride);
+  if (!await hasMatchingScenarioSnapshot(client, payloadToValidate.scenarioHash)) {
+    const err = new Error(
+      `Decision record rejected: no server-validated simulation or evaluation snapshot matches scenarioHash '${payloadToValidate.scenarioHash}'. Save a matching simulation snapshot first.`
+    );
+    err.code = 'SIMULATION_SNAPSHOT_NOT_FOUND';
+    throw err;
+  }
+
   const storageKey = `decision:${decisionId}`;
   
   // 5. Append-only check: do not allow overwriting an existing record
