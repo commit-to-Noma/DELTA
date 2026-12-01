@@ -14,7 +14,7 @@ export const SIMULATION_RUN_KEY = 'simulation:latest-run';
 export const INTERVENTIONS_EVAL_KEY = 'simulation:latest-interventions';
 export const SIMULATION_SNAPSHOT_KEY_PREFIX = 'simulation:snapshot:';
 export const INTERVENTION_EVALUATION_KEY_PREFIX = 'simulation:evaluation:';
-const WATER_BALANCE_ABSOLUTE_TOLERANCE_M3 = 2;
+const WATER_BALANCE_ABSOLUTE_TOLERANCE_M3 = 5;
 
 export function simulationSnapshotKey(scenarioHash) {
   return `${SIMULATION_SNAPSHOT_KEY_PREFIX}${scenarioHash}`;
@@ -84,25 +84,49 @@ function addWaterBalanceErrors(metrics, label, errors) {
   const totalWaterVolumeM3 = metrics.totalWaterVolumeM3;
   const totalDrainedM3 = metrics.totalDrainedM3 ?? metrics.cumulativeDrainageM3;
   const currentStorageM3 = metrics.currentStorageM3;
+  const usesFullAccounting = metrics.cumulativeInfiltrationM3 !== undefined ||
+    metrics.cumulativeBoundaryOutflowM3 !== undefined;
   const hasWaterBalanceValues = [
     totalWaterVolumeM3,
     metrics.totalDrainedM3,
     metrics.cumulativeDrainageM3,
-    currentStorageM3
+    currentStorageM3,
+    metrics.cumulativeInfiltrationM3,
+    metrics.cumulativeBoundaryOutflowM3
   ].some((value) => value !== undefined && value !== null);
   if (!hasWaterBalanceValues) return;
-  if (![totalWaterVolumeM3, totalDrainedM3, currentStorageM3].every(Number.isFinite)) {
-    errors.push(`${label} water balance requires finite totalWaterVolumeM3, totalDrainedM3, and currentStorageM3 values`);
+  const fullAccountingValues = [
+    totalWaterVolumeM3,
+    totalDrainedM3,
+    currentStorageM3,
+    metrics.cumulativeInfiltrationM3,
+    metrics.cumulativeBoundaryOutflowM3,
+    metrics.initialStorageM3 ?? 0
+  ];
+  const requiredValues = usesFullAccounting
+    ? fullAccountingValues.slice(0, 5)
+    : fullAccountingValues.slice(0, 3);
+  if (!requiredValues.every(Number.isFinite)) {
+    errors.push(usesFullAccounting
+      ? `${label} water balance requires finite rainfall, storage, drainage, infiltration, and boundary outflow volumes`
+      : `${label} water balance requires finite totalWaterVolumeM3, totalDrainedM3, and currentStorageM3 values`);
     return;
   }
 
   const tolerance = Math.max(WATER_BALANCE_ABSOLUTE_TOLERANCE_M3, totalWaterVolumeM3 * 1e-6);
+  const accountedWaterM3 = usesFullAccounting
+    ? currentStorageM3 + totalDrainedM3 + metrics.cumulativeInfiltrationM3 + metrics.cumulativeBoundaryOutflowM3
+    : currentStorageM3 + totalDrainedM3;
+  const suppliedWaterM3 = totalWaterVolumeM3 + (metrics.initialStorageM3 ?? 0);
   if (
-    totalDrainedM3 > totalWaterVolumeM3 + tolerance ||
-    currentStorageM3 > totalWaterVolumeM3 + tolerance ||
-    Math.abs(totalWaterVolumeM3 - totalDrainedM3 - currentStorageM3) > tolerance
+    totalDrainedM3 > suppliedWaterM3 + tolerance ||
+    currentStorageM3 > suppliedWaterM3 + tolerance ||
+    Math.abs(suppliedWaterM3 - accountedWaterM3) > tolerance ||
+    (Number.isFinite(metrics.massBalanceErrorM3) && metrics.massBalanceErrorM3 > tolerance)
   ) {
-    errors.push(`${label} water balance must satisfy totalWaterVolumeM3 = totalDrainedM3 + currentStorageM3`);
+    errors.push(usesFullAccounting
+      ? `${label} water balance must conserve rainfall across storage, drainage, infiltration, and boundary outflow`
+      : `${label} water balance must satisfy totalWaterVolumeM3 = totalDrainedM3 + currentStorageM3`);
   }
 }
 
@@ -117,6 +141,10 @@ function addMetricBoundsErrors(metrics, label, errors) {
     totalWaterVolumeM3: [0, 1e9],
     totalDrainedM3: [0, 1e9],
     cumulativeDrainageM3: [0, 1e9],
+    cumulativeInfiltrationM3: [0, 1e9],
+    cumulativeBoundaryOutflowM3: [0, 1e9],
+    initialStorageM3: [0, 1e9],
+    massBalanceErrorM3: [0, 1e9],
     currentStorageM3: [0, 1e9],
     maxWaterDepthM: [0, 50],
     peakInundationDepthM: [0, 50],

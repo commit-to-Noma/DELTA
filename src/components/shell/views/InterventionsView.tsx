@@ -222,6 +222,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         totalWaterVolumeM3: evaluationResult.baseline.totalWaterVolumeM3,
         totalDrainedM3: evaluationResult.baseline.cumulativeDrainageM3,
         currentStorageM3: evaluationResult.baseline.currentStorageM3,
+        cumulativeInfiltrationM3: evaluationResult.baseline.cumulativeInfiltrationM3,
+        cumulativeBoundaryOutflowM3: evaluationResult.baseline.cumulativeBoundaryOutflowM3,
+        initialStorageM3: evaluationResult.baseline.initialStorageM3,
+        massBalanceErrorM3: evaluationResult.baseline.massBalanceErrorM3,
         maxWaterDepthM: evaluationResult.baseline.maxWaterDepthM,
         impassableRoadCount: evaluationResult.baseline.impassableRoadCount
       },
@@ -229,6 +233,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         totalWaterVolumeM3: selectedPlanMetrics.totalWaterVolumeM3,
         totalDrainedM3: selectedPlanMetrics.cumulativeDrainageM3,
         currentStorageM3: selectedPlanMetrics.currentStorageM3,
+        cumulativeInfiltrationM3: selectedPlanMetrics.cumulativeInfiltrationM3,
+        cumulativeBoundaryOutflowM3: selectedPlanMetrics.cumulativeBoundaryOutflowM3,
+        initialStorageM3: selectedPlanMetrics.initialStorageM3,
+        massBalanceErrorM3: selectedPlanMetrics.massBalanceErrorM3,
         maxWaterDepthM: selectedPlanMetrics.maxWaterDepthM,
         impassableRoadCount: selectedPlanMetrics.impassableRoadCount
       },

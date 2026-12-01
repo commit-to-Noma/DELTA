@@ -34,7 +34,8 @@ import {
   VALID_INTERVENTION_PLAN_IDS
 } from '../src/resolvers/decisionStorage.js';
 import {
-  computeCanonicalScenarioHash
+  computeCanonicalScenarioHash,
+  validateDecisionPhysicalMetrics
 } from '../src/resolvers/simulationValidation.js';
 import { handler } from '../src/resolvers/index.js';
 import { seedDecisionEvaluation } from './helpers/seedSimulationSnapshot';
@@ -50,6 +51,23 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
     principal: { accountId: 'qm:commander-vance' },
     role: 'Incident Commander'
   };
+
+  it('validates rainfall conservation including infiltration and boundary outflow', () => {
+    const balancedMetrics = {
+      totalWaterVolumeM3: 100,
+      totalDrainedM3: 10,
+      currentStorageM3: 20,
+      cumulativeInfiltrationM3: 50,
+      cumulativeBoundaryOutflowM3: 20,
+      initialStorageM3: 0,
+      massBalanceErrorM3: 0
+    };
+
+    expect(() => validateDecisionPhysicalMetrics({ baselineMetrics: balancedMetrics })).not.toThrow();
+    expect(() => validateDecisionPhysicalMetrics({
+      baselineMetrics: { ...balancedMetrics, cumulativeBoundaryOutflowM3: 14 }
+    })).toThrow(/water balance must conserve rainfall/);
+  });
 
   const CANONICAL_SCENARIO_INPUTS = {
     stormId: '50-year',

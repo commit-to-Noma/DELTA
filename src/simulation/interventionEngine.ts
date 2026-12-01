@@ -96,6 +96,7 @@ export interface ScenarioRunMetrics {
   cumulativeDrainageM3: number;
   cumulativeInfiltrationM3: number;
   cumulativeBoundaryOutflowM3: number;
+  initialStorageM3: number;
   massBalanceErrorM3: number;
   currentStorageM3: number;
   maxWaterDepthM: number;
@@ -502,6 +503,7 @@ function* runSingleScenarioSteps(
     cumulativeDrainageM3: Math.round(state.accounting.cumulativeDrainageM3),
     cumulativeInfiltrationM3: Math.round(state.accounting.cumulativeInfiltrationM3),
     cumulativeBoundaryOutflowM3: Math.round(state.accounting.cumulativeBoundaryOutflowM3),
+    initialStorageM3: Math.round(state.accounting.initialStorageM3),
     massBalanceErrorM3: state.accounting.massBalanceErrorM3,
     currentStorageM3: Math.round(state.accounting.currentStorageM3),
     maxWaterDepthM: Math.round(maxWaterDepthM * 1000) / 1000,
