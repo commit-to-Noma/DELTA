@@ -1,3 +1,5 @@
+import api, { route } from '@forge/api';
+
 export function normalizeProjectKey(value) {
   if (!value || typeof value !== 'string') return null;
   const key = value.trim().toUpperCase();
@@ -78,4 +80,50 @@ export function assertProjectBinding({ trustedProjectKey, candidateIssueKey = nu
     }
   }
   return null;
+}
+
+export function resolveReadProjectScope({ context = null, authContext = null, payload = null, issueKey = null } = {}) {
+  const binding = resolveProjectForRecord({ context, authContext, payload, issueKey });
+  const trustedProjectKey = binding.trusted ? binding.projectKey : null;
+  const rawProjectKey = payload?.projectKey;
+  const requestedProjectKey = rawProjectKey === undefined || rawProjectKey === null || rawProjectKey === ''
+    ? null
+    : normalizeProjectKey(rawProjectKey);
+
+  if (rawProjectKey !== undefined && rawProjectKey !== null && rawProjectKey !== '' && !requestedProjectKey) {
+    return { denied: true, message: 'The requested Jira project key is invalid.' };
+  }
+
+  const projectKey = requestedProjectKey || trustedProjectKey;
+  const candidateIssueKey = issueKey || payload?.issueKey || payload?.linkedIssueKey;
+  const mismatch = assertProjectBinding({
+    trustedProjectKey: trustedProjectKey || projectKey,
+    candidateIssueKey,
+    candidateProjectKey: requestedProjectKey
+  });
+  if (mismatch) return { denied: true, message: mismatch };
+
+  return { denied: false, projectKey };
+}
+
+function hasForgeRuntime() {
+  return typeof globalThis !== 'undefined' &&
+    (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+}
+
+export async function verifyProjectReadAccess(projectKey, { asUserClient = null } = {}) {
+  if (!projectKey) return { allowed: false };
+
+  try {
+    const client = asUserClient || (hasForgeRuntime() ? api.asUser() : null);
+    if (!client?.requestJira) return { allowed: false };
+    const response = await client.requestJira(route`/rest/api/3/project/${projectKey}`);
+    return { allowed: response?.ok === true };
+  } catch (error) {
+    console.warn('[DELTA] Jira project read authorization failed closed', {
+      projectKey,
+      message: error?.message || String(error)
+    });
+    return { allowed: false };
+  }
 }

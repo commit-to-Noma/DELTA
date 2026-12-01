@@ -6,6 +6,7 @@ import { recordDecision, __resetInMemoryStore } from '../src/resolvers/decisionS
 import { validateTransition } from '../src/resolvers/workflowValidator.js';
 import { queryTeamworkGraph } from '../src/resolvers/teamworkGraph.js';
 import { publishAuditToConfluence } from '../src/resolvers/confluenceAudit.js';
+import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG } from '../src/resolvers/governanceSettings.js';
 
 function roleClient(roles: Record<string, number>, actors: Record<number, any[]>, groups: string[] = []) {
   return {
@@ -59,7 +60,11 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
       },
       async set() {}, async delete() {}
     };
-    const res: any = await validateTransition({ issue: { key: 'DEMO-55' }, transition: { to: 'Dispatched' } }, storage);
+    const res: any = await validateTransition({
+      issue: { key: 'DEMO-55' },
+      configuration: DEFAULT_WORKFLOW_VALIDATOR_CONFIG,
+      transition: { to: 'Dispatched' }
+    }, storage);
     expect(res.result).toBe(false); expect(res.errorMessage).toContain('does not match');
   });
 

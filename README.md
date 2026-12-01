@@ -22,8 +22,8 @@ flowchart LR
   W[jira:workflowValidator] --> K
 ```
 
-- **Dynamic project scoping:** approvals, links, dispatch, and the workflow gate bind to the project from Forge invocation context (or the linked issue), not a hard-coded key.
-- **Authorization:** primary role is Jira project role `Incident Commanders` (direct or verified-group membership). `Administrators` is a fallback only when that role is not configured on the project (fresh demo sites). All checks fail closed.
+- **Dynamic project scoping:** approvals, links, dispatch, and the workflow gate bind to the project from Forge invocation context (or the linked issue), not a hard-coded key. Rovo read tools accept an optional project key and verify project access as the calling Jira user before reading KVS; decision records are filtered to the authorized project.
+- **Authorization:** approval writes use Jira project role `Incident Commanders` (direct or verified-group membership), with the existing Administrators fallback only when that role is not configured. Workflow validators separately default to requiring `Incident Commanders`, with validator-level Administrators fallback disabled and standard strictness; configure these per workflow rule.
 - **Live dispatch:** human-triggered only. A ticket counts as dispatched only when Jira returns a real issue key; the UI shows its clickable browse link. Nothing is fabricated outside Forge.
 - **Audit:** Confluence export is an opt-in checkbox (OFF by default) on decision approval; the space key is optional/editable and otherwise the first available Confluence space is auto-discovered.
 
@@ -36,7 +36,7 @@ forge deploy
 forge install --demo-site   # or: forge install --site <your-site> --product jira
 ```
 
-In the target project, optionally create a project role named `Incident Commanders` and assign commanders (directly or via a group). Without it, project `Administrators` can approve. Attach the **DELTA Decision Record Approval Gate** (`jira:workflowValidator`) to the *Dispatched/Resolved* transitions in the project workflow so transitions require an approved, project-bound decision record.
+In the target project, optionally create a project role named `Incident Commanders` and assign commanders (directly or via a group). Attach the **DELTA Decision Record Approval Gate** (`jira:workflowValidator`) to the *Dispatched/Resolved* transitions in the project workflow, then configure the required approver role, optional Administrators fallback, and strictness policy in Jira's workflow rule settings. An unconfigured validator blocks transitions.
 
 > Judges: toggle DELTA's MCP tools ON in app settings to use them from Rovo / an MCP client.
 

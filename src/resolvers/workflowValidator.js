@@ -11,14 +11,18 @@
 
 import { getDecisionForIssue } from './decisionStorage.js';
 import { projectKeyFromIssueKey, resolveTrustedProject } from './projectContext.js';
+import { parseWorkflowValidatorConfig } from './governanceSettings.js';
 
 export const GATE_ERROR_MESSAGES = {
+  CONFIGURATION_REQUIRED: 'DELTA Gate Blocked: This workflow validator has not been configured. A Jira administrator must configure an approver role and strictness policy.',
   NO_DECISION_RECORD: (issueKey) => 
     `DELTA Gate Blocked: Jira issue ${issueKey} cannot transition without an approved mitigation plan. An Incident Commander must evaluate hydraulic simulation scenarios and commit an approved Decision Record in the DELTA Engine before field dispatch.`,
   INVALID_STATUS: (issueKey, status) =>
     `DELTA Gate Blocked: Linked Decision Record for ${issueKey} has status '${status}'. Only 'APPROVED' decisions permit field dispatch.`,
   MISSING_APPROVER: (issueKey) =>
     `DELTA Gate Blocked: Decision Record for ${issueKey} lacks an authorized human Incident Commander signature. Autonomous AI dispatch is strictly prohibited.`,
+  UNAUTHORIZED_APPROVER_ROLE: (issueKey, role) =>
+    `DELTA Gate Blocked: Decision Record for ${issueKey} was approved by role '${role || 'unknown'}', which is not permitted by this workflow validator configuration.`,
   PROJECT_MISMATCH: (issueKey, decisionProject, trustedProject) =>
     `DELTA Gate Blocked: Decision Record for ${issueKey} is bound to project '${decisionProject || trustedProject}', which does not match the trusted Forge project '${trustedProject || decisionProject}' for this issue.`
 };
@@ -42,6 +46,11 @@ export async function validateTransition(event, storageOverride = null, context 
       result: false,
       errorMessage: 'DELTA Gate Blocked: Transition event missing valid Jira issue key.'
     };
+  }
+
+  const configuration = parseWorkflowValidatorConfig(event?.configuration);
+  if (!configuration) {
+    return { result: false, errorMessage: GATE_ERROR_MESSAGES.CONFIGURATION_REQUIRED };
   }
 
   // Check Forge KVS for a Decision Record linked to this Jira issue
@@ -69,7 +78,8 @@ export async function validateTransition(event, storageOverride = null, context 
   }
 
   // Verify decision record approval status
-  if (decision.status !== 'APPROVED' && decision.status !== 'DISPATCHED') {
+  const allowedStatuses = configuration.strictnessPolicy === 'strict' ? ['APPROVED'] : ['APPROVED', 'DISPATCHED'];
+  if (!allowedStatuses.includes(decision.status)) {
     return {
       result: false,
       errorMessage: GATE_ERROR_MESSAGES.INVALID_STATUS(issueKey, decision.status)
@@ -78,6 +88,26 @@ export async function validateTransition(event, storageOverride = null, context 
 
   // Verify mandatory human approver
   if (!decision.humanApprover?.displayName || !decision.humanApprover?.role) {
+    return {
+      result: false,
+      errorMessage: GATE_ERROR_MESSAGES.MISSING_APPROVER(issueKey)
+    };
+  }
+
+  const approverRole = decision.humanApprover.role.trim().toLowerCase();
+  const configuredRole = configuration.commanderRole.trim().toLowerCase();
+  const matchesConfiguredRole = approverRole === configuredRole ||
+    (configuredRole === 'incident commanders' && approverRole === 'incident commander');
+  const matchesAdminFallback = configuration.allowAdminFallback && approverRole === 'administrators';
+  if (!matchesConfiguredRole && !matchesAdminFallback) {
+    return {
+      result: false,
+      errorMessage: GATE_ERROR_MESSAGES.UNAUTHORIZED_APPROVER_ROLE(issueKey, decision.humanApprover.role)
+    };
+  }
+
+  if (configuration.strictnessPolicy === 'strict' &&
+      (!decision.humanApprover.accountId || !decision.humanApprover.approvalTimestamp)) {
     return {
       result: false,
       errorMessage: GATE_ERROR_MESSAGES.MISSING_APPROVER(issueKey)

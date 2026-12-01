@@ -1,0 +1,80 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { workflowRules } from '@forge/jira-bridge';
+import { parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../../resolvers/governanceSettings.js';
+
+type ValidatorConfigValue = {
+  commanderRole: string;
+  allowAdminFallback: boolean;
+  strictnessPolicy: 'standard' | 'strict';
+};
+
+const initialConfig: ValidatorConfigValue = {
+  commanderRole: 'Incident Commanders',
+  allowAdminFallback: false,
+  strictnessPolicy: 'standard'
+};
+
+export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
+  const savedConfig = parseWorkflowValidatorConfig(context?.extension?.validatorConfig);
+  const [config, setConfig] = useState<ValidatorConfigValue>(savedConfig || initialConfig);
+  const configRef = useRef(config);
+  const readOnly = context?.extension?.configurationMode === 'view' ||
+    context?.extension?.viewMode === 'view' ||
+    context?.extension?.isReadOnly === true;
+
+  useEffect(() => {
+    configRef.current = config;
+  }, [config]);
+
+  useEffect(() => {
+    if (readOnly) return;
+    workflowRules.onConfigure(() => JSON.stringify(validateWorkflowValidatorConfig(configRef.current)))
+      .catch((error) => console.error('[DELTA] Could not register workflow validator configuration', error));
+  }, [readOnly]);
+
+  const update = <K extends keyof ValidatorConfigValue>(key: K, value: ValidatorConfigValue[K]) => {
+    setConfig((current) => ({ ...current, [key]: value }));
+  };
+
+  return (
+    <main className="min-h-screen bg-onyx-950 p-5 text-white">
+      <section className="mx-auto max-w-xl space-y-4 rounded-lg border border-onyx-700 bg-onyx-900 p-5">
+        <header>
+          <h1 className="text-lg font-bold">DELTA approval gate</h1>
+          <p className="mt-1 text-sm text-storm-400">Configure the approver policy for this workflow transition.</p>
+        </header>
+        <label className="block space-y-1 text-sm">
+          <span>Required approver project role</span>
+          <input
+            value={config.commanderRole}
+            onChange={(event) => update('commanderRole', event.target.value)}
+            disabled={readOnly}
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={config.allowAdminFallback}
+            onChange={(event) => update('allowAdminFallback', event.target.checked)}
+            disabled={readOnly}
+          />
+          Allow Jira Administrators as an approver fallback
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Strictness policy</span>
+          <select
+            value={config.strictnessPolicy}
+            onChange={(event) => update('strictnessPolicy', event.target.value as ValidatorConfigValue['strictnessPolicy'])}
+            disabled={readOnly}
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+          >
+            <option value="standard">Standard — approved or dispatched decisions with a signed approver</option>
+            <option value="strict">Strict — approved decisions with approver account ID and timestamp</option>
+          </select>
+        </label>
+        {!readOnly && <p className="text-xs text-storm-400">Jira saves these settings when you select Add or Update.</p>}
+      </section>
+    </main>
+  );
+};

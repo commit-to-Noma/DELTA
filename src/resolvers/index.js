@@ -1,4 +1,5 @@
 import ResolverModule from '@forge/resolver';
+import { assertProjectBinding, normalizeProjectKey, projectKeyFromIssueKey, resolveReadProjectScope, verifyProjectReadAccess } from './projectContext.js';
 import {
   recordDecision,
   getDecision,
@@ -463,7 +464,35 @@ const customUiHandler = resolver.getDefinitions();
  * 1. Custom UI Bridge invocations (via @forge/bridge invoke())
  * 2. Rovo Agent Action invocations (via rovo:action modules in manifest.yml)
  */
-export async function handler(event, context) {
+function projectScopeDenied(message) {
+  return { success: false, error: { code: 'PROJECT_SCOPE_DENIED', message } };
+}
+
+async function authorizeRovoRead(payload, context, dependencies) {
+  const scope = resolveReadProjectScope({ context, authContext: context, payload });
+  if (scope.denied) return { error: projectScopeDenied(scope.message) };
+  if (!scope.projectKey) return { projectKey: null };
+  const access = await verifyProjectReadAccess(scope.projectKey, { asUserClient: dependencies.asUserClient });
+  if (!access.allowed) {
+    return { error: projectScopeDenied(`Caller does not have Jira read access to project '${scope.projectKey}'.`) };
+  }
+  return { projectKey: scope.projectKey };
+}
+
+function decisionMatchesProjectScope(decision, projectKey) {
+  if (!projectKey) return true;
+  const recordProjectKey = normalizeProjectKey(decision?.projectKey) ||
+    projectKeyFromIssueKey(decision?.linkedIssueKey) ||
+    projectKeyFromIssueKey(decision?.dispatchedIssueKey);
+  if (!recordProjectKey) return false;
+  return !assertProjectBinding({
+    trustedProjectKey: projectKey,
+    candidateProjectKey: decision?.projectKey,
+    candidateIssueKey: decision?.linkedIssueKey || decision?.dispatchedIssueKey
+  });
+}
+
+export async function handler(event, context, dependencies = {}) {
   // Case A: Custom UI bridge call
   if (event?.call && event.call.functionKey) {
     return await customUiHandler(event, context);
@@ -484,16 +513,32 @@ export async function handler(event, context) {
   // Forge Rovo/MCP inputs arrive as top-level event fields (e.g. event.decisionId), not under payload.
   const { context: _ctx, orgId: _orgId, contextToken: _token, call: _call, action: _action, ...eventInputs } = event || {};
   const payload = { ...eventInputs, ...(event?.payload?.inputs || event?.payload || {}) };
-  const effectiveContext = context || event?.context || null;
+  const eventContext = event?.context || null;
+  const effectiveContext = context || eventContext
+    ? {
+        ...(eventContext || {}),
+        ...(context || {}),
+        extension: {
+          ...(eventContext?.extension || {}),
+          ...(context?.extension || {})
+        }
+      }
+    : null;
 
   switch (actionKey) {
     case 'get-simulation-status':
-    case 'getSimulationStatus':
-      return await getSimulationStatus();
+    case 'getSimulationStatus': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      return await getSimulationStatus(dependencies.storageOverride || null);
+    }
 
     case 'evaluate-interventions':
-    case 'evaluateInterventions':
-      return await evaluateInterventions();
+    case 'evaluateInterventions': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      return await evaluateInterventions(dependencies.storageOverride || null);
+    }
 
     case 'save-simulation-run':
     case 'saveSimulationRun':
@@ -505,12 +550,25 @@ export async function handler(event, context) {
 
     case 'get-decision-record':
     case 'getDecisionRecord':
-    case 'getDecision':
-      return await getDecision(payload.decisionId);
+    case 'getDecision': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      const result = await getDecision(payload.decisionId, dependencies.storageOverride || null);
+      if (result.success && !decisionMatchesProjectScope(result.data, scope.projectKey)) {
+        return projectScopeDenied(`Decision record '${payload.decisionId}' is not bound to the authorized project.`);
+      }
+      return result;
+    }
 
     case 'list-decision-records':
-    case 'listDecisions':
-      return await listDecisions();
+    case 'listDecisions': {
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      const result = await listDecisions(dependencies.storageOverride || null);
+      if (!scope.projectKey) return result;
+      const records = result.data.filter((decision) => decisionMatchesProjectScope(decision, scope.projectKey));
+      return { ...result, data: records, count: records.length };
+    }
 
     case 'record-decision':
     case 'recordDecision':

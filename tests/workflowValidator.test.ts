@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { validateTransition, handler, GATE_ERROR_MESSAGES } from '../src/resolvers/workflowValidator.js';
 import { recordDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
+import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../src/resolvers/governanceSettings.js';
 
 describe('Jira Workflow Validator Gate Suite', () => {
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe('Jira Workflow Validator Gate Suite', () => {
     status: 'APPROVED',
     linkedIssueKey: 'EMERG-200'
   };
+  const WORKFLOW_CONFIGURATION = { ...DEFAULT_WORKFLOW_VALIDATOR_CONFIG };
 
   it('TEST-VAL-01: Blocks transition when issue has no linked Decision Record in KVS', async () => {
     const event = {
@@ -49,7 +51,7 @@ describe('Jira Workflow Validator Gate Suite', () => {
       }
     };
 
-    const res = await validateTransition(event);
+    const res = await validateTransition({ ...event, configuration: WORKFLOW_CONFIGURATION });
     expect(res.result).toBe(false);
     expect(res.errorMessage).toBe(GATE_ERROR_MESSAGES.NO_DECISION_RECORD('EMERG-999'));
     expect(res.errorMessage).toContain('cannot transition without an approved mitigation plan');
@@ -70,7 +72,7 @@ describe('Jira Workflow Validator Gate Suite', () => {
       }
     };
 
-    const res = await validateTransition(event);
+    const res = await validateTransition({ ...event, configuration: WORKFLOW_CONFIGURATION });
     expect(res.result).toBe(true);
     expect(res.errorMessage).toBeUndefined();
   });
@@ -85,6 +87,7 @@ describe('Jira Workflow Validator Gate Suite', () => {
 
     const event = {
       issue: { key: 'EMERG-201' },
+      configuration: WORKFLOW_CONFIGURATION,
       transition: { to: 'Dispatched' }
     };
 
@@ -111,6 +114,7 @@ describe('Jira Workflow Validator Gate Suite', () => {
 
     const event = {
       issue: { key: 'EMERG-202' },
+      configuration: WORKFLOW_CONFIGURATION,
       transition: { to: 'Dispatched' }
     };
 
@@ -125,12 +129,43 @@ describe('Jira Workflow Validator Gate Suite', () => {
     expect(res.errorMessage).toContain('missing valid Jira issue key');
   });
 
+  it('TEST-VAL-07: Fails closed when workflow validator configuration is missing', async () => {
+    await recordDecision(SAMPLE_APPROVED_DECISION, null, { accountId: 'qm:commander-ramos' });
+    const res = await validateTransition({ issue: { key: 'EMERG-200' } });
+    expect(res.result).toBe(false);
+    expect(res.errorMessage).toBe(GATE_ERROR_MESSAGES.CONFIGURATION_REQUIRED);
+  });
+
+  it('TEST-VAL-08: Round-trips workflow configuration and enforces the configured role', async () => {
+    const savedConfig = validateWorkflowValidatorConfig({
+      commanderRole: 'Incident Commanders',
+      allowAdminFallback: true,
+      strictnessPolicy: 'strict'
+    });
+    const loadedConfig = parseWorkflowValidatorConfig(JSON.stringify(savedConfig));
+    expect(loadedConfig).toEqual(savedConfig);
+
+    await recordDecision(SAMPLE_APPROVED_DECISION, null, { accountId: 'qm:commander-ramos' });
+    const accepted = await validateTransition({
+      issue: { key: 'EMERG-200' },
+      configuration: loadedConfig
+    });
+    expect(accepted.result).toBe(true);
+
+    const denied = await validateTransition({
+      issue: { key: 'EMERG-200' },
+      configuration: { ...loadedConfig, commanderRole: 'Security Officers' }
+    });
+    expect(denied.result).toBe(false);
+    expect(denied.errorMessage).toContain('not permitted');
+  });
+
   it('TEST-VAL-06: Forge handler entrypoint catches unexpected exceptions safely', async () => {
     const errorStorage = {
       async get() { throw new Error('KVS Connection Failure'); }
     };
 
-    const res = await handler({ issue: { key: 'EMERG-ERR' } }, {});
+    const res = await handler({ issue: { key: 'EMERG-ERR' }, configuration: WORKFLOW_CONFIGURATION }, {});
     expect(res.result).toBe(false);
     expect(res.errorMessage).toContain('DELTA Gate');
   });

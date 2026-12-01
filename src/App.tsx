@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from './components/shell/AppShell';
 import { IssuePanel } from './components/jira/IssuePanel';
+import { ValidatorConfig } from './components/jira/ValidatorConfig';
 import { getContextSafe } from './services/forgeBridge';
 
 const LandingPage = React.lazy(() =>
@@ -18,8 +19,9 @@ export const App: React.FC = () => {
       : 'app'
     : 'app';
 
-  const [currentMode, setCurrentMode] = useState<'landing' | 'app' | 'panel'>(initialMode);
+  const [currentMode, setCurrentMode] = useState<'landing' | 'app' | 'panel' | 'validator'>(initialMode);
   const [activeIssueKey, setActiveIssueKey] = useState<string>('');
+  const [validatorContext, setValidatorContext] = useState<any>(null);
 
   useEffect(() => {
     async function checkForgeContext() {
@@ -30,6 +32,10 @@ export const App: React.FC = () => {
           if (ctx.extension.issue?.key) {
             setActiveIssueKey(ctx.extension.issue.key);
           }
+        } else if (ctx?.extension?.type === 'jira:workflowValidator' ||
+                   ctx?.moduleKey === 'delta-decision-record-validator') {
+          setValidatorContext(ctx);
+          setCurrentMode('validator');
         }
       } catch (e) {
         console.warn('[DELTA] Context check notice:', e);
@@ -40,7 +46,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-onyx-950">
-      {currentMode === 'panel' ? (
+      {currentMode === 'validator' ? (
+        <ValidatorConfig context={validatorContext} />
+      ) : currentMode === 'panel' ? (
         <div className="p-4 max-w-4xl mx-auto">
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
         </div>

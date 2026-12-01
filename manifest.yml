@@ -34,6 +34,12 @@ modules:
       name: DELTA Decision Record Approval Gate
       description: Blocks issue transitions to Dispatched or Resolved unless an approved DELTA Decision Record is linked in Forge KVS.
       function: workflow-validator
+      create:
+        resource: main-ui
+      edit:
+        resource: main-ui
+      view:
+        resource: main-ui
   rovo:skill:
     - key: delta-hydraulic-advisor
       source:
@@ -80,11 +86,23 @@ modules:
       function: rovo-action-handler
       actionVerb: GET
       description: Retrieves the current hydraulic model status, active disruptions, and water balance.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
     - key: evaluate-interventions
       name: Evaluate Interventions
       function: rovo-action-handler
       actionVerb: GET
       description: Compares candidate flood interventions against the standardized storm baseline.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
     - key: get-decision-record
       name: Get Decision Record
       function: rovo-action-handler
@@ -96,11 +114,22 @@ modules:
           type: string
           required: true
           description: The DELTA decision record ID to retrieve (for example DEC-2026-081)
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
     - key: list-decision-records
       name: List Decision Records
       function: rovo-action-handler
       actionVerb: GET
       description: Lists recent decision records. Each is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
+      inputs:
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
     - key: query-teamwork-graph
       name: Query Teamwork Graph
       function: rovo-action-handler
@@ -143,6 +172,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - manage:jira-configuration
     - write:jira-work
     - storage:app
     - write:confluence-content

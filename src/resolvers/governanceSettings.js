@@ -5,9 +5,28 @@ import { resolveIssueTypeName } from './issueTypeResolver.js';
 
 export const GOVERNANCE_SETTINGS_KEY = 'governance:settings';
 export const DEFAULT_GOVERNANCE_SETTINGS = { commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true };
+export const DEFAULT_WORKFLOW_VALIDATOR_CONFIG = { commanderRole: 'Incident Commanders', allowAdminFallback: false, strictnessPolicy: 'standard' };
 const clean = (v, max, fallback) => { const s = typeof v === 'string' ? v.trim().slice(0, max) : ''; return s || fallback; };
 export function validateGovernanceSettings(input = {}) {
   return { commanderRole: clean(input.commanderRole, 80, DEFAULT_GOVERNANCE_SETTINGS.commanderRole), dispatchIssueType: clean(input.dispatchIssueType, 40, 'Task'), confluenceSpaceKey: clean(input.confluenceSpaceKey, 40, '').toUpperCase().replace(/[^A-Z0-9]/g, ''), proactiveTriggerEnabled: input.proactiveTriggerEnabled !== false };
+}
+export function validateWorkflowValidatorConfig(input = {}) {
+  return {
+    commanderRole: clean(input.commanderRole, 80, DEFAULT_WORKFLOW_VALIDATOR_CONFIG.commanderRole),
+    allowAdminFallback: input.allowAdminFallback === true,
+    strictnessPolicy: input.strictnessPolicy === 'strict' ? 'strict' : 'standard'
+  };
+}
+export function parseWorkflowValidatorConfig(value) {
+  let input = value;
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input); } catch { return null; }
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  if (typeof input.commanderRole !== 'string' || !input.commanderRole.trim() ||
+      typeof input.allowAdminFallback !== 'boolean' ||
+      !['standard', 'strict'].includes(input.strictnessPolicy)) return null;
+  return validateWorkflowValidatorConfig(input);
 }
 export async function getGovernanceSettings(storageOverride = null) { const c = getStorageClient(storageOverride); const s = await c.get(GOVERNANCE_SETTINGS_KEY); return { success: true, data: { ...DEFAULT_GOVERNANCE_SETTINGS, ...(s || {}) } }; }
 export async function saveGovernanceSettings(input = {}, storageOverride = null) { const data = validateGovernanceSettings(input); const c = getStorageClient(storageOverride); await c.set(GOVERNANCE_SETTINGS_KEY, { ...data, updatedAt: new Date().toISOString() }); return { success: true, data }; }
