@@ -37,12 +37,12 @@ import {
   computeCanonicalScenarioHash
 } from '../src/resolvers/simulationValidation.js';
 import { handler } from '../src/resolvers/index.js';
-import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
+import { seedDecisionEvaluation } from './helpers/seedSimulationSnapshot';
 
 describe('Phase 5: Decision Records & Human Approval Suite', () => {
   beforeEach(async () => {
     __resetInMemoryStore();
-    await seedSimulationSnapshots(computeCanonicalScenarioHash(CANONICAL_SCENARIO_INPUTS).scenarioHash);
+    await seedDecisionEvaluation(VALID_PHASE5_DECISION_PAYLOAD);
   });
 
   const AUTHENTICATED_COMMANDER_AUTH = {
@@ -159,6 +159,28 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
     };
     await expect(recordDecision(incompleteWaterBalance, null, AUTHENTICATED_COMMANDER_AUTH))
       .rejects.toMatchObject({ code: 'INVALID_PHYSICAL_METRICS' });
+
+    const doctoredMetrics = {
+      ...VALID_PHASE5_DECISION_PAYLOAD,
+      decisionId: 'DEC-DOCTORED-METRICS',
+      baselineMetrics: {
+        ...VALID_PHASE5_DECISION_PAYLOAD.baselineMetrics,
+        maxWaterDepthM: 0.3
+      }
+    };
+    await expect(recordDecision(doctoredMetrics, null, AUTHENTICATED_COMMANDER_AUTH))
+      .rejects.toMatchObject({ code: 'SIMULATION_METRICS_MISMATCH' });
+
+    const doctoredInterventionMetrics = {
+      ...VALID_PHASE5_DECISION_PAYLOAD,
+      decisionId: 'DEC-DOCTORED-INTERVENTION-METRICS',
+      interventionMetrics: {
+        ...VALID_PHASE5_DECISION_PAYLOAD.interventionMetrics,
+        maxWaterDepthM: 0.2
+      }
+    };
+    await expect(recordDecision(doctoredInterventionMetrics, null, AUTHENTICATED_COMMANDER_AUTH))
+      .rejects.toMatchObject({ code: 'SIMULATION_METRICS_MISMATCH' });
 
     __resetInMemoryStore();
     await expect(recordDecision(VALID_PHASE5_DECISION_PAYLOAD, null, AUTHENTICATED_COMMANDER_AUTH))
@@ -301,6 +323,7 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
       engineeringRationale: 'Authorized Plan Beta for secondary dewatering.',
       linkedIssueKey: 'EMERG-512'
     };
+    await seedDecisionEvaluation(secondPayload);
     await recordDecision(secondPayload, null, AUTHENTICATED_COMMANDER_AUTH);
 
     const firstRec = await getDecision('DEC-2026-0501');

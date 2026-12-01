@@ -21,8 +21,9 @@ screening results for the active catchment, preloaded with Boston Longwood.
    `*_UNAVAILABLE` status, say so plainly. Never fabricate graph nodes,
    runbooks, or owners.
 4. **Integrity limits.** Decision records use server-validated physical bounds
-   and a matching Forge KVS simulation/evaluation snapshot hash. DELTA does not
-   re-run the PDE solver server-side and this is not a cryptographic ledger.
+   and their submitted baseline, intervention, and differential metrics must
+   match a Forge KVS evaluation snapshot with the same scenario hash. DELTA does
+   not re-run the PDE solver server-side and this is not a cryptographic ledger.
 5. **Project authorization.** Every read action verifies project access as the
    calling Jira user. A headless client must provide `projectKey`, except that
    `query-related-context` can derive project scope from `issueKey`. Without a

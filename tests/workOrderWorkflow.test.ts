@@ -43,13 +43,14 @@ import {
   getWorkOrderForIssue,
   __resetInMemoryStore
 } from '../src/resolvers/decisionStorage.js';
-import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
+import { seedDecisionEvaluation, seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 describe('Workstream 4A: Operational Work Orders & Provenance Architecture', () => {
   beforeEach(async () => {
     __resetInMemoryStore();
     __resetStoredWorkOrders();
     await seedSimulationSnapshots(MOCK_GAMMA_DECISION.scenarioHash);
+    await seedDecisionEvaluation(MOCK_GAMMA_DECISION);
     try {
       if (typeof localStorage !== 'undefined' && typeof (localStorage as any).clear === 'function') {
         (localStorage as any).clear();
@@ -406,6 +407,7 @@ describe('Workstream 4A: Operational Work Orders & Provenance Architecture', () 
 
   it('TEST-WO-15: Server-side lifecycle integrity & invalid transition prevention', async () => {
     // Record approved decision first in KVS
+    await seedDecisionEvaluation(MOCK_BETA_DECISION);
     const decRes = await recordDecision(MOCK_BETA_DECISION, null, AUTHENTICATED_COMMANDER_AUTH);
     expect(decRes.success).toBe(true);
     expect(decRes.data.scenarioHash).toBe(MOCK_BETA_DECISION.scenarioHash);

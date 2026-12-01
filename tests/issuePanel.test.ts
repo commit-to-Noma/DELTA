@@ -28,12 +28,19 @@ import {
   __resetInMemoryStore
 } from '../src/resolvers/decisionStorage.js';
 import { handler } from '../src/resolvers/index.js';
-import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
+import { computeCanonicalScenarioHash } from '../src/resolvers/simulationValidation.js';
+import { seedDecisionEvaluation } from './helpers/seedSimulationSnapshot';
 
 describe('Phase 6: Jira Issue Panel & Linkage Verification Suite', () => {
   beforeEach(async () => {
     __resetInMemoryStore();
-    await seedSimulationSnapshots(APPROVED_DECISION_PAYLOAD.scenarioHash);
+    await seedDecisionEvaluation(APPROVED_DECISION_PAYLOAD);
+  });
+
+  const APPROVED_SCENARIO = computeCanonicalScenarioHash({
+    stormId: '50-year',
+    stormDepthMm: 104.2,
+    durationHours: 6
   });
 
   const COMMANDER_AUTH = {
@@ -51,7 +58,8 @@ describe('Phase 6: Jira Issue Panel & Linkage Verification Suite', () => {
   const APPROVED_DECISION_PAYLOAD = {
     decisionId: 'DEC-2026-0601',
     schemaVersion: '2.0.0',
-    scenarioHash: 'sha256:7f8e3a2b1c4d9e0f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f',
+    scenarioHash: APPROVED_SCENARIO.scenarioHash,
+    canonicalScenario: APPROVED_SCENARIO.canonicalScenario,
     chosenPlan: {
       planId: 'plan-gamma',
       name: 'Plan Gamma: Emergency High-Velocity Culvert Jetting',

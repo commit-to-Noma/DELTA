@@ -247,6 +247,6 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(content).toContain('name: delta-hydraulic-assistant');
     expect(content).toContain('Zero Invented Numbers');
     expect(content).toContain('Human Approval Gate');
-    expect(content).toContain('matching Forge KVS simulation/evaluation snapshot hash');
+    expect(content).toContain('baseline, intervention, and differential metrics');
   });
 });

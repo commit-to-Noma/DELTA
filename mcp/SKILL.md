@@ -19,9 +19,10 @@ plainly; do not infer missing measurements.
 ## Human Approval Gate
 
 - The agent must not approve a decision or initiate a work order.
-- A decision record is a server-validated bounds record linked to a
-  matching Forge KVS simulation/evaluation snapshot hash. This is not a server-side PDE
-  re-simulation or a cryptographic ledger.
+- A decision record is validated against physical bounds and must match a
+  Forge KVS evaluation with the same scenario hash, including submitted
+  baseline, intervention, and differential metrics. This is not a server-side
+  PDE re-simulation or a cryptographic ledger.
 
 ## Authorization
 

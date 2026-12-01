@@ -120,15 +120,56 @@ function storedEvaluationMatchesScenario(evaluation, scenarioHash) {
   return true;
 }
 
-async function hasMatchingScenarioSnapshot(client, scenarioHash) {
+const metricAliases = {
+  cumulativeDrainageM3: ['cumulativeDrainageM3', 'totalDrainedM3'],
+  impassableRoadCount: ['impassableRoadCount', 'impassableRoadsCount'],
+  impassableRoadsCount: ['impassableRoadsCount', 'impassableRoadCount'],
+  totalDrainedM3: ['totalDrainedM3', 'cumulativeDrainageM3']
+};
+
+function submittedMetricsMatchSnapshot(submitted, snapshot) {
+  if (submitted === undefined || submitted === null) return true;
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return false;
+
+  return Object.entries(submitted).every(([key, value]) => {
+    const storedKey = (metricAliases[key] || [key]).find((candidate) => snapshot[candidate] !== undefined);
+    return storedKey !== undefined && JSON.stringify(snapshot[storedKey]) === JSON.stringify(value);
+  });
+}
+
+function evaluationMatchesDecision(evaluation, payload) {
+  const planId = payload.chosenPlan?.planId;
+  const planMetricsKey = {
+    'plan-alpha': 'planAlpha',
+    'plan-beta': 'planBeta',
+    'plan-gamma': 'planGamma'
+  }[planId];
+
+  return Boolean(planMetricsKey) &&
+    submittedMetricsMatchSnapshot(payload.baselineMetrics, evaluation.baseline) &&
+    submittedMetricsMatchSnapshot(payload.interventionMetrics, evaluation[planMetricsKey]) &&
+    submittedMetricsMatchSnapshot(payload.differentialMetrics, evaluation.differentials?.[planId]);
+}
+
+async function matchingScenarioSnapshot(client, scenarioHash, payload) {
   const [run, evaluation, latestRun, latestEvaluation] = await Promise.all([
     client.get(simulationSnapshotKey(scenarioHash)),
     client.get(interventionEvaluationKey(scenarioHash)),
     client.get(SIMULATION_RUN_KEY),
     client.get(INTERVENTIONS_EVAL_KEY)
   ]);
-  return [run, latestRun].some((candidate) => storedRunMatchesScenario(candidate, scenarioHash)) ||
-    [evaluation, latestEvaluation].some((candidate) => storedEvaluationMatchesScenario(candidate, scenarioHash));
+  const matchingRuns = [run, latestRun].filter((candidate) => storedRunMatchesScenario(candidate, scenarioHash));
+  const matchingEvaluations = [evaluation, latestEvaluation]
+    .filter((candidate) => storedEvaluationMatchesScenario(candidate, scenarioHash));
+  const hasSnapshot = matchingRuns.length > 0 || matchingEvaluations.length > 0;
+  if (!hasSnapshot) return { found: false, metricsMatch: false };
+
+  const requiresEvaluation = payload.interventionMetrics || payload.differentialMetrics;
+  const metricsMatch = matchingEvaluations.some((candidate) => evaluationMatchesDecision(candidate, payload)) ||
+    (!requiresEvaluation && matchingRuns.some((candidate) =>
+      submittedMetricsMatchSnapshot(payload.baselineMetrics, candidate)
+    ));
+  return { found: true, metricsMatch };
 }
 
 /**
@@ -299,11 +340,19 @@ export async function recordDecision(payload, storageOverride = null, authContex
   validateDecisionPhysicalMetrics(payloadToValidate);
 
   const client = getStorageClient(storageOverride);
-  if (!await hasMatchingScenarioSnapshot(client, payloadToValidate.scenarioHash)) {
+  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate);
+  if (!matchingSnapshot.found) {
     const err = new Error(
       `Decision record rejected: no server-validated simulation or evaluation snapshot matches scenarioHash '${payloadToValidate.scenarioHash}'. Save a matching simulation snapshot first.`
     );
     err.code = 'SIMULATION_SNAPSHOT_NOT_FOUND';
+    throw err;
+  }
+  if (!matchingSnapshot.metricsMatch) {
+    const err = new Error(
+      'Decision record rejected: submitted baseline, intervention, or differential metrics do not match the server-stored KVS evaluation snapshot.'
+    );
+    err.code = 'SIMULATION_METRICS_MISMATCH';
     throw err;
   }
 
