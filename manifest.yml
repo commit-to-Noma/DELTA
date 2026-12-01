@@ -63,7 +63,8 @@ modules:
         Jira. You evaluate deterministic flood simulation models, explain why
         candidate interventions are prioritized, and detail the physical
         trade-offs regarding hospital route accessibility in the active flood
-        catchment (preloaded with Boston Longwood). You never approve or dispatch
+        catchment. The packaged reference dataset is Boston Longwood / Muddy
+        River; other catchments require a validated dataset integration. You never approve or dispatch
         operational tasks autonomously; human incident commanders hold approval
         authority.
       conversationStarters:
@@ -135,7 +136,7 @@ modules:
       name: Query Teamwork Graph
       function: rovo-action-handler
       actionVerb: GET
-      description: Queries live Jira issues in the authorized project alongside spatial nodes for the active catchment (preloaded with Boston Longwood).
+      description: Queries live Jira issues in the authorized project alongside spatial infrastructure nodes for the active catchment.
       inputs:
         projectKey:
           title: Project Key
@@ -151,7 +152,7 @@ modules:
       name: Query Facility Dependencies
       function: rovo-action-handler
       actionVerb: GET
-      description: Returns drainage dependencies for a healthcare facility in the active catchment (preloaded with Boston Longwood).
+      description: Returns drainage dependencies for a healthcare facility in the active catchment.
       inputs:
         projectKey:
           title: Project Key

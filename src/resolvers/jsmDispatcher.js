@@ -31,6 +31,29 @@ function buildIssueBrowseUrl(created) {
   return created.self || null;
 }
 
+async function persistDispatchDecisionLink(client, decision, issueKey, dispatchedAt, linkedByAccountId) {
+  const pointerKey = `issue-decision:${issueKey}`;
+  const existingDecisionId = await client.get(pointerKey);
+  if (existingDecisionId && existingDecisionId !== decision.decisionId) {
+    const err = new Error(`Jira issue '${issueKey}' is already linked to decision '${existingDecisionId}'.`);
+    err.code = 'ISSUE_ALREADY_LINKED';
+    throw err;
+  }
+
+  const updatedDecision = {
+    ...decision,
+    status: 'DISPATCHED',
+    dispatchedIssueKey: issueKey,
+    linkedIssueKey: issueKey,
+    linkedAt: decision.linkedAt || dispatchedAt,
+    linkedByAccountId: decision.linkedByAccountId || linkedByAccountId,
+    dispatchedAt
+  };
+  await client.set(`decision:${decision.decisionId}`, updatedDecision);
+  await client.set(pointerKey, decision.decisionId);
+  return updatedDecision;
+}
+
 // Live dispatch is human-triggered only: createDispatchTicket is invoked from an
 // authenticated Incident Commander action and succeeds only when Jira returns a real issue.
 
@@ -264,6 +287,18 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
 
   // 5a. Completed dispatch fast-path
   if (existingKvsDispatch && existingKvsDispatch.status === 'DISPATCHED') {
+    let kvsSyncWarning;
+    try {
+      await persistDispatchDecisionLink(
+        client,
+        decision,
+        existingKvsDispatch.issueKey,
+        existingKvsDispatch.dispatchedAt || new Date().toISOString(),
+        existingKvsDispatch.dispatchedBy || authenticatedCaller
+      );
+    } catch (storageErr) {
+      kvsSyncWarning = `Ticket ${existingKvsDispatch.issueKey} exists, but its decision link could not be synchronized: ${storageErr.message}.`;
+    }
     return {
       success: true,
       isExisting: true,
@@ -273,9 +308,12 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       issueUrl: buildIssueBrowseUrl(existingKvsDispatch),
       decisionId: decision.decisionId,
       planId,
+      projectKey,
+      status: 'DISPATCHED',
       operationId,
       dispatchedAt: existingKvsDispatch.dispatchedAt,
       coordinates: existingKvsDispatch.coordinates,
+      ...(kvsSyncWarning ? { kvsSyncWarning } : {}),
       message: `Dispatch already completed for decision '${decision.decisionId}' and plan '${planId}'. Returning existing ticket ${existingKvsDispatch.issueKey}.`
     };
   }
@@ -350,14 +388,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
 
     // Heal KVS index with discovered Jira ticket
     await client.set(idempotencyKey, reconciledRecord);
-
-    const updatedDecision = {
-      ...decision,
-      status: 'DISPATCHED',
-      dispatchedIssueKey: existingIssue.key,
-      dispatchedAt
-    };
-    await client.set(`decision:${decision.decisionId}`, updatedDecision);
+    await persistDispatchDecisionLink(client, decision, existingIssue.key, dispatchedAt, authenticatedCaller);
 
     return {
       success: true,
@@ -368,6 +399,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       issueUrl: buildIssueBrowseUrl(existingIssue),
       decisionId: decision.decisionId,
       planId,
+      projectKey,
+      status: 'DISPATCHED',
       operationId,
       dispatchedAt,
       coordinates: resolvedLocation,
@@ -559,15 +592,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
 
   try {
     await client.set(idempotencyKey, completedRecord);
-
-    // Update Decision Record status to DISPATCHED
-    const updatedDecision = {
-      ...decision,
-      status: 'DISPATCHED',
-      dispatchedIssueKey: createdIssue.key,
-      dispatchedAt
-    };
-    await client.set(`decision:${decision.decisionId}`, updatedDecision);
+    await persistDispatchDecisionLink(client, decision, createdIssue.key, dispatchedAt, authenticatedCaller);
   } catch (storageErr) {
     // CRITICAL: Jira ticket was successfully created!
     // Never fail with an unhandled error that triggers blind re-dispatch.

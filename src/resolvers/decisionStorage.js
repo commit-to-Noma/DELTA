@@ -508,9 +508,29 @@ export async function getDecisionForIssue(issueKey, storageOverride = null) {
     return { success: false, error: { code: 'MISSING_ISSUE_KEY', message: 'issueKey is required' } };
   }
   const client = getStorageClient(storageOverride);
-  const decisionId = await client.get(`issue-decision:${issueKey}`);
+  const pointerKey = `issue-decision:${issueKey}`;
+  let decisionId = await client.get(pointerKey);
 
   if (!decisionId) {
+    const decisionIds = await client.get('decisions:index');
+    if (Array.isArray(decisionIds)) {
+      for (const candidateId of decisionIds) {
+        const candidate = await client.get(`decision:${candidateId}`);
+        if (candidate?.status !== 'DISPATCHED' || candidate.dispatchedIssueKey !== issueKey) {
+          continue;
+        }
+
+        const recoveredRecord = {
+          ...candidate,
+          linkedIssueKey: issueKey,
+          linkedAt: candidate.linkedAt || candidate.dispatchedAt
+        };
+        await client.set(`decision:${candidateId}`, recoveredRecord);
+        await client.set(pointerKey, candidateId);
+        return { success: true, data: recoveredRecord };
+      }
+    }
+
     return {
       success: false,
       error: {

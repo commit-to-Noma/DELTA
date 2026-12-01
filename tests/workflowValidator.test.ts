@@ -162,6 +162,27 @@ describe('Jira Workflow Validator Gate Suite', () => {
     expect(denied.errorMessage).toContain('not permitted');
   });
 
+  it.each(['Administrator', 'Administrators'])('accepts the %s admin fallback when enabled', async (role) => {
+    const storage = {
+      store: new Map([
+        ['issue-decision:TD-10', 'DEC-ADMIN'],
+        ['decision:DEC-ADMIN', {
+          decisionId: 'DEC-ADMIN',
+          status: 'APPROVED',
+          humanApprover: { displayName: 'Project Admin', role }
+        }]
+      ]),
+      async get(key: string) { return this.store.get(key); },
+      async set(key: string, value: any) { this.store.set(key, value); },
+      async delete(key: string) { this.store.delete(key); }
+    };
+    const result = await validateTransition({
+      issue: { key: 'TD-10' },
+      configuration: { ...WORKFLOW_CONFIGURATION, allowAdminFallback: true }
+    }, storage);
+    expect(result.result).toBe(true);
+  });
+
   it('TEST-VAL-06: Forge handler entrypoint catches unexpected exceptions safely', async () => {
     const errorStorage = {
       async get() { throw new Error('KVS Connection Failure'); }

@@ -33,7 +33,9 @@ import {
   AUTHORITATIVE_INTERVENTION_LOCATIONS,
   CATCHMENT_BOUNDS
 } from '../src/resolvers/coordinates.js';
-import { recordDecision, getDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
+import { recordDecision, getDecision, getDecisionForIssue, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
+import { validateTransition } from '../src/resolvers/workflowValidator.js';
+import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG } from '../src/resolvers/governanceSettings.js';
 import { SOURCED_ROAD_FEATURE_1377084984 } from '../src/data/interventionSites.js';
 import { seedSimulationSnapshots, seedSimulationSnapshotsIn } from './helpers/seedSimulationSnapshot';
 
@@ -200,7 +202,11 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
   // Part B: Human-Triggered Live Dispatch (Forge/Jira only)
   // -------------------------------------------------------------
   it('TEST-LIVE-01: [Mocked] Direct createDispatchTicket succeeds only when Jira returns a real created key and browse URL', async () => {
-    await recordDecision(SAMPLE_APPROVED_DECISION_BETA, null, COMMANDER_AUTH);
+    await recordDecision({
+      ...SAMPLE_APPROVED_DECISION_BETA,
+      linkedIssueKey: undefined,
+      projectKey: 'EMERG'
+    }, null, COMMANDER_AUTH);
     const jiraClient = {
       async searchJira() { return []; },
       async requestJira() { return { id: '10001', key: 'EMERG-501', self: 'https://example.atlassian.net/rest/api/3/issue/10001' }; }
@@ -209,6 +215,22 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(result.success).toBe(true);
     expect(result.issueKey).toBe('EMERG-501');
     expect(result.issueUrl).toBe('https://example.atlassian.net/browse/EMERG-501');
+    const linkedDecision = await getDecisionForIssue(result.issueKey);
+    expect(linkedDecision.data.decisionId).toBe(SAMPLE_APPROVED_DECISION_BETA.decisionId);
+    expect(linkedDecision.data.linkedIssueKey).toBe(result.issueKey);
+
+    const unlinkedIssue = await validateTransition({
+      issue: { key: 'EMERG-502' },
+      configuration: DEFAULT_WORKFLOW_VALIDATOR_CONFIG
+    });
+    expect(unlinkedIssue.result).toBe(false);
+    expect(unlinkedIssue.errorMessage).toContain('cannot transition without an approved mitigation plan');
+
+    const linkedIssue = await validateTransition({
+      issue: { key: result.issueKey },
+      configuration: DEFAULT_WORKFLOW_VALIDATOR_CONFIG
+    });
+    expect(linkedIssue.result).toBe(true);
   });
 
   it('TEST-LIVE-02: [Mocked] Bridge and Rovo dispatch fail outside Forge instead of fabricating a ticket', async () => {

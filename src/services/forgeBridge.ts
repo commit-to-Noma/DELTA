@@ -72,6 +72,14 @@ export async function invokeSafe(functionKey: string, payload?: any): Promise<an
 
   if (functionKey === 'getGovernanceSettings') { try { const s = localStorage.getItem('delta_governance_settings'); return { success: true, data: s ? JSON.parse(s) : { commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true } }; } catch { return { success: true, data: null }; } }
   if (functionKey === 'saveGovernanceSettings') { try { localStorage.setItem('delta_governance_settings', JSON.stringify(payload)); } catch {} return { success: true, data: payload }; }
+  if (functionKey === 'getSiteReadiness') {
+    return {
+      success: true,
+      projectKey: null,
+      commander: { status: 'PROJECT_REQUIRED', role: null, requiredRole: null },
+      confluence: { status: 'CHECK_UNAVAILABLE', spaceKey: null, spaceName: null }
+    };
+  }
   if (functionKey === 'createSampleFloodIncident') { return { success: false, status: 'OFFLINE_NO_FORGE_RUNTIME', message: 'Sample incident creation requires the Forge runtime. Open DELTA inside Jira and retry.' }; }
   if (functionKey === 'getSimulationSnapshotForPanel') { return { success: true, simulation: { status: 'NO_RUN' }, evaluation: { status: 'NO_RUN' } }; }
 

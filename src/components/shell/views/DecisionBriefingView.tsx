@@ -50,6 +50,7 @@ import {
 } from '../../../simulation/briefingExporter';
 import { useIncidentWorkspace } from '../../../context/IncidentWorkspaceContext';
 import { DecisionRecordsView } from './DecisionRecordsView';
+import { SiteReadinessCard } from '../SiteReadinessCard';
 import { Accordion } from '../../common/Accordion';
 import {
   buildExecutiveSummary,
@@ -147,6 +148,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
   return (
     <div className="flex flex-col gap-3 h-full">
       <StageIntro subtitle="Read the approved decision in plain language, check the evidence, then publish or export the briefing." />
+      <SiteReadinessCard />
       {/* Compact Top Briefing Header */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>

@@ -380,6 +380,29 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
     expect(unlinked.error.code).toBe('NO_DECISION_FOR_ISSUE');
   });
 
+  it('recovers a missing issue pointer only when a dispatched decision names the exact issue', async () => {
+    const approval = await recordDecision({
+      ...VALID_PHASE5_DECISION_PAYLOAD,
+      linkedIssueKey: undefined
+    }, null, AUTHENTICATED_COMMANDER_AUTH);
+    const client = getStorageClient();
+    const dispatchedRecord = {
+      ...approval.data,
+      status: 'DISPATCHED',
+      dispatchedIssueKey: 'EMERG-502',
+      dispatchedAt: '2026-12-01T14:00:00.000Z'
+    };
+    await client.set(`decision:${approval.data.decisionId}`, dispatchedRecord);
+
+    const recovered = await getDecisionForIssue('EMERG-502');
+    expect(recovered.data.linkedIssueKey).toBe('EMERG-502');
+    expect(recovered.data.linkedAt).toBe(dispatchedRecord.dispatchedAt);
+    expect(await client.get('issue-decision:EMERG-502')).toBe(approval.data.decisionId);
+
+    const unrelated = await getDecisionForIssue('EMERG-503');
+    expect(unrelated.success).toBe(false);
+  });
+
   // TEST 15: Schema validation completeness
   it('TEST-DEC-15: All required Phase 5 schema attributes are present and typed in stored record', async () => {
     const res = await recordDecision(VALID_PHASE5_DECISION_PAYLOAD, null, AUTHENTICATED_COMMANDER_AUTH);

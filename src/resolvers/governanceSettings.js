@@ -2,6 +2,8 @@ import api, { route } from '@forge/api';
 import { getStorageClient } from './decisionStorage.js';
 import { resolveTrustedProject, projectKeyFromIssueKey } from './projectContext.js';
 import { resolveIssueTypeName } from './issueTypeResolver.js';
+import { verifyIncidentCommanderAuthorization } from './authPolicy.js';
+import { discoverConfluenceSpaces } from './confluenceAudit.js';
 
 export const GOVERNANCE_SETTINGS_KEY = 'governance:settings';
 export const DEFAULT_GOVERNANCE_SETTINGS = { commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true };
@@ -31,6 +33,44 @@ export function parseWorkflowValidatorConfig(value) {
 export async function getGovernanceSettings(storageOverride = null) { const c = getStorageClient(storageOverride); const s = await c.get(GOVERNANCE_SETTINGS_KEY); return { success: true, data: { ...DEFAULT_GOVERNANCE_SETTINGS, ...(s || {}) } }; }
 export async function saveGovernanceSettings(input = {}, storageOverride = null) { const data = validateGovernanceSettings(input); const c = getStorageClient(storageOverride); await c.set(GOVERNANCE_SETTINGS_KEY, { ...data, updatedAt: new Date().toISOString() }); return { success: true, data }; }
 function hasForgeRuntime() { return typeof globalThis !== 'undefined' && (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function'); }
+export async function getSiteReadiness({ context = null, customJiraClient = null, customConfluenceClient = null } = {}) {
+  const trusted = resolveTrustedProject(context);
+  const accountId = context?.accountId || context?.principal?.accountId || null;
+  let commander;
+  if (!trusted.projectKey) {
+    commander = { status: 'PROJECT_REQUIRED', role: null, requiredRole: null };
+  } else if (!accountId) {
+    commander = { status: 'CHECK_FAILED', role: null, requiredRole: null };
+  } else {
+    const authorization = await verifyIncidentCommanderAuthorization({
+      accountId,
+      projectKey: trusted.projectKey,
+      context,
+      customJiraClient
+    });
+    commander = authorization.isAuthorized
+      ? { status: 'READY', role: authorization.role || 'Incident Commanders', requiredRole: null }
+      : authorization.requiredRole
+        ? { status: 'ROLE_REQUIRED', role: null, requiredRole: authorization.requiredRole }
+        : { status: 'CHECK_FAILED', role: null, requiredRole: null };
+  }
+
+  let confluence;
+  try {
+    const spaces = await discoverConfluenceSpaces({ customConfluenceClient });
+    confluence = !Array.isArray(spaces)
+      ? { status: 'CHECK_UNAVAILABLE', spaceKey: null, spaceName: null }
+      : spaces.length === 0
+        ? { status: 'NO_SPACE', spaceKey: null, spaceName: null }
+        : { status: 'READY', spaceKey: spaces[0].key || spaces[0].spaceKey || null, spaceName: spaces[0].name || null };
+  } catch (error) {
+    console.warn('[DELTA] Site readiness Confluence check failed', { message: error?.message || String(error) });
+    confluence = { status: 'CHECK_FAILED', spaceKey: null, spaceName: null };
+  }
+
+  return { success: true, projectKey: trusted.projectKey, commander, confluence };
+}
+
 export async function createSampleFloodIncident(payload = {}, options = {}) {
   const trusted = resolveTrustedProject(options.context || null);
   const projectKey = trusted.projectKey || projectKeyFromIssueKey(payload.issueKey) || (typeof payload.projectKey === 'string' ? payload.projectKey.trim().toUpperCase() : null);

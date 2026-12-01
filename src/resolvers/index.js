@@ -51,7 +51,7 @@ import {
   AUTHORITATIVE_GRAPH_EDGES
 } from './teamworkGraph.js';
 import { publishAuditToConfluence } from './confluenceAudit.js';
-import { getGovernanceSettings, saveGovernanceSettings, createSampleFloodIncident } from './governanceSettings.js';
+import { getGovernanceSettings, saveGovernanceSettings, getSiteReadiness, createSampleFloodIncident } from './governanceSettings.js';
 import { handleIssueCreatedTrigger, proactiveTriggerHandler, isFloodIncidentText } from './proactiveTrigger.js';
 
 export {
@@ -512,6 +512,7 @@ resolver.define('publishAuditToConfluence', async (req) => {
 });
 resolver.define('getGovernanceSettings', async () => await getGovernanceSettings());
 resolver.define('saveGovernanceSettings', async (req) => await saveGovernanceSettings(req?.payload || req));
+resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
 resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
 resolver.define('getSimulationSnapshotForPanel', async () => { const s = await getSimulationStatus(); const e = await evaluateInterventions(); return { success: true, simulation: s, evaluation: e }; });
 

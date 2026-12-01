@@ -98,7 +98,7 @@ export async function validateTransition(event, storageOverride = null, context 
   const configuredRole = configuration.commanderRole.trim().toLowerCase();
   const matchesConfiguredRole = approverRole === configuredRole ||
     (configuredRole === 'incident commanders' && approverRole === 'incident commander');
-  const matchesAdminFallback = configuration.allowAdminFallback && approverRole === 'administrators';
+  const matchesAdminFallback = configuration.allowAdminFallback && /^administrators?$/i.test(approverRole);
   if (!matchesConfiguredRole && !matchesAdminFallback) {
     return {
       result: false,

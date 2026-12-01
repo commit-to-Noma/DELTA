@@ -6,7 +6,7 @@ import { recordDecision, __resetInMemoryStore } from '../src/resolvers/decisionS
 import { validateTransition } from '../src/resolvers/workflowValidator.js';
 import { queryTeamworkGraph } from '../src/resolvers/teamworkGraph.js';
 import { publishAuditToConfluence } from '../src/resolvers/confluenceAudit.js';
-import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG } from '../src/resolvers/governanceSettings.js';
+import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, getSiteReadiness } from '../src/resolvers/governanceSettings.js';
 import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 function roleClient(roles: Record<string, number>, actors: Record<number, any[]>, groups: string[] = []) {
@@ -32,6 +32,24 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
     const client = roleClient({ Administrators: 2 }, { 2: [userActor('qm:alice')] });
     const res: any = await verifyIncidentCommanderAuthorization({ accountId: 'qm:alice', projectKey: 'DEMO', customJiraClient: client });
     expect(res.isAuthorized).toBe(true); expect(res.fallback).toBe(true); expect(res.role).toBe('Administrators');
+  });
+
+  it('recognizes the singular Administrator fallback role', async () => {
+    const client = roleClient({ Administrator: 3 }, { 3: [userActor('qm:alice')] });
+    const res: any = await verifyIncidentCommanderAuthorization({ accountId: 'qm:alice', projectKey: 'DEMO', customJiraClient: client });
+    expect(res.isAuthorized).toBe(true);
+    expect(res.fallback).toBe(true);
+    expect(res.role).toBe('Administrator');
+  });
+
+  it('reports the Jira role and Confluence space in Site Readiness', async () => {
+    const result: any = await getSiteReadiness({
+      context: { accountId: 'qm:alice', extension: { project: { key: 'DEMO' } } },
+      customJiraClient: roleClient({ Administrators: 2 }, { 2: [userActor('qm:alice')] }),
+      customConfluenceClient: { async listSpaces() { return [{ key: 'OPS', name: 'Operations' }]; } }
+    });
+    expect(result.commander).toEqual({ status: 'READY', role: 'Administrators', requiredRole: null });
+    expect(result.confluence).toEqual({ status: 'READY', spaceKey: 'OPS', spaceName: 'Operations' });
   });
 
   it('Admin does NOT substitute when Incident Commanders role exists', async () => {

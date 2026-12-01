@@ -108,7 +108,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           >
             <span className="w-1.5 h-1.5 rounded-full bg-safety-orange flex-shrink-0" />
             <span className="text-storm-100 font-semibold uppercase truncate">
-              Boston Longwood / Muddy River
+              {dataset.catchmentName}
             </span>
           </button>
 

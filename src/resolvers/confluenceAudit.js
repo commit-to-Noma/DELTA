@@ -29,6 +29,10 @@ async function listSpaces(options) {
   return null;
 }
 
+export async function discoverConfluenceSpaces(options = {}) {
+  return await listSpaces(options);
+}
+
 async function createPage(body, options, resolvedSpace) {
   const client = options.customConfluenceClient;
   if (typeof client?.requestConfluence === 'function') return await client.requestConfluence('/wiki/rest/api/content', { method: 'POST', body });

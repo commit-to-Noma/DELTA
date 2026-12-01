@@ -23,6 +23,12 @@ export function saveGovernanceSettings(
   input?: Record<string, unknown>,
   storageOverride?: unknown
 ): Promise<{ success: true; data: typeof DEFAULT_GOVERNANCE_SETTINGS }>;
+export function getSiteReadiness(options?: Record<string, unknown>): Promise<{
+  success: true;
+  projectKey: string | null;
+  commander: { status: string; role: string | null; requiredRole: string | null };
+  confluence: { status: string; spaceKey: string | null; spaceName: string | null };
+}>;
 export function createSampleFloodIncident(
   payload?: Record<string, unknown>,
   options?: Record<string, unknown>
