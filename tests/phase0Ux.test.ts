@@ -36,4 +36,11 @@ describe('Phase 0 UX quick wins', () => {
       expect(read(`src/components/shell/views/${f}.tsx`)).toContain('StageIntro');
     }
   });
+
+  it('loads the workspace logo relative to the Forge resource URL', () => {
+    const logo = read('src/components/common/DeltaLogo.tsx');
+    expect(logo).toContain('src="./delta-logo-dark.svg"');
+    expect(logo).not.toContain('src="/delta-logo-dark.svg"');
+    expect(read('public/delta-logo-dark.svg')).toContain('viewBox="0 0 48 48"');
+  });
 });

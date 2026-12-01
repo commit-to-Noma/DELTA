@@ -22,7 +22,7 @@ export const DeltaLogo: React.FC<DeltaLogoProps> = ({
   return (
     <div className={`flex items-center gap-3 ${className}`}>
       <img
-        src="/delta-logo-dark.svg"
+        src="./delta-logo-dark.svg"
         alt={showLabel ? '' : 'DELTA logo'}
         aria-hidden={showLabel}
         width="48"
