@@ -1,12 +1,5 @@
 import React from 'react';
-import { 
-  PlayCircle, 
-  BarChart3, 
-  RefreshCw, 
-  UserCheck, 
-  ShieldCheck, 
-  SendHorizontal
-} from 'lucide-react';
+import { PlayCircle, UserCheck, SendHorizontal } from 'lucide-react';
 
 export const WorkflowSection: React.FC = () => {
   const steps = [
@@ -15,52 +8,25 @@ export const WorkflowSection: React.FC = () => {
       title: 'SIMULATE',
       actor: 'DELTA Hydrology Engine',
       badge: 'DETERMINISTIC',
-      desc: 'Simulate overland flood runoff and drainage network capacity against a standardized storm hydrograph.',
+      desc: 'Run flood‑runoff simulation against a standardized storm hydrograph and view results on the map.',
       icon: PlayCircle,
       accent: 'border-blue-500/40 text-blue-400 bg-blue-950/30',
     },
     {
       num: '02',
-      title: 'EVALUATE',
-      actor: 'Scenario Comparator',
-      badge: 'NORMALIZED',
-      desc: 'Test candidate interventions against the identical storm baseline. Measure hospital route accessibility & inundation reduction.',
-      icon: BarChart3,
-      accent: 'border-storm-500/40 text-storm-300 bg-storm-900/30',
-    },
-    {
-      num: '03',
-      title: 'REPLAN',
-      actor: 'Dynamic Event Reactor',
-      badge: 'IN-FLIGHT ADAPTATION',
-      desc: 'Inject real-time disruptions (e.g. Drain B clogged). The engine recalculates immediately and pivots tactical advice.',
-      icon: RefreshCw,
-      accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-    },
-    {
-      num: '04',
-      title: 'APPROVE',
-      actor: 'Human Commander',
+      title: 'DECIDE',
+      actor: 'Human Commander with Rovo',
       badge: 'ACCOUNTABLE AI',
-      desc: 'Atlassian Rovo explains the physical causality and trade-offs. The human commander reviews and authorizes the plan.',
+      desc: 'Compare scenarios, review Rovo explanations, and approve the chosen intervention.',
       icon: UserCheck,
       accent: 'border-purple-500/40 text-purple-400 bg-purple-950/30',
     },
     {
-      num: '05',
-      title: 'RECORD',
-      actor: 'Application KVS Record',
-      badge: 'RECORD TRACEABILITY',
-      desc: 'Create an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger — capturing storm parameters, simulation delta, and authorization.',
-      icon: ShieldCheck,
-      accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/30',
-    },
-    {
-      num: '06',
+      num: '03',
       title: 'DISPATCH',
       actor: 'Jira Service Management',
       badge: 'CLOSED LOOP',
-      desc: 'A human commander triggers dispatch of actionable operational tasks to municipal field crews and utility teams in Jira — never automatic, never without an approved Decision Record.',
+      desc: 'Trigger operational work orders for field crews; all tasks are human‑approved.',
       icon: SendHorizontal,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/30',
     },
@@ -74,7 +40,7 @@ export const WorkflowSection: React.FC = () => {
           <div>
             <div className="flex items-center gap-2 text-xs font-mono text-safety-orange tracking-widest uppercase mb-2">
               <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
-              <span>03 // THE 5-STAGE ENGINE + RECORD</span>
+              <span>03 // THE ENGINE + RECORD</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-storm-50 tracking-tight">
               From Terrain Elevation to Real Work in Jira
