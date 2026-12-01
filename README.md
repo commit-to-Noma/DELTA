@@ -36,14 +36,14 @@ forge deploy
 forge install --demo-site   # or: forge install --site <your-site> --product jira
 ```
 
-In the target project, optionally create a project role named `Incident Commanders` and assign commanders (directly or via a group). Attach the **DELTA Decision Record Approval Gate** (`jira:workflowValidator`) to the *Dispatched/Resolved* transitions in the project workflow, then configure the required approver role, optional Administrators fallback, and strictness policy in Jira's workflow rule settings. An unconfigured validator blocks transitions.
+In the target project, optionally create a project role named `Incident Commanders` and assign commanders (directly or via a group). Attach the **DELTA Decision Record Approval Gate** (`jira:workflowValidator`) to the intended transition (for example, *Done*), then configure the required approver role, optional Administrators fallback, and strictness policy in Jira's workflow rule settings. If the workflow is shared, set its target project key so other projects using that workflow bypass this DELTA gate. An unconfigured validator blocks transitions.
 
 > Judges: toggle DELTA's MCP tools ON in app settings to use them from Rovo / an MCP client.
 
 ## Judge & Admin Setup (3 Minutes) — live-verified on one-atlas-xttm.atlassian.net
 1. **Enable Rovo Agent Access**: Admin → **AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group (e.g. `jira-users-<site>`). Required after install/major upgrade — with no group assigned the agent is invisible in Rovo Chat. Verified: agent reappears in the picker and runs live DELTA tool calls.
 2. **Enable Atlassian MCP (`rovo:mcp`)**: Admin → **Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON. Then any MCP client (Copilot/Claude/Cursor) can call the tools in `mcp/SKILL.md`.
-3. **Attach Proactive Workflow Gate**: Project Settings → **Workflows → Edit workflow → Done** transition (Any status) → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add → Update workflow**.
+3. **Attach Proactive Workflow Gate**: Project Settings → **Workflows → Edit workflow → Done** transition (Any status) → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add → set target project key if the workflow is shared → Update workflow**.
 4. **Verify Full Gate (Block → Pass)**: move an unlinked flood issue to *Done* — it is blocked (HTTP 400, *"DELTA Gate Blocked: …cannot transition without an approved mitigation plan"*, verified live on PLAT-33511). Then in DELTA approve a Decision Record **linked to that exact issue key** and retry — the transition passes. The gate checks Forge KVS for an approved, project-bound record for that issue key only.
 
 ## Verify

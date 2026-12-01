@@ -34,6 +34,7 @@ import {
   AlertOctagon
 } from 'lucide-react';
 import { AUTHORITATIVE_STRESS_PROFILES, plainStormHint, plainStormLabel } from '../../../simulation/interventionEngine';
+import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { StageIntro } from '../../common/StageIntro';
 import {
   generateDecisionBriefing,
@@ -108,6 +109,10 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
     () => (briefing ? buildExecutiveSummary(briefing, storedConfluenceAuditUrl()) : null),
     [briefing]
   );
+  const featuredPlan = useMemo(
+    () => briefing?.interventionComparisons.find((plan) => plan.planId === executiveSummary?.planId) || null,
+    [briefing, executiveSummary]
+  );
 
   const isExportSafe = Boolean(
     briefing && activeScenarioHash && !isComputingEvaluation && verifyBriefingBinding(briefing, activeScenarioHash)
@@ -147,7 +152,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3 h-full">
-      <StageIntro subtitle="Read the approved decision in plain language, check the evidence, then publish or export the briefing." />
+      <StageIntro subtitle="Review the approved plan, its screened impact, and the decision evidence." />
       <SiteReadinessCard />
       {/* Compact Top Briefing Header */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -162,11 +167,6 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-storm-400">
-            <span>SCENARIO HASH:</span>
-            <span className="text-cyan-300 font-bold bg-onyx-950 px-1.5 py-0.5 rounded border border-onyx-800">
-              {activeScenarioHash || 'Recalculating...'}
-            </span>
-            <span>·</span>
             <span
               className={
                 activeDisruptions.length > 0 ? 'text-safety-orange' : 'text-emerald-300'
@@ -237,12 +237,11 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
         </div>
       </div>
 
-      {/* Mandatory Permanent Dispatch Lockout Strip */}
-      <div className="bg-red-950/35 border border-red-900/60 rounded px-3.5 py-2 flex items-center justify-between text-[11px] text-red-200 font-mono">
+      <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2 flex items-center text-[11px] text-storm-300 font-mono">
         <div className="flex items-center gap-2">
-          <Lock className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+          <Lock className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
           <span>
-            <strong>LIVE DISPATCH LOCKED:</strong> DELTA operates in decision-support and commander-staging mode only. No live crews or automated field dispatch occur.
+            Commander-approved Jira work orders only. No autonomous field dispatch.
           </span>
         </div>
       </div>
@@ -281,14 +280,18 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 : 'Runs on Atlassian · Verify SHA-256 integrity'}
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {executiveSummary.metrics.map((m) => (
-              <div key={m.label} className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
-                <span className="text-[9px] font-mono text-storm-400 uppercase block">{m.label}</span>
-                <span className="text-sm font-bold font-mono text-emerald-300">{m.value}</span>
-              </div>
-            ))}
-          </div>
+          {featuredPlan && (
+            <HydraulicPayoffCard
+              planName={featuredPlan.planName}
+              planLabel={briefing.governanceAndStaging.selectedPlanId ? 'Approved plan' : 'Recommended plan'}
+              baselineVolumeM3={briefing.baselineAssessment.totalSurfaceVolumeM3}
+              baselinePeakDepthM={briefing.baselineAssessment.peakDepthM}
+              avoidedVolumeM3={featuredPlan.avoidedSurfaceStorageM3}
+              peakDepthReductionM={featuredPlan.peakDepthReductionM}
+              protectedRoadNames={featuredPlan.improvedRoadNames}
+              improvedHospitalNames={featuredPlan.improvedHospitalNames}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono">
             {executiveSummary.confluenceUrl ? (
               <a href={executiveSummary.confluenceUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold">
@@ -299,7 +302,12 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 Publish Confluence audit in Step 03
               </button>
             )}
-            <span className="text-storm-500">Scenario: {executiveSummary.scenarioHash}</span>
+            <details className="text-storm-400">
+              <summary className="cursor-pointer">Evidence details</summary>
+              <code className="mt-1 block max-w-full break-all text-[10px] text-purple-300">
+                Scenario hash: {executiveSummary.scenarioHash}
+              </code>
+            </details>
           </div>
         </div>
       )}
@@ -375,7 +383,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
           {/* SUBTAB 1: EXECUTIVE & BASELINE HAZARD */}
           {activeSubTab === 'executive' && briefing && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">
                   <span className="text-[10px] font-mono text-storm-400 uppercase block">
                     Scenario Screening Posture
@@ -394,27 +402,6 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                       {briefing.incidentPosture.replace('_', ' ')}
                     </span>
                   </div>
-                </div>
-
-                <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">
-                  <span className="text-[10px] font-mono text-storm-400 uppercase block">
-                    Baseline Surface Volume
-                  </span>
-                  <span className="text-xl font-bold font-mono text-red-400 mt-1 block">
-                    {briefing.baselineAssessment.totalSurfaceVolumeM3.toLocaleString()} m³
-                  </span>
-                </div>
-
-                <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">
-                  <span className="text-[10px] font-mono text-storm-400 uppercase block">
-                    Peak Depth &amp; Extent
-                  </span>
-                  <span className="text-xl font-bold font-mono text-amber-400 mt-1 block">
-                    {(briefing.baselineAssessment.peakDepthM * 100).toFixed(1)} cm
-                    <span className="text-xs text-storm-400 ml-1.5 font-normal">
-                      ({(briefing.baselineAssessment.inundatedAreaM2 / 10000).toFixed(1)} ha)
-                    </span>
-                  </span>
                 </div>
 
                 <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">

@@ -49,9 +49,27 @@ describe('Phase 2 — Stage 4 integrity verify', () => {
     expect(buildExecutiveSummary(fakeBriefing('sha256:ABC')).confluenceUrl).toBeNull();
   });
 
+  it('uses the approved plan metrics instead of the default recommendation', () => {
+    const briefing = fakeBriefing('sha256:ABC');
+    briefing.governanceAndStaging.selectedPlanId = 'plan-beta';
+    briefing.interventionComparisons.push({
+      planId: 'plan-beta',
+      planName: 'Plan Beta',
+      avoidedSurfaceStorageM3: 456,
+      peakDepthReductionM: 0.12,
+      netProtectedRoadCount: 3
+    });
+
+    const summary = buildExecutiveSummary(briefing);
+    expect(summary.planId).toBe('plan-beta');
+    expect(summary.planName).toBe('Plan Beta');
+    expect(summary.metrics[0].value).toContain('456 m³');
+  });
+
   it('Stage 4 renders the summary card, verify button and accordions', () => {
     const src = read('src/components/shell/views/DecisionBriefingView.tsx');
     expect(src).toContain('Executive Decision Summary');
+    expect(src).toContain('HydraulicPayoffCard');
     expect(src).toContain('Runs on Atlassian · SHA-256 Verified');
     expect(src).toContain('Verify SHA-256 integrity');
     expect(src).toContain('title="Stress Matrix"');
@@ -114,6 +132,10 @@ describe('Phase 2 — Issue Panel states', () => {
   it('panel renders purposeful unlinked and linked states', () => {
     const src = read('src/components/jira/IssuePanel.tsx');
     expect(src).toContain('Live catchment risk summary');
+    expect(src).toContain("differentials?.['plan-beta']");
+    expect(src).not.toContain('f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47');
+    expect(src).toContain('staged-work-order-details');
+    expect(src).toContain('decision-required-from-app');
     expect(src).toContain('Link Decision');
     expect(src).toContain('Open Ops Center');
     expect(src).toContain('panel-dispatch-card');

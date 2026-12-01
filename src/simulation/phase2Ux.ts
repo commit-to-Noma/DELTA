@@ -51,26 +51,25 @@ export function buildExecutiveSummary(
   briefing: DecisionBriefing,
   confluenceUrl?: string | null
 ): ExecutiveSummary {
-  const rec = briefing.interventionComparisons.find(
-    (p) => p.planId === briefing.recommendation.recommendedPlanId
-  );
   const gov = briefing.governanceAndStaging;
+  const planId = gov.selectedPlanId || briefing.recommendation.recommendedPlanId;
+  const plan = briefing.interventionComparisons.find((p) => p.planId === planId);
   const decision: any = gov as any;
   return {
-    planName: briefing.recommendation.recommendedPlanName,
-    planId: briefing.recommendation.recommendedPlanId,
+    planName: plan?.planName || briefing.recommendation.recommendedPlanName,
+    planId,
     metrics: [
       {
         label: 'Avoided surface storage',
-        value: rec ? `${rec.avoidedSurfaceStorageM3 >= 0 ? '+' : ''}${rec.avoidedSurfaceStorageM3.toLocaleString()} m³` : '—'
+        value: plan ? `${plan.avoidedSurfaceStorageM3 >= 0 ? '+' : ''}${plan.avoidedSurfaceStorageM3.toLocaleString()} m³` : '—'
       },
       {
         label: 'Peak depth reduction',
-        value: rec ? `-${(rec.peakDepthReductionM * 100).toFixed(1)} cm` : '—'
+        value: plan ? `${plan.peakDepthReductionM >= 0 ? '−' : '+'}${(Math.abs(plan.peakDepthReductionM) * 100).toFixed(1)} cm` : '—'
       },
       {
         label: 'Corridors protected',
-        value: rec ? `${rec.netProtectedRoadCount} road${rec.netProtectedRoadCount === 1 ? '' : 's'}` : '—'
+        value: plan ? `${plan.netProtectedRoadCount} road${plan.netProtectedRoadCount === 1 ? '' : 's'}` : '—'
       }
     ],
     approver: gov.approvedBy || 'Duty Incident Commander',

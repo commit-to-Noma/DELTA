@@ -6,12 +6,14 @@ type ValidatorConfigValue = {
   commanderRole: string;
   allowAdminFallback: boolean;
   strictnessPolicy: 'standard' | 'strict';
+  projectKey: string;
 };
 
 const initialConfig: ValidatorConfigValue = {
   commanderRole: 'Incident Commanders',
   allowAdminFallback: false,
-  strictnessPolicy: 'standard'
+  strictnessPolicy: 'standard',
+  projectKey: ''
 };
 
 export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
@@ -51,6 +53,22 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
             disabled={readOnly}
             className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
           />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Limit this rule to a Jira project (optional)</span>
+          <input
+            value={config.projectKey}
+            onChange={(event) => update('projectKey', event.target.value.toUpperCase())}
+            disabled={readOnly}
+            maxLength={20}
+            pattern="[A-Z][A-Z0-9_]{0,19}"
+            placeholder="Blank applies to every project using this workflow"
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+            aria-label="Target Jira project key"
+          />
+          <p className="text-xs text-storm-400">
+            Set a project key when this workflow is shared; issues in other projects will bypass this DELTA gate.
+          </p>
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input

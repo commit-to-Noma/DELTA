@@ -7,16 +7,24 @@ import { discoverConfluenceSpaces } from './confluenceAudit.js';
 
 export const GOVERNANCE_SETTINGS_KEY = 'governance:settings';
 export const DEFAULT_GOVERNANCE_SETTINGS = { commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true };
-export const DEFAULT_WORKFLOW_VALIDATOR_CONFIG = { commanderRole: 'Incident Commanders', allowAdminFallback: false, strictnessPolicy: 'standard' };
+export const DEFAULT_WORKFLOW_VALIDATOR_CONFIG = { commanderRole: 'Incident Commanders', allowAdminFallback: false, strictnessPolicy: 'standard', projectKey: '' };
 const clean = (v, max, fallback) => { const s = typeof v === 'string' ? v.trim().slice(0, max) : ''; return s || fallback; };
 export function validateGovernanceSettings(input = {}) {
   return { commanderRole: clean(input.commanderRole, 80, DEFAULT_GOVERNANCE_SETTINGS.commanderRole), dispatchIssueType: clean(input.dispatchIssueType, 40, 'Task'), confluenceSpaceKey: clean(input.confluenceSpaceKey, 40, '').toUpperCase().replace(/[^A-Z0-9]/g, ''), proactiveTriggerEnabled: input.proactiveTriggerEnabled !== false };
 }
 export function validateWorkflowValidatorConfig(input = {}) {
+  if (input.projectKey !== undefined && typeof input.projectKey !== 'string') {
+    throw new Error('Project key must be a string.');
+  }
+  const projectKey = typeof input.projectKey === 'string' ? input.projectKey.trim().toUpperCase() : '';
+  if (projectKey && !/^[A-Z][A-Z0-9_]{0,19}$/.test(projectKey)) {
+    throw new Error('Project key must be a valid Jira project key.');
+  }
   return {
     commanderRole: clean(input.commanderRole, 80, DEFAULT_WORKFLOW_VALIDATOR_CONFIG.commanderRole),
     allowAdminFallback: input.allowAdminFallback === true,
-    strictnessPolicy: input.strictnessPolicy === 'strict' ? 'strict' : 'standard'
+    strictnessPolicy: input.strictnessPolicy === 'strict' ? 'strict' : 'standard',
+    projectKey
   };
 }
 export function parseWorkflowValidatorConfig(value) {
@@ -27,7 +35,10 @@ export function parseWorkflowValidatorConfig(value) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   if (typeof input.commanderRole !== 'string' || !input.commanderRole.trim() ||
       typeof input.allowAdminFallback !== 'boolean' ||
-      !['standard', 'strict'].includes(input.strictnessPolicy)) return null;
+      !['standard', 'strict'].includes(input.strictnessPolicy) ||
+      (input.projectKey !== undefined && typeof input.projectKey !== 'string') ||
+      (typeof input.projectKey === 'string' && input.projectKey.trim() !== '' &&
+        !/^[A-Z][A-Z0-9_]{0,19}$/i.test(input.projectKey.trim()))) return null;
   return validateWorkflowValidatorConfig(input);
 }
 export async function getGovernanceSettings(storageOverride = null) { const c = getStorageClient(storageOverride); const s = await c.get(GOVERNANCE_SETTINGS_KEY); return { success: true, data: { ...DEFAULT_GOVERNANCE_SETTINGS, ...(s || {}) } }; }

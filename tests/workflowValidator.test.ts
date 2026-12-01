@@ -142,24 +142,60 @@ describe('Jira Workflow Validator Gate Suite', () => {
     const savedConfig = validateWorkflowValidatorConfig({
       commanderRole: 'Incident Commanders',
       allowAdminFallback: true,
-      strictnessPolicy: 'strict'
+      strictnessPolicy: 'strict',
+      projectKey: 'td'
     });
     const loadedConfig = parseWorkflowValidatorConfig(JSON.stringify(savedConfig));
     expect(loadedConfig).toEqual(savedConfig);
+    expect(loadedConfig?.projectKey).toBe('TD');
 
     await recordDecision(SAMPLE_APPROVED_DECISION, null, { accountId: 'qm:commander-ramos' });
+    const roleOnlyConfig = { ...loadedConfig, projectKey: '' };
     const accepted = await validateTransition({
       issue: { key: 'EMERG-200' },
-      configuration: loadedConfig
+      configuration: roleOnlyConfig
     });
     expect(accepted.result).toBe(true);
 
     const denied = await validateTransition({
       issue: { key: 'EMERG-200' },
-      configuration: { ...loadedConfig, commanderRole: 'Security Officers' }
+      configuration: { ...roleOnlyConfig, commanderRole: 'Security Officers' }
     });
     expect(denied.result).toBe(false);
     expect(denied.errorMessage).toContain('not permitted');
+  });
+
+  it('rejects invalid project keys rather than silently making a scoped rule global', () => {
+    expect(parseWorkflowValidatorConfig({
+      ...WORKFLOW_CONFIGURATION,
+      projectKey: 'TD / MOBL'
+    })).toBeNull();
+    expect(() => validateWorkflowValidatorConfig({
+      ...WORKFLOW_CONFIGURATION,
+      projectKey: 'TD / MOBL'
+    })).toThrow('valid Jira project key');
+  });
+
+  it('bypasses a shared-workflow transition outside its configured project without reading KVS', async () => {
+    const storage = {
+      async get() { throw new Error('KVS should not be read for a non-target project'); }
+    };
+    const result = await validateTransition({
+      issue: { key: 'MOBL-12' },
+      configuration: { ...WORKFLOW_CONFIGURATION, projectKey: 'TD' }
+    }, storage);
+
+    expect(result).toEqual({ result: true });
+  });
+
+  it('fails closed when a scoped workflow event has no parseable project key', async () => {
+    const result = await validateTransition({
+      issue: { key: 'not-an-issue-key' },
+      configuration: { ...WORKFLOW_CONFIGURATION, projectKey: 'TD' }
+    });
+
+    expect(result.result).toBe(false);
+    expect(result.errorMessage).toBe(GATE_ERROR_MESSAGES.PROJECT_SCOPE_UNRESOLVED('not-an-issue-key', 'TD'));
   });
 
   it.each(['Administrator', 'Administrators'])('accepts the %s admin fallback when enabled', async (role) => {

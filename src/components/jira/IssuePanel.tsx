@@ -6,9 +6,7 @@ import {
   Link as LinkIcon, 
   CheckCircle2, 
   Waves, 
-  FileText,
   Info,
-  ShieldCheck,
   Lock,
   CheckSquare,
   Square,
@@ -22,6 +20,7 @@ import {
   saveStoredWorkOrder
 } from '../../simulation/workOrderEngine';
 import { buildPanelDecisionSummary, issuePanelState, storedConfluenceAuditUrl } from '../../simulation/phase2Ux';
+import { HydraulicPayoffCard } from '../common/HydraulicPayoffCard';
 
 interface IssuePanelProps {
   initialIssueKey?: string;
@@ -38,6 +37,10 @@ interface LinkedDecision {
     name: string;
     type?: string;
     tradeOffSummary?: string;
+  };
+  baselineMetrics?: {
+    currentStorageM3?: number;
+    maxWaterDepthM?: number;
   };
   humanApprover?: {
     displayName: string;
@@ -62,7 +65,21 @@ interface LinkedDecision {
 export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenFullApp }) => {
   const [issueKey, setIssueKey] = useState<string>(initialIssueKey || '');
   const [snapshot, setSnapshot] = useState<any>(null);
-  useEffect(() => { invokeSafe('getSimulationSnapshotForPanel').then((r: any) => setSnapshot(r)).catch(() => setSnapshot(null)); }, []);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    invokeSafe('getSimulationSnapshotForPanel')
+      .then((result: any) => {
+        if (!active) return;
+        if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
+        setSnapshot(result);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setSnapshotError(error instanceof Error ? error.message : String(error));
+      });
+    return () => { active = false; };
+  }, []);
   const [linkedDecision, setLinkedDecision] = useState<LinkedDecision | null>(null);
   const [linkedWorkOrder, setLinkedWorkOrder] = useState<OperationalWorkOrder | null>(null);
   const [availableDecisions, setAvailableDecisions] = useState<LinkedDecision[]>([]);
@@ -71,10 +88,6 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
   const [isLinking, setIsLinking] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [isSubmittingDecision, setIsSubmittingDecision] = useState<boolean>(false);
-  const [panelRationale, setPanelRationale] = useState<string>(
-    "Plan Gamma is selected for controlled validation because the simulation indicates a 22 m³ reduction in surface water storage under the specified Brookline culvert blockage scenario. The intervention restores the culvert's nominal design capacity of 12.5 m³/s. These results are screening-model outputs and do not establish real-world flood protection or guarantee hospital access. This approval is for development-environment validation only."
-  );
 
   // 1. Resolve active issueKey from Forge context or prop
   useEffect(() => {
@@ -195,87 +208,6 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
     }
   };
 
-  // 5. Authorize and record Plan Gamma decision with real solver metrics directly from panel
-  const handleApproveAndRecord = async () => {
-    setIsSubmittingDecision(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    const payload = {
-      chosenPlan: {
-        planId: 'plan-gamma',
-        name: 'Plan Gamma: Emergency High-Pressure Culvert Jetting (Clear Choke Point)',
-        type: 'CULVERT_JETTING'
-      },
-      scenarioHash: 'sha256:f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47',
-      canonicalScenario: {
-        stormId: '50-year',
-        stormDepthMm: 104.2,
-        cellResolutionM: 25.0,
-        durationHours: 6.0,
-        gridDimensions: '64x64',
-        infiltrationRateMmPerHour: 2.0,
-        manningN: 0.025,
-        sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)'
-      },
-      baselineMetrics: {
-        currentStorageM3: 41433,
-        maxWaterDepthM: 0.619,
-        impassableRoadCount: 0
-      },
-      interventionMetrics: {
-        currentStorageM3: 41411,
-        maxWaterDepthM: 0.619,
-        impassableRoadCount: 0
-      },
-      differentialMetrics: {
-        avoidedSurfaceVolumeM3: 22,
-        peakDepthReductionM: 0.0,
-        protectedRoadCount: 0,
-        protectedRoadNames: []
-      },
-      engineeringRationale: panelRationale.trim(),
-      schemaVersion: '2.0.0',
-      humanApprover: {
-        displayName: 'Incident Commander',
-        role: 'Incident Commander'
-      }
-    };
-
-    try {
-      const res: any = await invokeSafe('recordDecision', payload);
-      if (res && res.success && res.data) {
-        const newDecisionId = res.data.decisionId;
-        setSuccessMessage(`Decision ${newDecisionId} committed to Forge KVS! Now linking to ${issueKey}...`);
-
-        const linkRes: any = await invokeSafe('linkDecisionToIssue', {
-          issueKey,
-          decisionId: newDecisionId
-        });
-
-        if (linkRes && linkRes.success) {
-          setSuccessMessage(`Successfully authorized and linked decision ${newDecisionId} to issue ${issueKey}!`);
-          // Also stage and save the operational work order for this issue
-          const wo = prepareWorkOrderFromDecision(res.data, 'JIRA_LINKED');
-          wo.jiraIntegration.linkedIssueKey = issueKey;
-          wo.jiraIntegration.linkedAt = new Date().toISOString();
-          saveStoredWorkOrder(wo);
-          invokeSafe('saveWorkOrder', { workOrder: wo }).catch(() => {});
-          await fetchLinkedDecision(issueKey);
-        } else {
-          setErrorMessage(linkRes?.error?.message || 'Decision recorded in KVS but link authorization failed.');
-          await fetchAvailableDecisions();
-        }
-      } else {
-        setErrorMessage(res?.error?.message || 'Server rejected decision record authorization.');
-      }
-    } catch (err: any) {
-      setErrorMessage(err?.message || String(err));
-    } finally {
-      setIsSubmittingDecision(false);
-    }
-  };
-
   const panelState = issuePanelState({ issueKey, isLoading, linkedDecision });
   const panelSummary = buildPanelDecisionSummary(linkedDecision);
   const confluenceAuditUrl = storedConfluenceAuditUrl();
@@ -284,6 +216,24 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
   const avoidedVol = linkedDecision?.differentialMetrics?.avoidedSurfaceVolumeM3;
   const depthDelta = linkedDecision?.differentialMetrics?.peakDepthReductionM;
   const protectedRoads = linkedDecision?.differentialMetrics?.protectedRoadNames;
+  const snapshotRun = snapshot?.simulation?.status === 'COMPLETED_RUN'
+    ? snapshot.simulation.data
+    : null;
+  const snapshotEvaluation = snapshot?.evaluation?.data;
+  const evaluationScenario = snapshotEvaluation?.canonicalScenario;
+  const runDisruptions = Array.isArray(snapshotRun?.activeDisruptionIds) ? [...snapshotRun.activeDisruptionIds].sort() : null;
+  const evaluationDisruptions = Array.isArray(evaluationScenario?.activeDisruptionIds) ? [...evaluationScenario.activeDisruptionIds].sort() : null;
+  const snapshotMatchesEvaluation = Boolean(
+    snapshot?.simulation?.status === 'COMPLETED_RUN' &&
+    snapshot?.evaluation?.status === 'COMPLETED_EVALUATION' &&
+    snapshotRun?.stormId === evaluationScenario?.stormId &&
+    runDisruptions &&
+    evaluationDisruptions &&
+    JSON.stringify(runDisruptions) === JSON.stringify(evaluationDisruptions)
+  );
+  const planBeta = snapshotMatchesEvaluation
+    ? snapshotEvaluation?.differentials?.['plan-beta']
+    : null;
 
   return (
     <div className="bg-onyx-950 text-storm-100 border border-onyx-800 rounded-lg p-4 font-mono text-xs space-y-4 shadow-tactical">
@@ -347,21 +297,48 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
         </div>
       )}
 
-      <div className="p-3 rounded-lg bg-onyx-900 border border-cyan-800/60 space-y-1 text-[11px]" data-testid="flood-impact-snapshot">
-        <div className="font-bold text-white uppercase tracking-wider">Live catchment risk summary · Flood-impact snapshot</div>
-        {snapshot?.simulation?.data ? (
-          <div className="grid grid-cols-3 gap-2 font-mono">
-            <span>Peak depth<br /><strong className="text-cyan-300">{snapshot.simulation.data.maxWaterDepthM ?? '—'} m</strong></span>
-            <span>Storage<br /><strong className="text-cyan-300">{Math.round(snapshot.simulation.data.currentStorageM3 || 0).toLocaleString()} m³</strong></span>
-            <span>Avoided (eval)<br /><strong className="text-emerald-300">{snapshot.evaluation?.data?.differentials?.['plan-gamma']?.avoidedSurfaceVolumeM3 != null ? `${Math.round(snapshot.evaluation.data.differentials['plan-gamma'].avoidedSurfaceVolumeM3).toLocaleString()} m³` : 'Run Phase 3'}</strong></span>
+      {linkedDecision ? (
+        <HydraulicPayoffCard
+          planName={linkedDecision.chosenPlan?.name}
+          planLabel="Approved plan"
+          baselineVolumeM3={linkedDecision.baselineMetrics?.currentStorageM3}
+          baselinePeakDepthM={linkedDecision.baselineMetrics?.maxWaterDepthM}
+          avoidedVolumeM3={avoidedVol}
+          peakDepthReductionM={depthDelta}
+          protectedRoadNames={protectedRoads}
+          emptyMessage="This decision record does not contain a complete baseline and intervention comparison."
+        />
+      ) : (
+        <div className="rounded-lg border border-cyan-800/60 bg-onyx-900 p-3 text-[11px]" data-testid="flood-impact-snapshot">
+          <div className="mb-2 font-bold uppercase tracking-wider text-white">Live catchment risk summary</div>
+          {snapshotRun ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <span>Baseline peak depth<br /><strong className="text-cyan-300">{snapshotRun.maxWaterDepthM ?? '—'} m</strong></span>
+              <span>Baseline storage<br /><strong className="text-cyan-300">{Math.round(snapshotRun.currentStorageM3 || 0).toLocaleString()} m³</strong></span>
+              <span>Plan Beta avoided volume<br /><strong className="text-emerald-300">
+                {planBeta?.avoidedSurfaceVolumeM3 != null
+                  ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
+                  : 'No matching comparison'}
+              </strong></span>
+            </div>
+          ) : (
+            <div className="text-storm-400">
+              {snapshot?.simulation?.status === 'STALE_RUN'
+                ? 'The saved simulation is stale. Run a fresh Golden Journey to refresh this snapshot.'
+                : snapshotError || 'No stored simulation run yet. Open DELTA Engine and complete the Golden Journey.'}
+            </div>
+          )}
+          {snapshotRun && !snapshotMatchesEvaluation && (
+            <p className="mt-1 text-[10px] text-storm-400">
+              Plan Beta metrics are hidden until the saved storm profile and disruption set match this simulation.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3 pt-2">
+            <span className="text-storm-500">Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
+            {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className="text-safety-orange underline">Open Ops Center</button>}
           </div>
-        ) : <div className="text-storm-400">No stored simulation run yet — open DELTA Engine and run the Golden Journey.</div>}
-        <div className="flex gap-3 pt-1">
-          {linkedDecision && <span className="text-storm-300">Decision: {linkedDecision.decisionId}</span>}
-          <span className="text-storm-500">Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
-          {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className="text-safety-orange underline">Open Ops Center (DELTA Engine)</button>}
         </div>
-      </div>
+      )}
 
       {!issueKey ? <div className="p-3 rounded bg-onyx-900 border border-onyx-700 text-storm-300 text-[11px]">Open this panel from a real Jira issue to load its linked decision.</div> : isLoading ? (
         <div className="p-6 text-center text-storm-400 space-y-2">
@@ -432,11 +409,6 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                 <span className="font-bold text-[11px] uppercase tracking-wider text-storm-100">Decision · {panelSummary.decisionId}</span>
                 <span className="text-[10px] text-storm-400">Signed: {panelSummary.approver}</span>
               </div>
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-storm-300">
-                {panelSummary.metrics.map((m) => (
-                  <span key={m.label}>{m.label}: <strong className="text-emerald-300">{m.value}</strong></span>
-                ))}
-              </div>
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
                 {confluenceAuditUrl ? (
                   <a href={confluenceAuditUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold">Confluence audit page</a>
@@ -457,45 +429,43 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
           {/* Human Engineering Rationale Callout */}
           {rationale && (
-            <div className="bg-onyx-900 p-3 rounded border border-onyx-800 space-y-1">
-              <div className="text-[10px] font-bold text-safety-orange uppercase tracking-wider flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5" />
-                <span>HUMAN ENGINEERING RATIONALE</span>
-              </div>
-              <p className="font-sans text-xs text-storm-200 italic leading-relaxed">
-                "{rationale}"
-              </p>
-            </div>
+            <details className="rounded border border-onyx-800 bg-onyx-900 p-3">
+              <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-safety-orange">
+                Commander rationale
+              </summary>
+              <p className="mt-2 font-sans text-xs italic leading-relaxed text-storm-200">"{rationale}"</p>
+            </details>
           )}
 
-          {/* Provenance & Authorizing Officer */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-storm-300">
-            <div className="bg-onyx-900 p-2.5 rounded border border-onyx-800">
-              <span className="text-storm-500 block text-[9px] uppercase">AUTHORIZING OFFICER</span>
-              <span className="text-storm-200 font-bold">
-                {linkedDecision.humanApprover?.displayName || 'Incident Commander'} [{linkedDecision.humanApprover?.role || 'Incident Commander'}]
-              </span>
-              <span className="text-storm-500 block text-[9px] pt-0.5">
-                Auth: {linkedDecision.humanApprover?.authorizationPolicy || 'Jira Project Role: Incident Commander'}
-              </span>
+          <details className="rounded border border-onyx-800 bg-onyx-900 px-2.5 py-2 text-[10px] text-storm-300">
+            <summary className="cursor-pointer">Approval and scenario provenance</summary>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <span className="text-storm-500 block uppercase">Authorizing officer</span>
+                <span className="text-storm-200 font-bold">
+                  {linkedDecision.humanApprover?.displayName || 'Incident Commander'} [{linkedDecision.humanApprover?.role || 'Incident Commander'}]
+                </span>
+                <span className="text-storm-500 block pt-0.5">
+                  Auth: {linkedDecision.humanApprover?.authorizationPolicy || 'Jira Project Role: Incident Commander'}
+                </span>
+              </div>
+              <div>
+                <span className="text-storm-500 block uppercase">Canonical scenario hash</span>
+                <code className="block break-all pt-0.5 text-purple-300">
+                  {linkedDecision.scenarioHash || 'sha256:unspecified'}
+                </code>
+              </div>
             </div>
-
-            <div className="bg-onyx-900 p-2.5 rounded border border-onyx-800">
-              <span className="text-storm-500 block text-[9px] uppercase">CANONICAL SCENARIO HASH</span>
-              <code className="text-purple-300 font-mono text-[10px] break-all block pt-0.5">
-                {linkedDecision.scenarioHash || 'sha256:unspecified'}
-              </code>
-            </div>
-          </div>
+          </details>
 
           {/* Staged Operational Work Order (Workstream 4A) */}
           {linkedWorkOrder && (
-            <div className="bg-onyx-900 rounded-lg p-3.5 border border-cyan-800/80 space-y-3">
-              <div className="flex items-center justify-between border-b border-onyx-800 pb-2">
+            <details className="rounded-lg border border-cyan-800/80 bg-onyx-900" data-testid="staged-work-order-details">
+              <summary className="flex cursor-pointer items-center justify-between border-b border-onyx-800 p-3.5 list-none">
                 <div className="flex items-center gap-2">
                   <Ticket className="w-4 h-4 text-cyan-400" />
                   <span className="font-bold text-xs text-storm-100 uppercase tracking-wider">
-                    STAGED OPERATIONAL WORK ORDER: {linkedWorkOrder.workOrderId}
+                    Work order {linkedWorkOrder.workOrderId}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -506,7 +476,8 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                     {linkedWorkOrder.stage.replace(/_/g, ' ')}
                   </span>
                 </div>
-              </div>
+              </summary>
+              <div className="space-y-3 p-3.5">
 
               {/* Provenance Classification Pills */}
               <div className="flex flex-wrap gap-1.5 text-[9px] font-mono">
@@ -615,7 +586,8 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                   <strong className="text-amber-200">LIVE_DISPATCH_LOCKED:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
                 </div>
               </div>
-            </div>
+              </div>
+            </details>
           )}
         </div>
       ) : (
@@ -676,45 +648,8 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               </div>
             </div>
           ) : (
-            <div className="pt-2 border-t border-onyx-800 space-y-3">
-              <div className="text-[11px] font-bold text-storm-200 uppercase flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-safety-orange" />
-                <span>AUTHORIZE SCREENING MITIGATION DECISION FOR {issueKey}:</span>
-              </div>
-              <div className="bg-onyx-950 p-3 rounded border border-onyx-800 space-y-2 text-[11px]">
-                <div className="flex justify-between items-center">
-                  <span className="text-storm-400">SELECTED INTERVENTION:</span>
-                  <span className="text-emerald-400 font-bold">Plan Gamma: Emergency Culvert Jetting</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-[10px] pt-1 border-t border-onyx-900">
-                  <div><span className="text-storm-500">AVOIDED STORAGE:</span> <strong className="text-storm-200">+22 m³</strong></div>
-                  <div><span className="text-storm-500">RESTORED CONVEYANCE:</span> <strong className="text-storm-200">12.5 m³/s</strong></div>
-                  <div className="col-span-2"><span className="text-storm-500">SCENARIO HASH:</span> <code className="text-purple-300 font-mono text-[9px] break-all block pt-0.5">sha256:f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47</code></div>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] text-storm-400 font-bold block">
-                  INCIDENT COMMANDER ENGINEERING RATIONALE:
-                </label>
-                <textarea
-                  value={panelRationale}
-                  onChange={(e) => setPanelRationale(e.target.value)}
-                  rows={2}
-                  className="w-full bg-onyx-950 border border-onyx-700 rounded p-2 text-storm-100 text-xs font-sans focus:outline-none focus:border-safety-orange leading-relaxed"
-                />
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={handleApproveAndRecord}
-                  disabled={isSubmittingDecision || panelRationale.trim().length < 5}
-                  className="px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5 transition-colors text-xs flex-1 shadow-tactical"
-                >
-                  <ShieldCheck className={`w-3.5 h-3.5 ${isSubmittingDecision ? 'animate-spin' : ''}`} />
-                  <span>{isSubmittingDecision ? 'AUTHORIZING & LINKING...' : 'AUTHORIZE & LINK PLAN GAMMA TO THIS ISSUE'}</span>
-                </button>
-              </div>
+            <div className="rounded border-t border-onyx-800 pt-3 text-[11px] text-storm-300" data-testid="decision-required-from-app">
+              No approved server-validated decision is available to link. Complete the simulation and approval flow in DELTA Engine first.
             </div>
           )}
         </div>

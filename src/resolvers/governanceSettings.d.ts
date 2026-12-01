@@ -2,6 +2,7 @@ export interface WorkflowValidatorConfig {
   commanderRole: string;
   allowAdminFallback: boolean;
   strictnessPolicy: 'standard' | 'strict';
+  projectKey: string;
 }
 
 export const GOVERNANCE_SETTINGS_KEY: string;

@@ -3,8 +3,11 @@ import { X, Settings } from 'lucide-react';
 import { invokeSafe } from '../../services/forgeBridge';
 import { parseCustomCatchmentPreset } from '../../simulation/customSandbox';
 import { SiteReadinessCard } from './SiteReadinessCard';
+import sampleCatchmentPreset from '../../data/sampleCatchmentPreset.json';
+import { useIncidentWorkspace } from '../../context/IncidentWorkspaceContext';
 
 export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+  const { dataset } = useIncidentWorkspace();
   const [form, setForm] = useState({ commanderRole: 'Incident Commanders', dispatchIssueType: 'Task', confluenceSpaceKey: '', proactiveTriggerEnabled: true });
   const [msg, setMsg] = useState('');
   const [catchmentJson, setCatchmentJson] = useState('');
@@ -27,16 +30,38 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
     }
   };
   const seed = async () => { setMsg('Creating sample flood incident…'); const r: any = await invokeSafe('createSampleFloodIncident', {}); setMsg(r?.issueKey ? `Sample incident ${r.status === 'EXISTING' ? 'already exists' : 'created'}: ${r.issueKey}. Open it in Jira to see the proactive summary and validator gate.` : (r?.message || 'Could not create sample incident — open DELTA from a Jira project in Forge.')); };
-  const validateCatchment = () => {
-    if (catchmentJson.length > 1_000_000) {
+  const validateCatchment = (source = catchmentJson) => {
+    if (source.length > 1_000_000) {
       setCatchmentMessage('Import is too large to validate (maximum 1 MB).');
       return;
     }
     try {
-      const preset = parseCustomCatchmentPreset(JSON.parse(catchmentJson));
+      const preset = parseCustomCatchmentPreset(JSON.parse(source));
       setCatchmentMessage(`Validated ${preset.name}: ${preset.nx} × ${preset.ny} cells, ${preset.crs} (${preset.id}).`);
     } catch (error) {
       setCatchmentMessage(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const loadSampleCatchment = () => {
+    const source = JSON.stringify(sampleCatchmentPreset, null, 2);
+    setCatchmentJson(source);
+    validateCatchment(source);
+  };
+  const importCatchmentFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      setCatchmentMessage('Import is too large to validate (maximum 1 MB).');
+      return;
+    }
+    try {
+      const source = await file.text();
+      setCatchmentJson(source);
+      validateCatchment(source);
+    } catch (error) {
+      setCatchmentMessage(error instanceof Error ? error.message : 'Could not read the selected catchment file.');
     }
   };
   return <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-label="Governance settings">
@@ -51,11 +76,20 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
       <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={form.proactiveTriggerEnabled} onChange={e => setForm({ ...form, proactiveTriggerEnabled: e.target.checked })} />Proactive flood trigger comments</label>
       <section className="space-y-2 rounded border border-onyx-700 bg-onyx-950 p-3">
         <h2 className="text-[11px] font-bold text-storm-100">Catchment portability</h2>
-        <p className="text-[10px] text-storm-400">Packaged reference: Boston Longwood / Muddy River. Validate another grid JSON before integration.</p>
+        <p className="text-[10px] text-storm-400">
+          Active reference: {dataset.catchmentName}. The packaged default is Boston Longwood / Muddy River.
+        </p>
+        <button type="button" onClick={loadSampleCatchment} className="w-full rounded border border-onyx-700 bg-onyx-900 py-1.5 text-[10px] text-storm-200 hover:border-cyan-700">
+          Load Cedar Creek sample preset
+        </button>
+        <label className="block text-[10px] text-storm-300">
+          Import a custom catchment JSON file
+          <input type="file" accept=".json,application/json" onChange={importCatchmentFile} className="mt-1 block w-full text-[10px] text-storm-400" />
+        </label>
         <label className="block text-[10px] text-storm-300" htmlFor="catchment-json">Paste custom catchment JSON</label>
         <textarea id="catchment-json" value={catchmentJson} onChange={event => setCatchmentJson(event.target.value)} rows={4} className="w-full resize-y bg-onyx-900 border border-onyx-700 rounded px-2 py-1.5 text-[10px] font-mono" placeholder='{"name":"Sample catchment","crs":"EPSG:4326","nx":1,"ny":1,"dx":25,"dy":25,"elevations":[[1]]}' />
-        <button type="button" onClick={validateCatchment} className="w-full rounded border border-cyan-700 bg-cyan-950 py-1.5 text-[10px] text-cyan-200">Validate catchment JSON</button>
-        <p className="text-[10px] text-storm-400">Validation does not replace the active solver dataset.</p>
+        <button type="button" onClick={() => validateCatchment()} className="w-full rounded border border-cyan-700 bg-cyan-950 py-1.5 text-[10px] text-cyan-200">Validate catchment JSON</button>
+        <p className="text-[10px] text-storm-400">Validation is not deployment or solver activation. Run custom grids in the Simulation sandbox.</p>
         {catchmentMessage && <p className="text-[10px] text-cyan-200" role="status">{catchmentMessage}</p>}
       </section>
       <button type="button" onClick={save} className="w-full bg-safety-orange text-white rounded py-2 text-xs font-bold">Save settings</button>

@@ -47,6 +47,7 @@ import {
   plainStormLabel
 } from '../../../simulation/interventionEngine';
 import { StageIntro } from '../../common/StageIntro';
+import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { useIncidentWorkspace } from '../../../context/IncidentWorkspaceContext';
 import {
   GeographicSimulationCanvas,
@@ -70,6 +71,8 @@ export const FloodSimulationView: React.FC = () => {
     setActiveProfileId,
     activeDisruptionIds,
     activeDisruptions,
+    evaluationResult,
+    isComputingEvaluation,
     toggleDisruption,
     clearAllDisruptions,
     disruptionComparison,
@@ -97,6 +100,10 @@ export const FloodSimulationView: React.FC = () => {
   const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
 
   const { nx, ny } = dataset.metadata.grid;
+  const planBeta = evaluationResult?.differentials?.['plan-beta'];
+  const improvedHospitals = planBeta?.hospitalImprovements
+    ?.filter((hospital) => hospital.transition !== 'UNCHANGED')
+    .map((hospital) => hospital.hospitalName);
 
   const handleCustomPresetFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const target = event.currentTarget;
@@ -325,6 +332,19 @@ export const FloodSimulationView: React.FC = () => {
   return (
     <div className="flex flex-col gap-3 h-full">
       <StageIntro subtitle="Pick a storm and tick any blocked drains — the map shows where the water goes. Try the sandbox to test your own pumps and barriers." />
+      <HydraulicPayoffCard
+        planName="Plan Beta"
+        baselineVolumeM3={evaluationResult?.baseline.currentStorageM3}
+        baselinePeakDepthM={evaluationResult?.baseline.maxWaterDepthM}
+        avoidedVolumeM3={planBeta?.avoidedSurfaceVolumeM3}
+        peakDepthReductionM={planBeta?.peakDepthReductionM}
+        protectedRoadNames={planBeta?.protectedRoadNames}
+        improvedHospitalNames={improvedHospitals}
+        emptyMessage={isComputingEvaluation
+          ? 'The current storm comparison is running.'
+          : 'No matching intervention comparison is loaded yet. Compare plans in Stage 03 to see the baseline and Plan Beta change.'}
+        onCompare={() => setActiveStage('interventions')}
+      />
       {/* Prominent Stage 2 simulation toolbar (Phase 1) */}
       <div className="bg-onyx-900 border border-emerald-800/60 rounded px-3.5 py-2.5 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-4 py-2 rounded text-sm font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>

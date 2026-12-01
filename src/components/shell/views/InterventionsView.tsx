@@ -234,7 +234,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       gridDimensions: '64x64',
       infiltrationRateMmPerHour: 2.0,
       manningN: 0.025,
-      sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+      sector: `${dataset.catchmentName} (${dataset.metadata.spatialReference.authoritativeProjectedCRS})`,
       provenance: activeProfile.provenance
     };
     const evaluationSnapshot = {

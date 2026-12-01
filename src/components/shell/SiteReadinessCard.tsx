@@ -4,6 +4,8 @@ import { invokeSafe } from '../../services/forgeBridge';
 
 interface SiteReadinessCardProps {
   onCreateSampleIncident?: () => void;
+  compact?: boolean;
+  onOpenSettings?: () => void;
 }
 
 interface SiteReadiness {
@@ -12,7 +14,11 @@ interface SiteReadiness {
   confluence: { status: string; spaceKey: string | null; spaceName: string | null };
 }
 
-export const SiteReadinessCard: React.FC<SiteReadinessCardProps> = ({ onCreateSampleIncident }) => {
+export const SiteReadinessCard: React.FC<SiteReadinessCardProps> = ({
+  onCreateSampleIncident,
+  compact = false,
+  onOpenSettings
+}) => {
   const [readiness, setReadiness] = useState<SiteReadiness | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +47,37 @@ export const SiteReadinessCard: React.FC<SiteReadinessCardProps> = ({ onCreateSa
   const indicator = (ready: boolean) => ready
     ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
     : <AlertTriangle className="w-3.5 h-3.5 text-amber-300" />;
+
+  if (compact) {
+    const ready = commanderReady && confluenceReady;
+    return (
+      <button
+        type="button"
+        onClick={onOpenSettings}
+        disabled={!onOpenSettings}
+        className="inline-flex max-w-[220px] items-center gap-1.5 rounded border border-onyx-700 bg-onyx-950 px-2 py-1 text-[10px] text-storm-200 disabled:cursor-default"
+        aria-label="Site readiness. Open settings for details."
+        title={error || (ready
+          ? `Commander: ${readiness?.commander.role}; Confluence: ${readiness?.confluence.spaceKey || 'discovered'}`
+          : 'Open settings to review Jira role and Confluence readiness')}
+      >
+        {loading ? (
+          <RefreshCw className="h-3 w-3 animate-spin text-cyan-300" />
+        ) : ready ? indicator(true) : indicator(false)}
+        <span className="truncate">
+          {loading
+            ? 'Checking readiness'
+            : ready
+              ? 'Site ready'
+              : error
+                ? 'Readiness unavailable'
+                : commanderReady
+                  ? 'Confluence setup needed'
+                  : 'Commander access needed'}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <section className="rounded border border-onyx-700 bg-onyx-950 p-3 space-y-2" aria-label="Site readiness">

@@ -15,7 +15,6 @@ import {
   LayoutList,
   AlertOctagon,
   CloudRain,
-  RefreshCw,
   Lock
 } from 'lucide-react';
 import {
@@ -31,6 +30,7 @@ import { OperationalTicketsView } from './views/OperationalTicketsView';
 import { IssuePanel } from '../jira/IssuePanel';
 import { LiveContextStatus } from './LiveContextStatus';
 import { GovernanceSettings } from './GovernanceSettings';
+import { SiteReadinessCard } from './SiteReadinessCard';
 
 export type ShellTab = WorkspaceStage;
 
@@ -60,7 +60,6 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
     activeProfile,
     activeDisruptions,
     activeScenarioHash,
-    isComputingEvaluation,
     workOrders
   } = useIncidentWorkspace();
 
@@ -149,20 +148,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
         {/* Right Controls & Governance Status */}
         <div className="flex items-center gap-2 flex-shrink-0">
           <LiveContextStatus />
-          {/* Scenario Hash / Solver Status */}
-          <div className="hidden lg:flex items-center gap-1.5 px-2 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-400">
-            {isComputingEvaluation ? (
-              <>
-                <RefreshCw className="w-3 h-3 text-cyan-400 animate-spin" />
-                <span className="text-cyan-300">RECALCULATING</span>
-              </>
-            ) : (
-              <>
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>HASH: {activeScenarioHash ? activeScenarioHash.slice(0, 10) : 'READY'}</span>
-              </>
-            )}
-          </div>
+          <SiteReadinessCard compact onOpenSettings={() => setSettingsOpen(true)} />
 
           {/* Contextual Jira Issue Panel Trigger */}
           <button

@@ -1,9 +1,8 @@
 /**
  * DELTA Jira Workflow Validator
  * 
- * Implements a proactive workflow gate that prevents issues from transitioning to
- * "Dispatched" or "Resolved" states unless a human-approved Decision Record
- * exists in Forge KVS.
+ * Implements a proactive workflow gate that protects configured Jira transitions
+ * unless a human-approved Decision Record exists in Forge KVS.
  * 
  * As noted by Atlassian Forge leadership (Adam Moore, GPM Forge), proactive workflow
  * validators enforce rigorous operational guardrails in enterprise contexts.
@@ -24,7 +23,9 @@ export const GATE_ERROR_MESSAGES = {
   UNAUTHORIZED_APPROVER_ROLE: (issueKey, role) =>
     `DELTA Gate Blocked: Decision Record for ${issueKey} was approved by role '${role || 'unknown'}', which is not permitted by this workflow validator configuration.`,
   PROJECT_MISMATCH: (issueKey, decisionProject, trustedProject) =>
-    `DELTA Gate Blocked: Decision Record for ${issueKey} is bound to project '${decisionProject || trustedProject}', which does not match the trusted Forge project '${trustedProject || decisionProject}' for this issue.`
+    `DELTA Gate Blocked: Decision Record for ${issueKey} is bound to project '${decisionProject || trustedProject}', which does not match the trusted Forge project '${trustedProject || decisionProject}' for this issue.`,
+  PROJECT_SCOPE_UNRESOLVED: (issueKey, targetProject) =>
+    `DELTA Gate Blocked: Could not resolve the Jira project for ${issueKey}; this validator is scoped to project '${targetProject}'.`
 };
 
 /**
@@ -53,6 +54,17 @@ export async function validateTransition(event, storageOverride = null, context 
     return { result: false, errorMessage: GATE_ERROR_MESSAGES.CONFIGURATION_REQUIRED };
   }
 
+  const issueProject = projectKeyFromIssueKey(issueKey);
+  if (configuration.projectKey) {
+    if (!issueProject) {
+      return {
+        result: false,
+        errorMessage: GATE_ERROR_MESSAGES.PROJECT_SCOPE_UNRESOLVED(issueKey, configuration.projectKey)
+      };
+    }
+    if (issueProject !== configuration.projectKey) return { result: true };
+  }
+
   // Check Forge KVS for a Decision Record linked to this Jira issue
   const decisionResult = await getDecisionForIssue(issueKey, storageOverride);
 
@@ -65,7 +77,6 @@ export async function validateTransition(event, storageOverride = null, context 
 
   const decision = decisionResult.data;
 
-  const issueProject = projectKeyFromIssueKey(issueKey);
   const trusted = resolveTrustedProject(context, event);
   if (trusted.projectKey && issueProject && trusted.projectKey !== issueProject) {
     return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, issueProject, trusted.projectKey) };
