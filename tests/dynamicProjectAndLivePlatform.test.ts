@@ -9,12 +9,22 @@ import { publishAuditToConfluence } from '../src/resolvers/confluenceAudit.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, getSiteReadiness } from '../src/resolvers/governanceSettings.js';
 import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
-function roleClient(roles: Record<string, number>, actors: Record<number, any[]>, groups: string[] = []) {
+function roleClient(
+  roles: Record<string, number>,
+  actors: Record<number, any[]>,
+  groups: string[] = [],
+  administerProjects = false,
+  permissionCalls: string[] = []
+) {
   return {
     async requestJira(url: string) {
       if (url.endsWith('/role')) return Object.fromEntries(Object.entries(roles).map(([k, id]) => [k, `https://x/rest/api/3/project/DEMO/role/${id}`]));
       const m = url.match(/\/role\/(\d+)/);
       if (m) { const id = Number(m[1]); const name = Object.keys(roles).find(k => roles[k] === id); return { name, actors: actors[id] || [] }; }
+      if (url.includes('/mypermissions?')) {
+        permissionCalls.push(url);
+        return { permissions: { ADMINISTER_PROJECTS: { havePermission: administerProjects } } };
+      }
       if (url.includes('/user/groups')) return groups.map(name => ({ name }));
       return {};
     }
@@ -52,10 +62,70 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
     expect(result.confluence).toEqual({ status: 'READY', spaceKey: 'OPS', spaceName: 'Operations' });
   });
 
-  it('Admin does NOT substitute when Incident Commanders role exists', async () => {
-    const client = roleClient({ 'Incident Commanders': 1, Administrators: 2 }, { 1: [userActor('qm:boss')], 2: [userActor('qm:alice')] });
+  it('Admin and ADMINISTER_PROJECTS do NOT substitute when Incident Commanders role exists', async () => {
+    const permissionCalls: string[] = [];
+    const client = roleClient(
+      { 'Incident Commanders': 1, Administrators: 2 },
+      { 1: [userActor('qm:boss')], 2: [userActor('qm:alice')] },
+      [],
+      true,
+      permissionCalls
+    );
     const res: any = await verifyIncidentCommanderAuthorization({ accountId: 'qm:alice', projectKey: 'DEMO', customJiraClient: client });
     expect(res.isAuthorized).toBe(false);
+    expect(permissionCalls).toEqual([]);
+  });
+
+  it('ADMINISTER_PROJECTS fallback records a validator-approved Administrators decision', async () => {
+    const permissionCalls: string[] = [];
+    const client = roleClient({ Administrators: 2 }, { 2: [] }, [], true, permissionCalls);
+    const saved: any = await recordDecision({
+      decisionId: 'DEC-ADMIN-PERM-1',
+      scenarioHash: 'hash-1',
+      status: 'APPROVED',
+      linkedIssueKey: 'DEMO-55',
+      chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' },
+      engineeringRationale: 'Approved after review of the stored simulation.',
+      humanApprover: { displayName: 'Project Admin' }
+    }, null, {
+      accountId: 'qm:alice',
+      context: { extension: { project: { key: 'DEMO' } } },
+      customRoleClient: client
+    });
+
+    expect(saved.data.humanApprover).toMatchObject({
+      role: 'Administrators',
+      authorizedVia: 'administer-projects-fallback',
+      fallback: true
+    });
+    expect(permissionCalls).toEqual([
+      '/rest/api/3/mypermissions?projectKey=DEMO&permissions=ADMINISTER_PROJECTS'
+    ]);
+
+    const allowed = await validateTransition({
+      issue: { key: 'DEMO-55' },
+      configuration: { ...DEFAULT_WORKFLOW_VALIDATOR_CONFIG, projectKey: 'DEMO', allowAdminFallback: true }
+    });
+    expect(allowed.result).toBe(true);
+
+    const denied = await validateTransition({
+      issue: { key: 'DEMO-55' },
+      configuration: { ...DEFAULT_WORKFLOW_VALIDATOR_CONFIG, projectKey: 'DEMO', allowAdminFallback: false }
+    });
+    expect(denied.result).toBe(false);
+  });
+
+  it('fails closed when ADMINISTER_PROJECTS is false and no project role authorizes the user', async () => {
+    const permissionCalls: string[] = [];
+    const client = roleClient({ Administrators: 2 }, { 2: [] }, [], false, permissionCalls);
+    const res: any = await verifyIncidentCommanderAuthorization({
+      accountId: 'qm:alice',
+      projectKey: 'DEMO',
+      customJiraClient: client
+    });
+    expect(res.isAuthorized).toBe(false);
+    expect(res.reason).toContain('not an assigned actor');
+    expect(permissionCalls).toHaveLength(1);
   });
 
   it('Verified group membership authorizes Incident Commanders', async () => {

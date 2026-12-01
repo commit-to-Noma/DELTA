@@ -413,7 +413,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                 {confluenceAuditUrl ? (
                   <a href={confluenceAuditUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold">Confluence audit page</a>
                 ) : (
-                  <span className="text-storm-400">Confluence audit link appears after Publish in Step 03/04.</span>
+                  <span className="text-storm-400">Confluence audit link appears after Publish in Step 2.</span>
                 )}
                 {linkedWorkOrder ? (
                   <span className="text-storm-200">Dispatch: <strong>{linkedWorkOrder.workOrderId}</strong> · {linkedWorkOrder.stage.replace(/_/g, ' ')}</span>

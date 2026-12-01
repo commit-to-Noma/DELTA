@@ -8,7 +8,11 @@
 
 **Phase 0 commit:** `a9063eb2c89c83fef2dd93f86263c1c765381beb` (`feat(ux): Phase 0 quick wins — dedup nav, plain-English labels, specs drawer, sandbox bounding, Rovo starters`), on top of base `d37231ccaf69c73852e5816b00e17bef715f79ef`. Source plan: `docs/competition/ux-overhaul-plan.md` (restored in the Phase 0 commit from the parent session's checkpoint — it was not on `main`).
 
-**Hard rule (all phases):** zero backend/feature regression — presentation, interaction, and performance only. No new districts, no backend/resolver changes, no feature removal. Do **not** run `forge deploy` until the plan's verification gate for that phase says to.
+**Original UX overhaul hard rule (Phases 0–2):** zero backend/feature regression — presentation, interaction, and performance only. No new districts, no backend/resolver changes, no feature removal. Do **not** run `forge deploy` until the plan's verification gate for that phase says to.
+
+## Current operational flow
+
+The current Jira project page opens directly to a three-step workspace: **1. Simulate**, **2. Decide**, and **3. Dispatch**. Catchment metadata and decision briefing/audit remain available in collapsed secondary panels; they are no longer primary navigation stages. This current structure supersedes the earlier five-stage descriptions below, which document the historical UX phases.
 
 ## Completed — Phase 0 (Quick wins)
 

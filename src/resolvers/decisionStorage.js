@@ -391,6 +391,8 @@ export async function recordDecision(payload, storageOverride = null, authContex
     displayName: payload.humanApprover?.displayName || 'Incident Commander',
     accountId: serverAccountId,
     role: auth.role || 'Incident Commander',
+    authorizedVia: auth.authorizedVia || null,
+    fallback: auth.fallback === true,
     authorizationPolicy: auth.policy || AUTHORIZATION_POLICY_NAME,
     approvalTimestamp: serverTimestamp,
     verifiedAt: serverTimestamp

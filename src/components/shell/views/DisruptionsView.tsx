@@ -1,7 +1,7 @@
 /**
  * DELTA DisruptionsView
  *
- * Spatial disruption replanning is integrated directly into Stage 02 (FloodSimulationView)
+ * Spatial disruption replanning is integrated directly into Step 1 (FloodSimulationView)
  * so baseline simulation, interactive map inspection, and disruption recalculation share
  * one synchronized workspace state.
  */

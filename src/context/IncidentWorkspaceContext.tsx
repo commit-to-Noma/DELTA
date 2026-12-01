@@ -205,7 +205,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const dataset = useMemo(() => loadBostonCatchment(), []);
 
   // 1. Operational Journey Stage
-  const [activeStage, setActiveStage] = useState<WorkspaceStage>('intelligence');
+  const [activeStage, setActiveStage] = useState<WorkspaceStage>('simulation');
 
   // 2. Scenario Configuration State (Single Source of Truth)
   const [activeProfileId, setActiveProfileIdState] = useState<string>('reference-noaa-50yr');

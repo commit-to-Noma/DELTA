@@ -1,5 +1,5 @@
 /**
- * DELTA Stage 04: Decision & Briefing Workspace
+ * DELTA decision record, audit, and export details
  *
  * Synchronized directly with IncidentWorkspaceContext so briefings, trade-offs,
  * cross-scenario stress matrices, and exports are strictly bound to the active
@@ -230,7 +230,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white font-mono text-[11px] font-bold transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              Go to Step 03 to Approve Decision
+              Go to Step 2 to Approve Decision
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
@@ -299,7 +299,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               </a>
             ) : (
               <button type="button" onClick={() => navigate('interventions')} className="text-cyan-300 underline font-bold">
-                Publish Confluence audit in Step 03
+                Publish Confluence audit in Step 2
               </button>
             )}
             <details className="text-storm-400">

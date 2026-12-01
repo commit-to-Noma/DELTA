@@ -8,8 +8,9 @@
  * 4. Primary authority: Jira Project Role 'Incident Commanders', verified via
  *    direct user actors or verified group membership.
  * 5. Fallback: 'Administrator' or 'Administrators' role ONLY when the target project has no
- *    'Incident Commanders' role configured (fresh demo-site provisioning).
- *    If an Incident Commanders role exists, Administrators do not substitute.
+ *    'Incident Commanders' role configured. If no project-role membership authorizes the
+ *    user in that case, ADMINISTER_PROJECTS is checked with the authenticated user session.
+ *    If an Incident Commanders role exists, neither fallback substitutes for it.
  * 6. Fails closed if identity, project, or role membership cannot be established.
  */
 import api, { route } from '@forge/api';
@@ -28,12 +29,14 @@ async function jiraGet(kind, params, customJiraClient) {
   if (customJiraClient?.requestJira) {
     const url = kind === 'roles' ? `/rest/api/3/project/${params.projectKey}/role`
       : kind === 'actors' ? `/rest/api/3/project/${params.projectKey}/role/${params.roleId}`
+      : kind === 'permissions' ? `/rest/api/3/mypermissions?projectKey=${encodeURIComponent(params.projectKey)}&permissions=ADMINISTER_PROJECTS`
       : `/rest/api/3/user/groups?accountId=${encodeURIComponent(params.accountId)}`;
     const data = await customJiraClient.requestJira(url, { method: 'GET' });
     return { ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) };
   }
   if (kind === 'roles') return api.asApp().requestJira(route`/rest/api/3/project/${params.projectKey}/role`);
   if (kind === 'actors') return api.asApp().requestJira(route`/rest/api/3/project/${params.projectKey}/role/${params.roleId}`);
+  if (kind === 'permissions') return api.asUser().requestJira(route`/rest/api/3/mypermissions?projectKey=${params.projectKey}&permissions=ADMINISTER_PROJECTS`);
   return api.asApp().requestJira(route`/rest/api/3/user/groups?accountId=${params.accountId}`);
 }
 
@@ -103,11 +106,39 @@ export async function verifyIncidentCommanderAuthorization({ accountId, projectK
     }
     // No Incident Commanders role on this project: Administrator(s) fallback.
     const adminEntry = Object.entries(rolesMap).find(([key]) => /^administrators?$/i.test(key.trim()));
-    if (!adminEntry) return { isAuthorized: false, reason: `Neither 'Incident Commanders' nor an 'Administrator'/'Administrators' role is configured in project '${resolvedProjectKey}'. Fail-closed.`, projectKey: resolvedProjectKey };
-    const [adminRole, adminUrl] = adminEntry;
-    const adminCheck = await checkRoleMembership({ projectKey: resolvedProjectKey, roleUrl: adminUrl, roleLabel: adminRole, accountId, customJiraClient });
-    if (adminCheck.isAuthorized) return { isAuthorized: true, role: adminRole, policy: AUTHORIZATION_POLICY_NAME, projectKey: resolvedProjectKey, authorizedVia: 'administrators-fallback', fallback: true };
-    return { isAuthorized: false, reason: adminCheck.reason, projectKey: resolvedProjectKey, requiredRole: adminRole };
+    let adminCheck = null;
+    if (adminEntry) {
+      const [adminRole, adminUrl] = adminEntry;
+      adminCheck = await checkRoleMembership({ projectKey: resolvedProjectKey, roleUrl: adminUrl, roleLabel: adminRole, accountId, customJiraClient });
+      if (adminCheck.isAuthorized) return { isAuthorized: true, role: adminRole, policy: AUTHORIZATION_POLICY_NAME, projectKey: resolvedProjectKey, authorizedVia: 'administrators-fallback', fallback: true };
+    }
+
+    const permissionsResp = await jiraGet('permissions', { projectKey: resolvedProjectKey }, customJiraClient);
+    if (!permissionsResp.ok) {
+      return {
+        isAuthorized: false,
+        reason: `Unable to verify ADMINISTER_PROJECTS for '${resolvedProjectKey}': HTTP ${permissionsResp.status}. Fail-closed.`,
+        projectKey: resolvedProjectKey,
+        requiredRole: adminEntry?.[0] || 'Administrator/Administrators'
+      };
+    }
+    const permissions = await permissionsResp.json();
+    if (permissions?.permissions?.ADMINISTER_PROJECTS?.havePermission === true) {
+      return {
+        isAuthorized: true,
+        role: 'Administrators',
+        policy: AUTHORIZATION_POLICY_NAME,
+        projectKey: resolvedProjectKey,
+        authorizedVia: 'administer-projects-fallback',
+        fallback: true
+      };
+    }
+    return {
+      isAuthorized: false,
+      reason: adminCheck?.reason || `Neither an Administrator role nor ADMINISTER_PROJECTS authorizes user '${accountId}' for project '${resolvedProjectKey}'. Fail-closed.`,
+      projectKey: resolvedProjectKey,
+      requiredRole: adminEntry?.[0] || 'Administrator/Administrators'
+    };
   } catch (err) {
     return { isAuthorized: false, reason: `Authorization check exception: ${err.message}. Fail-closed.` };
   }

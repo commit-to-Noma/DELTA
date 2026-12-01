@@ -1,5 +1,5 @@
 /**
- * DELTA Stage 01: Incident Intelligence Workspace
+ * Secondary catchment overview and data notes
  *
  * Production map-first briefing for the packaged Boston Longwood Medical Area /
  * Muddy River catchment (EPSG:26986, 1600m × 1600m, 64×64 grid, 25.0m cells).
@@ -117,7 +117,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={handleEnterSimulation} className="px-3 py-1 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-mono font-bold">
-              Start: Run Storm (Stage 2)
+              Open Step 1: Simulate
             </button>
             <button type="button" onClick={dismissQuickstart} aria-label="Dismiss quickstart" className="px-2 py-1 rounded bg-onyx-950 border border-onyx-700 text-storm-300 text-[11px] font-mono">
               Dismiss
@@ -328,7 +328,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                 onClick={handleEnterSimulation}
                 className="text-[10px] font-mono text-safety-orange hover:text-white underline"
               >
-                Configure in Stage 02
+                Configure in Step 1
               </button>
             </div>
 

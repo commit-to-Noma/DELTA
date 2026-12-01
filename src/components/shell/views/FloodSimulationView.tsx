@@ -1,5 +1,5 @@
 /**
- * DELTA Stage 02: Simulation & Disruption Workspace
+ * DELTA Step 1: Simulation and disruption workspace
  *
  * Map-first operational stage unifying:
  * 1. Spatial Disruption Replanning: Toggle real drainage disruptions (Brookline Culvert,
@@ -9,7 +9,7 @@
  *    under the exact same active rainfall profile and disruption configuration.
  *
  * Every rainfall or disruption change updates shared IncidentWorkspaceContext so
- * Stage 03 (Intervention Planning) and Stage 04 (Decision & Briefing) stay strictly synchronized.
+ * the Decide step stays strictly synchronized.
  */
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -165,7 +165,7 @@ export const FloodSimulationView: React.FC = () => {
     clearCustomActions();
   };
 
-  // Stage 02 sub-mode: Full-Scenario Spatial Disruption Analysis vs. Live Step-by-Step Progression
+  // Simulation sub-mode: spatial disruption analysis vs. live step-by-step progression
   const [stageMode, setStageMode] = useState<'disruption-analysis' | 'live-playback'>('disruption-analysis');
   const [mapDisplayMode, setMapDisplayMode] = useState<'standard' | 'delta'>('standard');
   const [hoveredCell, setHoveredCell] = useState<CellHoverInfo | null>(null);
@@ -342,10 +342,10 @@ export const FloodSimulationView: React.FC = () => {
         improvedHospitalNames={improvedHospitals}
         emptyMessage={isComputingEvaluation
           ? 'The current storm comparison is running.'
-          : 'No matching intervention comparison is loaded yet. Compare plans in Stage 03 to see the baseline and Plan Beta change.'}
+          : 'No matching intervention comparison is loaded yet. Compare plans in Step 2 to see the baseline and Plan Beta change.'}
         onCompare={() => setActiveStage('interventions')}
       />
-      {/* Prominent Stage 2 simulation toolbar (Phase 1) */}
+      {/* Simulation controls for Step 1 */}
       <div className="bg-onyx-900 border border-emerald-800/60 rounded px-3.5 py-2.5 flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-4 py-2 rounded text-sm font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
         <div className="flex items-center gap-1" role="group" aria-label="Simulation speed">
@@ -355,7 +355,7 @@ export const FloodSimulationView: React.FC = () => {
         </div>
         <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
         <span className="text-[11px] font-mono text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm</span>
-        <span className="text-[11px] text-storm-400">Stage 2 = set storm + disruptions · Stage 3 = auto-compare plans</span>
+        <span className="text-[11px] text-storm-400">Step 1 sets the storm and disruptions · Step 2 compares plans</span>
       </div>
       {/* Compact Command Controls Bar */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">

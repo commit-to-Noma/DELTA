@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { DeltaLogo } from '../common/DeltaLogo';
 import {
   MapPin,
   PlayCircle,
   BarChart3,
-  FileText,
   Ticket,
   ChevronLeft,
   ChevronRight,
@@ -31,6 +30,7 @@ import { IssuePanel } from '../jira/IssuePanel';
 import { LiveContextStatus } from './LiveContextStatus';
 import { GovernanceSettings } from './GovernanceSettings';
 import { SiteReadinessCard } from './SiteReadinessCard';
+import { isDemoWorkOrder } from '../../simulation/phase2Ux';
 
 export type ShellTab = WorkspaceStage;
 
@@ -45,11 +45,9 @@ const PRIMARY_STAGES: {
   icon: React.ComponentType<{ className?: string }>;
   code: string;
 }[] = [
-  { id: 'intelligence', label: 'Incident Intelligence', shortLabel: 'Intelligence', icon: MapPin, code: '01' },
-  { id: 'simulation', label: 'Simulation & Disruption', shortLabel: 'Simulation', icon: PlayCircle, code: '02' },
-  { id: 'interventions', label: 'Intervention Planning', shortLabel: 'Interventions', icon: BarChart3, code: '03' },
-  { id: 'briefing', label: 'Decision & Briefing', shortLabel: 'Decision', icon: FileText, code: '04' },
-  { id: 'operations', label: 'Operational Work Orders', shortLabel: 'Work Orders', icon: Ticket, code: '05' }
+  { id: 'simulation', label: '1. Simulate', shortLabel: 'Simulate', icon: PlayCircle, code: '01' },
+  { id: 'interventions', label: '2. Decide', shortLabel: 'Decide', icon: BarChart3, code: '02' },
+  { id: 'operations', label: '3. Dispatch', shortLabel: 'Dispatch', icon: Ticket, code: '03' }
 ];
 
 const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
@@ -66,6 +64,17 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
+  const [briefingOpen, setBriefingOpen] = useState<boolean>(false);
+  const briefingDetailsRef = useRef<HTMLDetailsElement>(null);
+  const realWorkOrderCount = workOrders.filter((workOrder) => !isDemoWorkOrder(workOrder)).length;
+
+  const openBriefingDetails = () => {
+    setBriefingOpen(true);
+    window.requestAnimationFrame(() => {
+      briefingDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   const profileShortLabel =
     activeProfile.id === 'reference-noaa-50yr'
@@ -76,6 +85,8 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
     PRIMARY_STAGES.find((s) => s.id === activeStage) ||
     (activeStage === 'issue-panel'
       ? { id: 'issue-panel', label: 'Jira Issue Panel (Contextual)', code: 'JIRA' }
+      : activeStage === 'briefing'
+      ? PRIMARY_STAGES[1]
       : PRIMARY_STAGES[0]);
 
   return (
@@ -101,7 +112,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           {/* Real Catchment Context */}
           <button
             type="button"
-            onClick={() => setActiveStage('intelligence')}
+            onClick={() => setActiveStage('simulation')}
             className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-mono text-storm-300 transition-colors truncate"
             title={dataset.catchmentName}
           >
@@ -114,7 +125,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           {/* Active Rainfall Profile Indicator */}
           <button
             type="button"
-            onClick={() => setActiveStage('intelligence')}
+            onClick={() => setActiveStage('simulation')}
             className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-mono text-storm-300 transition-colors"
             title={activeProfile.name}
           >
@@ -183,7 +194,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
         </div>
       </header>
 
-      {/* Main Container: 5-Stage Sidebar + Dominant Map-First Workspace */}
+      {/* Main Container: 3-Step Operational Flow */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* Desktop Sidebar */}
         <aside
@@ -207,8 +218,8 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             </button>
           </div>
 
-          {/* 5 Primary Operational Stages */}
-          <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto" aria-label="Primary operational stages">
+          {/* Three primary operational steps */}
+          <nav className="flex-1 py-3 px-2 space-y-1 overflow-y-auto" aria-label="Primary operational steps">
             {PRIMARY_STAGES.map((item) => {
               const Icon = item.icon;
               const isActive = activeStage === item.id;
@@ -238,14 +249,14 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                         <span className="text-xs font-medium tracking-tight leading-none truncate">
                           {item.label}
                         </span>
-                        {item.id === 'operations' && workOrders.length > 0 && (
+                        {item.id === 'operations' && realWorkOrderCount > 0 && (
                           <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-onyx-950 border border-onyx-700 text-storm-300">
-                            {workOrders.length}
+                            {realWorkOrderCount}
                           </span>
                         )}
                       </div>
                       <span className="font-mono text-[9px] text-storm-500 mt-1">
-                        STAGE {item.code}
+                        STEP {item.code}
                       </span>
                     </div>
                   )}
@@ -288,12 +299,12 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
               <div className="text-[10px] font-mono text-storm-400 space-y-1">
                 <div className="flex items-center gap-1.5 text-red-300 font-semibold">
                   <Lock className="w-3 h-3 text-red-400" />
-                  <span>LIVE DISPATCH LOCKED</span>
+                  <span>HUMAN-APPROVED DISPATCH</span>
                 </div>
-                <div className="text-storm-500">Decision-Support &amp; Staging Only</div>
+                <div className="text-storm-500">Jira Work Orders · Workflow Gate</div>
               </div>
             ) : (
-              <div className="flex justify-center" title="LIVE_DISPATCH_LOCKED">
+              <div className="flex justify-center" title="Human-approved Jira dispatch">
                 <Lock className="w-3.5 h-3.5 text-red-400" />
               </div>
             )}
@@ -330,7 +341,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                       }`}
                     >
                       <Icon className={`w-4 h-4 ${isActive ? 'text-safety-orange' : 'text-storm-400'}`} />
-                      <span>{item.code}. {item.label}</span>
+                      <span>{item.code}. {item.shortLabel}</span>
                     </button>
                   );
                 })}
@@ -359,30 +370,57 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           {/* Current stage label only — navigation lives solely in the sidebar (deduped) */}
           <div className="px-4 py-1.5 border-b border-onyx-850 bg-onyx-900/40 flex items-center justify-between gap-2 text-[11px] font-mono flex-shrink-0">
             <span className="uppercase text-storm-300 font-bold">{currentStageInfo.label}</span>
-            <span className="text-storm-500 hidden sm:inline">Use the sidebar to move between stages</span>
+            <span className="text-storm-500 hidden sm:inline">Use the sidebar to move between steps</span>
           </div>
 
           {/* Active Stage View */}
           <div className="flex-1 p-4 min-h-0 flex flex-col">
-            {activeStage === 'intelligence' && (
-              <OverviewDistrictView onNavigateToSimulation={() => setActiveStage('simulation')} />
-            )}
+            <details
+              open={overviewOpen}
+              onToggle={(event) => setOverviewOpen(event.currentTarget.open)}
+              className="mb-3 rounded border border-onyx-800 bg-onyx-900"
+            >
+              <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-storm-300 hover:text-white">
+                <MapPin className="h-3.5 w-3.5 text-cyan-300" />
+                Catchment overview &amp; data notes
+              </summary>
+              {overviewOpen && (
+                <div className="min-h-[65vh] border-t border-onyx-800 p-3">
+                  <OverviewDistrictView onNavigateToSimulation={() => {
+                    setActiveStage('simulation');
+                    setOverviewOpen(false);
+                  }} />
+                </div>
+              )}
+            </details>
 
             {activeStage === 'simulation' && <FloodSimulationView />}
 
             {activeStage === 'interventions' && (
-              <InterventionsView onNavigateToDecisions={() => setActiveStage('briefing')} />
-            )}
-
-            {activeStage === 'briefing' && (
-              <DecisionBriefingView
-                onNavigateToTab={(tab) => {
-                  if (tab === 'overview') setActiveStage('intelligence');
-                  else if (tab === 'tickets') setActiveStage('operations');
-                  else if (tab === 'decisions') setActiveStage('briefing');
-                  else setActiveStage(tab as WorkspaceStage);
-                }}
-              />
+              <div className="space-y-3">
+                <InterventionsView onNavigateToDecisions={openBriefingDetails} />
+                <details
+                  ref={briefingDetailsRef}
+                  open={briefingOpen}
+                  onToggle={(event) => setBriefingOpen(event.currentTarget.open)}
+                  className="rounded border border-onyx-800 bg-onyx-900"
+                >
+                  <summary className="cursor-pointer px-3 py-2 text-[11px] font-mono font-bold uppercase tracking-wider text-storm-300 hover:text-white">
+                    Decision records, audit &amp; export
+                  </summary>
+                  {briefingOpen && (
+                    <div className="min-h-[65vh] border-t border-onyx-800 p-3">
+                      <DecisionBriefingView
+                        onNavigateToTab={(tab) => {
+                          if (tab === 'overview' || tab === 'simulation') setActiveStage('simulation');
+                          else if (tab === 'tickets') setActiveStage('operations');
+                          else setActiveStage('interventions');
+                        }}
+                      />
+                    </div>
+                  )}
+                </details>
+              </div>
             )}
 
             {activeStage === 'operations' && <OperationalTicketsView />}

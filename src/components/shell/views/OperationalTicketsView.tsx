@@ -65,7 +65,7 @@ export const OperationalTicketsView: React.FC = () => {
       } else {
         const raw = res?.error?.message || res?.message || '';
         const friendly = /not found/i.test(raw)
-          ? 'This work order is a demo seed — its decision was never approved on the server, so there is nothing to dispatch. Go to Step 03 → Approve Decision (a real work order is created automatically), then come back and dispatch that one. (Nothing was created.)'
+          ? 'This work order is a demo seed — its decision was never approved on the server, so there is nothing to dispatch. Go to Step 2 → Approve Decision (a real work order is created automatically), then come back and dispatch that one. (Nothing was created.)'
           : raw || 'Live dispatch requires Forge Jira access; no ticket was created.';
         setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'error', message: friendly } }));
         setActionNotice(friendly);
@@ -209,8 +209,11 @@ export const OperationalTicketsView: React.FC = () => {
     setActiveStage('interventions');
   };
 
-  // Filtered work orders
-  const filteredWorkOrders = workOrders.filter((wo) => {
+  const hasRealWorkOrders = workOrders.some((wo) => !isDemoWorkOrder(wo));
+  const queueWorkOrders = hasRealWorkOrders
+    ? workOrders.filter((wo) => !isDemoWorkOrder(wo))
+    : workOrders;
+  const filteredWorkOrders = queueWorkOrders.filter((wo) => {
     if (selectedStage !== 'ALL' && wo.stage !== selectedStage) {
       return false;
     }
@@ -226,9 +229,9 @@ export const OperationalTicketsView: React.FC = () => {
     return true;
   });
 
-  const countDraft = workOrders.filter(w => w.stage === 'PREPARED_DRAFT').length;
-  const countStaged = workOrders.filter(w => w.stage === 'COMMANDER_STAGED').length;
-  const countLinked = workOrders.filter(w => w.stage === 'JIRA_LINKED').length;
+  const countDraft = queueWorkOrders.filter(w => w.stage === 'PREPARED_DRAFT').length;
+  const countStaged = queueWorkOrders.filter(w => w.stage === 'COMMANDER_STAGED').length;
+  const countLinked = queueWorkOrders.filter(w => w.stage === 'JIRA_LINKED').length;
 
   const renderWorkOrderCard = (wo: OperationalWorkOrder) => {
             const reviewedCount = wo.operationalTasks.filter(t => t.isCompleted).length;
@@ -693,7 +696,7 @@ export const OperationalTicketsView: React.FC = () => {
                       )}
                       {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
                         ['DEC-2026-079', 'DEC-2026-080', 'DEC-2026-081'].includes(wo.decisionId)
-                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold text-xs whitespace-nowrap">Demo example — approve in Step 03 to create a dispatchable work order</span>
+                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold text-xs whitespace-nowrap">Demo example — approve in Step 2 to create a dispatchable work order</span>
                           : <button onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded font-bold text-xs whitespace-nowrap">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'DISPATCH LIVE JIRA ISSUE'}</button>
                       )}
                       {dispatchState[wo.workOrderId] && (
@@ -720,9 +723,9 @@ export const OperationalTicketsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <StageIntro subtitle="Turn an approved decision into a work order, stage it, then dispatch it to Jira." />
+        <StageIntro subtitle="Create and track Jira Work Orders from approved decisions, then verify the workflow gate." />
         <button type="button" onClick={() => setActiveStage('interventions')} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold">
-          Approve a new decision <ArrowRight className="w-3.5 h-3.5" />
+          Back to Decide <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
       {/* Notice Banner */}
@@ -730,17 +733,18 @@ export const OperationalTicketsView: React.FC = () => {
         <Ticket className="w-5 h-5 text-cyan-400 flex-shrink-0 mt-0.5" />
         <div className="text-xs font-mono text-storm-300 space-y-1">
           <div className="font-bold text-storm-100 uppercase tracking-wider flex items-center gap-2">
-            <span>OPERATIONAL WORK ORDERS &amp; JSM STAGING QUEUE</span>
+            <span>JIRA WORK ORDERS &amp; WORKFLOW GATE</span>
             <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-700 text-cyan-300 text-[10px]">
-              WORKSTREAM 4A VERIFIED
+              APPROVAL REQUIRED
             </span>
           </div>
-          <p className="text-storm-300 font-sans">
-            Approved hydrodynamic mitigation decisions transition through rigorous operational staging: from <strong>PREPARED DRAFT</strong> to <strong>COMMANDER STAGED</strong> and <strong>JIRA LINKED</strong>. Every operational claim explicitly distinguishes between <em>Source-Verified</em>, <em>Derived</em>, <em>Planning Assumptions</em>, and <em>Unverified</em> content.
-          </p>
-          <p className="text-amber-300 font-sans">
-            Demo seed cards (DEC-2026-080/081, e.g. JSM-4902) are illustrative staging examples — they are <strong>not</strong> live Jira tickets. Real work orders appear only after you approve a decision in Step 03 and dispatch.
-          </p>
+          <p className="text-storm-300 font-sans">Approved decisions create Jira issues; configured workflow rules verify the linked server-side decision record.</p>
+          {!hasRealWorkOrders && (
+            <details className="pt-1 text-[11px] text-storm-400">
+              <summary className="cursor-pointer hover:text-storm-200">About example templates</summary>
+              <p className="pt-1">Examples are not live Jira issues. Approve a decision in Step 2 to create a real work order.</p>
+            </details>
+          )}
         </div>
       </div>
 
@@ -762,7 +766,7 @@ export const OperationalTicketsView: React.FC = () => {
                 : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
             }`}
           >
-            ALL ({workOrders.length})
+            ALL ({queueWorkOrders.length})
           </button>
           <button
             onClick={() => setSelectedStage('PREPARED_DRAFT')}
@@ -818,7 +822,7 @@ export const OperationalTicketsView: React.FC = () => {
           <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs space-y-2">
             <p>No operational work orders found matching the selected filter criteria.</p>
             <p className="text-[11px] text-storm-500">
-              Work orders are prepared from approved mitigation decisions in Tab 05 (Decision Records).
+              Approve a mitigation decision in Step 2 to create a Jira Work Order.
             </p>
           </div>
         ) : (
@@ -827,10 +831,10 @@ export const OperationalTicketsView: React.FC = () => {
             return (
               <>
                 {real.length === 0 && (
-                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs">No real work orders yet — approve a decision in Step 03 to create one, then dispatch it here.</div>
+                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
                 )}
                 {real.map((wo) => renderWorkOrderCard(wo))}
-                {demo.length > 0 && (
+                {demo.length > 0 && !hasRealWorkOrders && (
                   <Accordion title={`Example Templates (${demo.length})`} testId="example-templates">
                     <div className="space-y-4 pt-2">{demo.map((wo) => renderWorkOrderCard(wo))}</div>
                   </Accordion>

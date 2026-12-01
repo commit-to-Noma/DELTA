@@ -352,7 +352,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               <div className="font-bold text-storm-200 uppercase">NO DECISION RECORDS IN FORGE KVS</div>
               <p className="text-storm-400 max-w-md mx-auto">
                 No records currently exist in live Forge App Storage. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
-                Use the smoke test write above or authorize an intervention in Tab 04 to record the first decision record.
+                Use the smoke test write above or approve an intervention in Step 2 to record the first decision.
               </p>
             </div>
           ) : (

@@ -1,5 +1,5 @@
 /**
- * DELTA Stage 03: Intervention Planning Workspace
+ * DELTA Step 2: Intervention comparison and decision approval
  *
  * Map-first comparative decision lab evaluating Plan Alpha (Francis St Barrier),
  * Plan Beta (Mobile Pump #1), and Plan Gamma (Brookline Culvert Jetting) against
@@ -40,6 +40,7 @@ import {
   plainStormLabel
 } from '../../../simulation/interventionEngine';
 import { StageIntro } from '../../common/StageIntro';
+import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { useIncidentWorkspace, PlanId } from '../../../context/IncidentWorkspaceContext';
 import { invokeSafe } from '../../../services/forgeBridge';
 import {
@@ -304,7 +305,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           } catch { setConfluenceNotice('Confluence audit export was not completed (requires Forge Confluence access).'); }
         }
         registerNewDecision(saved);
-        // Stage a real work order bound to the server-saved decision so Step 05
+        // Stage a real work order bound to the server-saved decision so Step 3
         // dispatch operates on a decisionId that actually exists in KVS.
         try {
           const staged = { ...prepareWorkOrderFromDecision(saved, 'COMMANDER_STAGED'), stage: 'COMMANDER_STAGED' as const, updatedAt: new Date().toISOString() };
@@ -348,7 +349,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <span className="hidden 2xl:inline text-[10px] text-cyan-200 max-w-[200px]">{plainStormHint(activeProfile)}</span>
           </div>
 
-          {/* Active Disruption State Pill (Linked to Stage 02) */}
+          {/* Active Disruption State Pill (Linked to Step 1) */}
           <button
             type="button"
             onClick={() => setActiveStage('simulation')}
@@ -357,7 +358,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 ? 'bg-safety-orange/15 border-safety-orange/40 text-safety-orange hover:border-safety-orange'
                 : 'bg-emerald-950/40 border-emerald-800/50 text-emerald-300 hover:border-emerald-600'
             }`}
-            title="Edit drainage disruption configuration in Stage 02"
+            title="Edit drainage disruption configuration in Step 1"
           >
             <AlertOctagon className="w-3 h-3" />
             <span>
@@ -398,7 +399,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             onClick={handleProceedToBriefing}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 border border-onyx-700 text-white text-xs font-mono font-bold transition-colors"
           >
-            <span>Decision &amp; Briefing</span>
+            <span>Decision records &amp; audit</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -459,6 +460,19 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         })}
       </div>
 
+      <HydraulicPayoffCard
+        planName={selectedPlanDef.name}
+        planLabel="Selected intervention"
+        baselineVolumeM3={evaluationResult?.baseline.currentStorageM3}
+        baselinePeakDepthM={evaluationResult?.baseline.maxWaterDepthM}
+        avoidedVolumeM3={selectedDiff?.avoidedSurfaceVolumeM3}
+        peakDepthReductionM={selectedDiff?.peakDepthReductionM}
+        protectedRoadNames={selectedDiff?.protectedRoadNames}
+        improvedHospitalNames={selectedDiff?.hospitalImprovements
+          .filter((hospital) => hospital.transition !== 'UNCHANGED')
+          .map((hospital) => hospital.hospitalName)}
+      />
+
       {/* Confirmation Banner after Approval */}
       {approvedRecord && (
         <div className="bg-emerald-950/40 border border-emerald-700/60 rounded px-3.5 py-2 flex items-center justify-between gap-3 text-xs font-mono text-emerald-200">
@@ -474,7 +488,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             onClick={handleProceedToBriefing}
             className="text-emerald-300 hover:text-white underline font-bold"
           >
-            Inspect in Decision &amp; Briefing →
+            Open decision record details →
           </button>
         </div>
       )}

@@ -21,20 +21,14 @@ export const DeltaLogo: React.FC<DeltaLogoProps> = ({
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
-      <div className={`relative ${icon} flex-shrink-0 flex items-center justify-center`}>
-        <svg viewBox="0 0 48 48" fill="none" className="w-full h-full">
-          {/* Outer Delta Geometry */}
-          <path d="M24 6L43 39H5L24 6Z" stroke="#FF5E1E" strokeWidth="2.5" strokeLinejoin="round" />
-          {/* Contour Layer */}
-          <path d="M24 16L36 37H12L24 16Z" stroke="#94A3B8" strokeWidth="1.2" strokeDasharray="2 2" />
-          {/* Water Inflow Core */}
-          <path d="M24 24L31 36H17L24 24Z" fill="#FF5E1E" fillOpacity="0.25" stroke="#FF5E1E" strokeWidth="1" />
-          {/* Water level sensor bar */}
-          <line x1="15" y1="31" x2="33" y2="31" stroke="#0284C7" strokeWidth="1.5" />
-          {/* Coordinate apex */}
-          <circle cx="24" cy="6" r="2.5" fill="#FF5E1E" />
-        </svg>
-      </div>
+      <img
+        src="/delta-logo-dark.svg"
+        alt={showLabel ? '' : 'DELTA logo'}
+        aria-hidden={showLabel}
+        width="48"
+        height="48"
+        className={`${icon} flex-shrink-0 object-contain`}
+      />
 
       {showLabel && (
         <div className="flex flex-col select-none">

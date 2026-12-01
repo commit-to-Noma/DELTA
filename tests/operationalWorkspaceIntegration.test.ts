@@ -111,13 +111,23 @@ describe('DELTA Full Operational Workspace Integration', () => {
     expect(dataset.criticalFacilities.length).toBe(5);
     expect(dataset.modelledDrainageInlets.length).toBe(3);
 
-    // Explicit non-live-weather disclaimer and 5-stage operational journey present
+    // Explicit non-live-weather disclaimer and simplified 3-step operational journey present
     expect(overviewSrc).toContain('Configured planning scenario only');
-    expect(shellSrc).toContain('Incident Intelligence');
-    expect(shellSrc).toContain('Simulation & Disruption');
-    expect(shellSrc).toContain('Intervention Planning');
-    expect(shellSrc).toContain('Decision & Briefing');
-    expect(shellSrc).toContain('Operational Work Orders');
+    expect(shellSrc).toContain("label: '1. Simulate'");
+    expect(shellSrc).toContain("label: '2. Decide'");
+    expect(shellSrc).toContain("label: '3. Dispatch'");
+    expect(shellSrc).toContain('Catchment overview &amp; data notes');
+    expect(shellSrc).toContain('Decision records, audit &amp; export');
+    expect(shellSrc).not.toContain('Incident Intelligence');
+    expect(shellSrc).not.toContain('Simulation & Disruption');
+    expect(shellSrc).not.toContain('Intervention Planning');
+    expect(shellSrc).not.toContain('Decision & Briefing');
+    expect(shellSrc).not.toContain('Operational Work Orders');
+    const workspaceSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/context/IncidentWorkspaceContext.tsx'),
+      'utf-8'
+    );
+    expect(workspaceSrc).toContain("useState<WorkspaceStage>('simulation')");
   });
 
   it('TEST-OPS-02: Shared incident config key is order-invariant and rejects stale cached entries', () => {
