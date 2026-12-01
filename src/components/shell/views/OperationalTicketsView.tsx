@@ -166,8 +166,11 @@ export const OperationalTicketsView: React.FC = () => {
 
   // Bind work order to Jira issue key
   const handleBindJiraIssue = async (wo: OperationalWorkOrder) => {
-    const issueKey = (linkInputMap[wo.workOrderId] || 'EMERG-101').trim().toUpperCase();
-    if (!issueKey) return;
+    const issueKey = (linkInputMap[wo.workOrderId] || '').trim().toUpperCase();
+    if (!issueKey) {
+      setActionNotice('Enter a Jira issue key before linking this work order.');
+      return;
+    }
 
     try {
       const serverRes: any = await invokeSafe('linkWorkOrderToIssue', {

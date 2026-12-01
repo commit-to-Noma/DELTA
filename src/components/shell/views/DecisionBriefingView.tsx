@@ -9,8 +9,8 @@
  * 1. Executive & Baseline Hazard Assessment
  * 2. Comparative Mitigation Strategies (Alpha, Beta, Gamma) & Adverse Deflections
  * 3. Cross-Scenario Robustness Matrix (across all 4 profiles under current disruption state)
- * 4. Governance Binding & Staged Work Orders (preserving historical immutability)
- * 5. Decision Records & Immutable Approval Ledger (DecisionRecordsView)
+ * 4. Governance Binding & Staged Work Orders (preserving scenario bindings)
+ * 5. Decision Records & Application-Level KVS Records (DecisionRecordsView)
  */
 
 import React, { useState, useMemo } from 'react';
@@ -156,7 +156,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
             </span>
             <h1 className="text-base font-bold tracking-tight text-white flex items-center gap-2">
               <FileText className="w-4 h-4 text-safety-orange" />
-              Decision Briefing &amp; Approval Ledger
+              Decision Briefing &amp; Records
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-storm-400">
@@ -337,7 +337,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
           </button>
         </div>
 
-        {/* Sub-Tabs including full Decision Records Ledger */}
+        {/* Sub-Tabs including full Decision Records */}
         <div className="flex flex-wrap items-center gap-1 bg-onyx-950 p-1 rounded border border-onyx-800 text-[11px] font-mono">
           {[
             { id: 'executive', label: '1. Executive & Hazard' },
@@ -681,7 +681,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                       onClick={() => setActiveSubTab('records')}
                       className="text-safety-orange hover:text-white font-bold inline-flex items-center gap-1"
                     >
-                      Open Immutable Decision Records Ledger <ArrowRight className="w-3.5 h-3.5" />
+                      Open Append-Only Decision Records <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -744,7 +744,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
             </Accordion>
           )}
 
-          {/* SUBTAB 5: FULL IMMUTABLE DECISION RECORDS LEDGER */}
+          {/* SUBTAB 5: FULL DECISION RECORDS */}
           {activeSubTab === 'records' && (
             <DecisionRecordsView onNavigateToTickets={() => navigate('operations')} />
           )}

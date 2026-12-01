@@ -45,7 +45,6 @@ import {
   AUTHORITATIVE_GRAPH_EDGES
 } from './teamworkGraph.js';
 import { publishAuditToConfluence } from './confluenceAudit.js';
-import { approvePlanGammaForIssue } from './approvePlan.js';
 import { getGovernanceSettings, saveGovernanceSettings, createSampleFloodIncident } from './governanceSettings.js';
 import { handleIssueCreatedTrigger, proactiveTriggerHandler, isFloodIncidentText } from './proactiveTrigger.js';
 
@@ -517,10 +516,6 @@ export async function handler(event, context) {
     case 'recordDecision':
       return await recordDecision(payload, null, effectiveContext);
 
-    case 'approve-plan-for-issue':
-    case 'approvePlanForIssue':
-      return await approvePlanGammaForIssue(payload, { context: effectiveContext });
-
     case 'dispatch-field-team':
     case 'createDispatchTicket':
       return await createDispatchTicket(payload, {
@@ -557,7 +552,6 @@ export async function handler(event, context) {
             'get-decision-record',
             'list-decision-records',
             'record-decision',
-            'approve-plan-for-issue',
             'dispatch-field-team',
             'query-teamwork-graph',
             'query-facility-dependencies',

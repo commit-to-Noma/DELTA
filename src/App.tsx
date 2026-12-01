@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { LandingPage } from './components/landing/LandingPage';
 import { AppShell } from './components/shell/AppShell';
 import { IssuePanel } from './components/jira/IssuePanel';
 import { getContextSafe } from './services/forgeBridge';
+
+const LandingPage = React.lazy(() =>
+  import('./components/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
+);
 
 export const App: React.FC = () => {
   // Check URL parameter: default to operational application shell for Forge integration,
@@ -42,7 +45,9 @@ export const App: React.FC = () => {
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
         </div>
       ) : currentMode === 'landing' ? (
-        <LandingPage onEnterApp={() => setCurrentMode('app')} />
+        <React.Suspense fallback={null}>
+          <LandingPage onEnterApp={() => setCurrentMode('app')} />
+        </React.Suspense>
       ) : (
         <AppShell onExitToLanding={() => setCurrentMode('landing')} />
       )}

@@ -199,7 +199,7 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
       }
     };
 
-    await expect(recordDecision(tampered, null, TEST_SERVER_AUTH)).rejects.toThrow(/Immutable record violation/);
+    await expect(recordDecision(tampered, null, TEST_SERVER_AUTH)).rejects.toThrow(/Append-only record conflict/);
 
     // Verify original record is unchanged
     const intact = await getDecision('DEC-2026-0001');

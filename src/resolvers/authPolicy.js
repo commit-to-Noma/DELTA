@@ -15,8 +15,6 @@
 import api, { route } from '@forge/api';
 import { normalizeProjectKey, resolveTrustedProject } from './projectContext.js';
 
-/** @deprecated Legacy default only; authorization is no longer pinned to it. */
-export const OPERATIONAL_PROJECT_KEY = 'EMERG';
 export const AUTHORIZATION_POLICY_NAME = 'Jira Project Role: Incident Commander';
 export const INCIDENT_COMMANDERS_ROLE = 'Incident Commanders';
 export const ADMINISTRATORS_ROLE = 'Administrators';

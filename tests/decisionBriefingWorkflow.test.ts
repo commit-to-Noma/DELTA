@@ -149,7 +149,7 @@ describe('Workstream 5: Tactical Decision Briefing & Operational Intelligence', 
     // Header & Hash
     expect(md).toContain('# DELTA — MUNICIPAL FLOOD DEFENSE & HEALTHCARE CONTINUITY');
     expect(md).toContain(`**Briefing ID:** \`${briefing.briefingId}\``);
-    expect(md).toContain(`**Scenario Hash:** \`${briefing.scenarioHash}\``);
+    expect(md).toContain(`**Scenario Hash (SHA-256 integrity):** \`${briefing.scenarioHash}\``);
     expect(md).toContain('DISPATCH LOCKOUT STATUS: ACTIVE');
 
     // Section Headers

@@ -32,7 +32,7 @@ export const TechStackSection: React.FC = () => {
       role: 'Field Dispatch & Operational Execution',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-      what: 'Receives immutable decision records and creates field dispatch tickets assigned to utility crews with geolocated coordinates.',
+      what: 'Uses append-only, application-level KVS records with SHA-256 scenario integrity — not a cryptographic ledger — and creates field dispatch tickets assigned to utility crews with geolocated coordinates.',
       why: 'Ensures simulations generate real, trackable field work with SLA timers and escalation paths, not ephemeral dashboards.',
     },
     {

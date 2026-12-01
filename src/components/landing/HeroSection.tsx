@@ -106,7 +106,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
               <span className="font-mono text-[10px] uppercase">AUDIT TRAIL</span>
               <Database className="w-3.5 h-3.5 text-emerald-400" />
             </div>
-            <div className="font-display font-semibold text-lg text-storm-100">Immutable Log</div>
+            <div className="font-display font-semibold text-lg text-storm-100">Append-Only KVS Record</div>
             <div className="font-mono text-[10px] text-storm-400 mt-0.5">Direct JSM Task Dispatch</div>
           </div>
         </div>

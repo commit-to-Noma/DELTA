@@ -2,7 +2,7 @@
  * DELTA Jira Workflow Validator
  * 
  * Implements a proactive workflow gate that prevents issues from transitioning to
- * "Dispatched" or "Resolved" states unless an immutable, human-approved Decision Record
+ * "Dispatched" or "Resolved" states unless a human-approved Decision Record
  * exists in Forge KVS.
  * 
  * As noted by Atlassian Forge leadership (Adam Moore, GPM Forge), proactive workflow

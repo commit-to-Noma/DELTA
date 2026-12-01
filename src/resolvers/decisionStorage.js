@@ -11,17 +11,15 @@
  *      Map client with identical asynchronous semantics.
  * 
  * 2. KEY SPACE & ACCESS PATTERNS:
- *    - `decision:<decisionId>`: Individual immutable decision record object.
+ *    - `decision:<decisionId>`: Individual append-only, application-level KVS record.
  *    - `decisions:index`: Array of all registered decision IDs in chronological order.
  *    - `issue-decision:<issueKey>`: Pointer index mapping Jira Issue key -> decision ID.
  * 
- * 3. APPLICATION-LEVEL IMMUTABILITY:
- *    - Immutability is enforced at the application/resolver layer:
+ * 3. APPLICATION-LEVEL APPEND-ONLY RECORDS:
+ *    - Append-only behavior is enforced at the application/resolver layer:
  *      Before writing a record to `decision:<decisionId>`, the client reads the key.
  *      If a record already exists, the write is aborted with code `RECORD_IMMUTABLE_CONFLICT`.
- *    - IMPORTANT DISCLAIMER (TRUTH GATE): This is an application-level audit ledger.
- *      It does NOT claim cryptographic blockchain immutability, hardware HSM signing,
- *      or tamper-proof physical storage.
+ *    - Each record has SHA-256 scenario integrity; this is not a cryptographic ledger.
  * 
  * 4. CONCURRENCY & LIMITATIONS:
  *    - Forge KVS operates on a Last-Write-Wins (LWW) key-level concurrency model.
@@ -176,7 +174,7 @@ export function validateDecisionPayload(payload) {
 }
 
 /**
- * Stores an immutable Decision Record into Forge KVS.
+ * Stores an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
  * Rejects with RECORD_IMMUTABLE_CONFLICT if the record ID already exists (append-only enforcement).
  * 
  * Enforces server-side authorization: requires explicit Incident Commander authority.
@@ -236,10 +234,10 @@ export async function recordDecision(payload, storageOverride = null, authContex
   const client = getStorageClient(storageOverride);
   const storageKey = `decision:${decisionId}`;
   
-  // 5. Immutability Check: Do not allow overwriting an existing record
+  // 5. Append-only check: do not allow overwriting an existing record
   const existing = await client.get(storageKey);
   if (existing) {
-    const err = new Error(`Immutable record violation: Decision '${decisionId}' already exists and cannot be modified or overwritten.`);
+    const err = new Error(`Append-only record conflict: Decision '${decisionId}' already exists and cannot be modified or overwritten.`);
     err.code = 'RECORD_IMMUTABLE_CONFLICT';
     throw err;
   }
@@ -658,7 +656,7 @@ export async function linkWorkOrderToIssue(payload, storageOverride = null, auth
 
   const issueKeyRegex = /^[A-Z0-9]+-\d+$/;
   if (!issueKeyRegex.test(issueKey.trim())) {
-    const err = new Error(`Invalid Jira issue key format: '${issueKey}'. Expected format like 'EMERG-101' or 'JSM-4902'.`);
+    const err = new Error(`Invalid Jira issue key format: '${issueKey}'. Expected format like 'PROJ-123' or 'JSM-4902'.`);
     err.code = 'INVALID_ISSUE_KEY_FORMAT';
     throw err;
   }

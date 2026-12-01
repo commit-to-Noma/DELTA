@@ -49,9 +49,9 @@ export const WorkflowSection: React.FC = () => {
     {
       num: '05',
       title: 'RECORD',
-      actor: 'Immutable Ledger',
-      badge: 'AUDIT PROOF',
-      desc: 'Create an append-only, tamper-evident Decision Record capturing storm parameters, simulation delta, and authorization.',
+      actor: 'Application KVS Record',
+      badge: 'RECORD TRACEABILITY',
+      desc: 'Create an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger — capturing storm parameters, simulation delta, and authorization.',
       icon: ShieldCheck,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/30',
     },

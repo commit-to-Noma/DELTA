@@ -110,7 +110,7 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Immutable Decision Record & JSM Dispatch:</strong> The dispatcher authorizes the plan with one click. An immutable ledger entry is locked, and a field ticket is dispatched directly to Jira Service Management.
+                  <strong className="text-storm-100">Decision Record & JSM Dispatch:</strong> A human commander authorizes the plan. Its record is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. A field ticket is dispatched directly to Jira Service Management.
                 </div>
               </li>
             </ul>

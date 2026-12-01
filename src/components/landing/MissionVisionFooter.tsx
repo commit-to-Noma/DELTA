@@ -21,7 +21,7 @@ export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnte
               Transforming Urban Flood Response into an Accountable Science
             </h2>
             <p className="text-base text-storm-300 font-sans leading-relaxed">
-              Our mission is to replace instinct-based emergency guessing with causal simulation, explainable AI, and immutable operational records. No municipal responder should ever have to wonder if their intervention worsened a neighboring hospital route.
+              Our mission is to replace instinct-based emergency guessing with causal simulation and explainable AI. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. No municipal responder should ever have to wonder if their intervention worsened a neighboring hospital route.
             </p>
             <div className="pt-2 flex flex-wrap gap-4 font-mono text-xs text-storm-400">
               <div className="flex items-center gap-1.5 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">

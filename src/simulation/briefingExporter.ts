@@ -1,11 +1,11 @@
 /**
  * DELTA Workstream 5: Decision Briefing Exporter
  *
- * Generates formatted, tamper-evident operational briefing documents in:
+ * Generates formatted, scenario-integrity-checked operational briefing documents in:
  * 1. Structured Markdown / Plaintext: Optimized for incident commander logs, JSM issue attachments,
  *    and municipal archive records.
  * 2. Print-Ready HTML Document: Fully self-contained executive report with tactical styling,
- *    KPI callouts, comparative tables, print CSS, and immutable scenario hash verification.
+ *    KPI callouts, comparative tables, print CSS, and SHA-256 scenario hash verification.
  *
  * Enforces scenario binding to prevent stale data substitution and embeds the permanent
  * LIVE_DISPATCH_LOCKED disclaimer on all exported artifacts.
@@ -38,7 +38,7 @@ export function exportBriefingToMarkdown(briefing: DecisionBriefing): string {
   lines.push('');
   lines.push(`**Briefing ID:** \`${b.briefingId}\`  `);
   lines.push(`**Generated Timestamp:** ${b.generatedAt}  `);
-  lines.push(`**Scenario Hash:** \`${b.scenarioHash}\` *(Cryptographically Bound)*  `);
+  lines.push(`**Scenario Hash (SHA-256 integrity):** \`${b.scenarioHash}\`  `);
   lines.push(`**Incident Command Posture:** \`${b.incidentPosture}\`  `);
   lines.push('');
   lines.push('> **DISPATCH LOCKOUT STATUS: ACTIVE**  ');
@@ -599,7 +599,7 @@ export function exportBriefingToHtml(briefing: DecisionBriefing): string {
     </div>
 
     <div style="text-align: center; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-top: 32px;">
-      AUTHENTICATED OPERATIONAL BRIEFING • IMMUTABLE SCENARIO HASH: ${b.scenarioHash} • DELTA 2.0
+      AUTHENTICATED OPERATIONAL BRIEFING • SHA-256 SCENARIO HASH: ${b.scenarioHash} • DELTA 2.0
     </div>
   </div>
 

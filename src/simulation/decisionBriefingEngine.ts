@@ -3,11 +3,11 @@
  *
  * Synthesizes deterministic 2D hydraulic simulation metrics, comparative intervention
  * differentials, spatial deflection accounting, cross-scenario stress evaluations,
- * and incident governance records into an authoritative, tamper-evident operational briefing.
+ * and incident governance records into an authoritative, scenario-hash-bound operational briefing.
  *
  * Adheres strictly to DELTA core principles:
  * 1. Zero Hallucinated Consensus: All metrics derive directly from 2D solver runs and catchment data.
- * 2. Immutable Scenario Binding: Briefing is bound by a deterministic scenario hash.
+ * 2. SHA-256 Scenario Binding: Briefing is bound by a deterministic scenario hash.
  * 3. Transparent Provenance: Distinguishes NOAA Atlas 14 regional benchmark from synthetic stress profiles.
  * 4. Honest Deflection Disclosure: Explicitly reports localized adverse surcharging (e.g. Plan Alpha).
  * 5. Permanent Dispatch Lockout: LIVE_DISPATCH_LOCKED notice is mandatory on all operational briefings.

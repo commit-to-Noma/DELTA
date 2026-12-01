@@ -372,7 +372,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Append-Only Decision Records into Jira Service Management
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Once the human commander confirms an intervention, DELTA locks an immutable cryptographic Decision Record containing the storm seed, telemetry, simulation delta, and authorizing officer. It instantly dispatches a dispatch ticket to Jira Service Management.
+                    Once the human commander confirms an intervention, DELTA records the storm seed, telemetry, simulation delta, and authorizing officer in an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. It then dispatches a ticket to Jira Service Management.
                   </p>
                   <div className="flex items-center gap-2 font-mono text-xs text-emerald-400">
                     <CheckCircle2 className="w-4 h-4" />
@@ -384,7 +384,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-400">
                     <span className="flex items-center gap-1.5 text-storm-200 font-bold">
                       <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>IMMUTABLE AUDIT LEDGER // DECISION #DEC-2026-081</span>
+                      <span>APPEND-ONLY APPLICATION KVS // DECISION #DEC-2026-081</span>
                     </span>
                     <span className="text-emerald-400">STATUS: APPROVED & DISPATCHED</span>
                   </div>

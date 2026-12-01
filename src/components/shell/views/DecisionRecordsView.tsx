@@ -263,16 +263,16 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
         <Lock className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" />
         <div className="text-xs font-mono text-storm-300 space-y-1">
           <div className="font-bold text-storm-100 uppercase tracking-wider flex items-center gap-2">
-            <span>APPEND-ONLY AUDIT LEDGER (FORGE KVS PERSISTENCE)</span>
+            <span>APPEND-ONLY APPLICATION KVS RECORD</span>
             <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">
               WORKSTREAM 4 OPERATIONAL
             </span>
           </div>
           <p className="text-storm-300 font-sans">
-            Every operational decision authorized in DELTA is recorded in an application-level audit ledger persisted to Forge App Storage (KVS). Responders and municipal oversight officers have verifiable provenance of the canonical scenario inputs, evaluated hydraulic differential metrics, engineering rationale, and authorizing Incident Commander identity.
+            Every operational decision authorized in DELTA is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. Responders and municipal oversight officers can review the canonical scenario inputs, evaluated hydraulic differential metrics, engineering rationale, and authorizing Incident Commander identity.
           </p>
           <div className="text-[10px] text-storm-500 font-mono pt-1">
-            * Concurrency model: Last-Write-Wins (LWW) at key level. Application-level check prevents duplicate ID overwrite. Not a cryptographic blockchain or hardware HSM.
+            * Concurrency model: Last-Write-Wins (LWW) at key level. Application-level checks prevent duplicate ID overwrites; this is not a cryptographic ledger.
           </div>
         </div>
       </div>
@@ -351,8 +351,8 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               <ShieldCheck className="w-8 h-8 text-storm-600 mx-auto" />
               <div className="font-bold text-storm-200 uppercase">NO DECISION RECORDS IN FORGE KVS</div>
               <p className="text-storm-400 max-w-md mx-auto">
-                No immutable records currently exist in live Forge App Storage.
-                Use the smoke test write above or authorize an intervention in Tab 04 to record the first audit ledger entry.
+                No records currently exist in live Forge App Storage. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
+                Use the smoke test write above or authorize an intervention in Tab 04 to record the first decision record.
               </p>
             </div>
           ) : (

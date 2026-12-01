@@ -7,14 +7,14 @@
  * - Active drainage disruption configuration
  * - Selected intervention plan (Alpha, Beta, Gamma)
  * - Solver-backed multi-scenario evaluation & spatial disruption recalculation
- * - Immutable scenario hash binding & stale-result invalidation
+ * - SHA-256 scenario hash binding & stale-result invalidation
  * - Synchronized decision records & staged operational work orders
  * - Workspace stage navigation & map selection state
  *
  * Strict Integrity Guarantee:
  * Changing the rainfall profile or disruption configuration immediately invalidates
  * dependent cached outputs and triggers fresh solver execution. Historical decision
- * records and work orders are preserved immutably and never silently rebound to a
+ * records and work orders are preserved and never silently rebound to a
  * different scenario hash.
  */
 

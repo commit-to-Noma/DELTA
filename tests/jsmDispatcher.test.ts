@@ -6,7 +6,7 @@
  * injected mock Jira REST API clients. No live Jira Cloud API calls are performed.
  * 
  * Verifications:
- * - Server-controlled operational project key ('EMERG') enforcement
+ * - Server-controlled active-project scope enforcement
  * - Strict server session identity verification (rejection of forged client account IDs)
  * - Incident Commander role enforcement & group-based actor fail-closed policy
  * - Expired in-flight lease transition to UNCERTAIN (prevention of search lag duplicate POSTs)
@@ -34,7 +34,6 @@ import {
   CATCHMENT_BOUNDS
 } from '../src/resolvers/coordinates.js';
 import { recordDecision, getDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
-import { OPERATIONAL_PROJECT_KEY } from '../src/resolvers/authPolicy.js';
 import { SOURCED_ROAD_FEATURE_1377084984 } from '../src/data/interventionSites.js';
 
 describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (Mocked)', () => {

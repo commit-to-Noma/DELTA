@@ -251,7 +251,7 @@ describe('Phase 5: Decision Records & Human Approval Suite', () => {
     };
 
     await expect(recordDecision(duplicatePayload, null, AUTHENTICATED_COMMANDER_AUTH))
-      .rejects.toThrow(/Immutable record violation: Decision 'DEC-2026-0501' already exists/);
+      .rejects.toThrow(/Append-only record conflict: Decision 'DEC-2026-0501' already exists/);
   });
 
   // TEST 12: Application-level history preservation
