@@ -579,6 +579,7 @@ function coarsenHydraulicConfig(config: HydraulicGridConfig, factor: number): Hy
     nx,
     ny,
     dx: config.dx * factor,
+    dy: (config.dy ?? config.dx) * factor,
     elevation,
     infiltrationRate,
     drainageInlets: (config.drainageInlets || []).map((inlet) => ({ ...inlet, index: remap(inlet.index) })),

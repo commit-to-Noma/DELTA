@@ -106,7 +106,8 @@ describe('DELTA Full Operational Workspace Integration', () => {
     // Real packaged dataset binding verified
     expect(dataset.metadata.grid.nx).toBe(64);
     expect(dataset.metadata.grid.ny).toBe(64);
-    expect(dataset.metadata.grid.dx).toBe(25.0);
+    expect(dataset.metadata.grid.dx).toBe(25.2);
+    expect(dataset.metadata.grid.dy).toBe(34.0);
     expect(dataset.criticalFacilities.length).toBe(5);
     expect(dataset.modelledDrainageInlets.length).toBe(3);
 

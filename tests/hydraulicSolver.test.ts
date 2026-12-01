@@ -24,6 +24,84 @@ describe('DELTA Hydraulic Simulation Engine — Mathematical Verification', () =
     };
   }
 
+  it('conserves water on an anisotropic grid and uses dx × dy for cell storage', () => {
+    const nx = 6;
+    const ny = 5;
+    const elevation = new Float64Array(nx * ny);
+    for (let row = 0; row < ny; row++) {
+      for (let col = 0; col < nx; col++) elevation[row * nx + col] = 20 - row * 0.3 - col * 0.2;
+    }
+    const infiltrationRate = new Float64Array(nx * ny);
+    infiltrationRate.fill(0.00001);
+    const initialDepth = new Float64Array(nx * ny);
+    initialDepth.fill(0.2);
+    let state = createHydraulicState({
+      nx,
+      ny,
+      dx: 3,
+      dy: 7,
+      elevation,
+      infiltrationRate,
+      drainageInlets: [{ index: 8, capacityM3PerSec: 0.1, blockageRatio: 0.2 }],
+      openBoundaryIndices: [nx * ny - 1]
+    }, initialDepth);
+
+    expect(state.accounting.initialStorageM3).toBeCloseTo(nx * ny * 0.2 * 21, 12);
+    for (let step = 0; step < 8; step++) {
+      state = stepHydraulics(state, { dtMacroSeconds: 0.5, rainfallRateMmPerHour: 40 });
+    }
+    expect(state.accounting.cumulativeInfiltrationM3).toBeGreaterThan(0);
+    expect(state.accounting.cumulativeDrainageM3).toBeGreaterThan(0);
+    expect(state.accounting.cumulativeBoundaryOutflowM3).toBeGreaterThan(0);
+    expect(state.accounting.relativeError).toBeLessThan(1e-10);
+  });
+
+  it('uses the north-south spacing for y-face slope while retaining the x-face width', () => {
+    const config: HydraulicGridConfig = {
+      nx: 1,
+      ny: 2,
+      dx: 2,
+      dy: 4,
+      elevation: new Float64Array([1, 0])
+    };
+    const state = stepHydraulics(
+      createHydraulicState(config, new Float64Array([1, 0])),
+      { dtMacroSeconds: 0.01, rainfallRateMmPerHour: 0 }
+    );
+    const isotropicState = stepHydraulics(
+      createHydraulicState({ ...config, dy: config.dx }, new Float64Array([1, 0])),
+      { dtMacroSeconds: 0.01, rainfallRateMmPerHour: 0 }
+    );
+
+    const expectedVelocity = 40 * Math.sqrt(2 / 4);
+    const transferredDepth = expectedVelocity * 2 * 0.01 / (2 * 4);
+    expect(state.lastMaxVelocity).toBeCloseTo(expectedVelocity, 12);
+    expect(state.lastMaxVelocity / isotropicState.lastMaxVelocity).toBeCloseTo(Math.sqrt(config.dx / config.dy), 12);
+    expect(state.waterDepth[0]).toBeCloseTo(1 - transferredDepth, 12);
+    expect(state.waterDepth[1]).toBeCloseTo(transferredDepth, 12);
+    expect(state.accounting.relativeError).toBeLessThan(1e-12);
+  });
+
+  it('preserves the prior square-cell results when dy is omitted', () => {
+    const base = {
+      ...createFlatConfig(18),
+      elevation: Float64Array.from({ length: defaultNx * defaultNy }, (_, i) => 18 - (i % defaultNx) * 0.1)
+    };
+    const initialDepth = Float64Array.from({ length: defaultNx * defaultNy }, (_, i) => i % defaultNx === 0 ? 0.2 : 0);
+    const run = (config: HydraulicGridConfig) => {
+      let state = createHydraulicState(config, initialDepth);
+      for (let step = 0; step < 5; step++) {
+        state = stepHydraulics(state, { dtMacroSeconds: 1, rainfallRateMmPerHour: 35 });
+      }
+      return state;
+    };
+
+    const legacy = run(base);
+    const explicitSquare = run({ ...base, dy: base.dx });
+    expect(legacy.waterDepth).toEqual(explicitSquare.waterDepth);
+    expect(legacy.accounting).toEqual(explicitSquare.accounting);
+  });
+
   // TEST-01: Water Conservation with Rainfall
   it('TEST-01: strictly conserves water under varying rainfall hydrograph with zero outfalls', () => {
     const config = createFlatConfig(15.0);

@@ -314,14 +314,18 @@ export function generateDecisionBriefing(
   const meta = evaluationResult.simulationMetadata;
   const isBenchmark = meta.profileType === 'REGIONAL_NOAA_BENCHMARK';
 
-  // 1. Inundated area calculation (cells with >= 0.05m standing water * 625 m²)
+  const { nx, ny, dx } = dataset.metadata.grid;
+  const dy = dataset.metadata.grid.dy ?? dx;
+  const cellAreaM2 = dx * dy;
+
+  // 1. Inundated area calculation (cells with >= 0.05m standing water)
   let inundatedCellCount = 0;
   for (let i = 0; i < evaluationResult.baseline.waterDepth.length; i++) {
     if (evaluationResult.baseline.waterDepth[i] >= 0.05) {
       inundatedCellCount++;
     }
   }
-  const inundatedAreaM2 = inundatedCellCount * 625;
+  const inundatedAreaM2 = inundatedCellCount * cellAreaM2;
 
   // 2. Road status breakdown
   const impassableRoads: string[] = [];
@@ -463,7 +467,7 @@ export function generateDecisionBriefing(
 
   // 8. Limitations & Engineering Disclosures
   const limitationsAndDisclosures: string[] = [
-    'Fixed 25m spatial grid: Roadways and conduits are represented as 625 m² discrete cells. Micro-topography and building thresholds below 25m are unrepresented.',
+    `Anisotropic solver grid: cells are ${dx}m × ${dy}m (${cellAreaM2} m²) in the configured projected CRS. Sub-cell micro-topography and building thresholds are unrepresented.`,
     'Lumped drainage abstraction: Culvert CULVERT-01-BROOKLINE is modelled as an exploratory point sink on road-deck cell [17, 26], not a 1D St. Venant pipe-flow network.',
     'Screening-level passability: Road and hospital accessibility screening evaluates water depth against 15cm and 30cm thresholds. Real-world transit requires field verification by response personnel.',
     'Synthetic stress scenarios: Synthetic convective and high-intensity profiles are exploratory boundary stress tests. They are not assigned return-period probabilities or official frequency rankings.',
@@ -485,9 +489,9 @@ export function generateDecisionBriefing(
       peakIntensityMmPerHour: meta.rainfallIntensityMmPerHour,
       provenance: meta.provenance,
       disclosures: meta.disclosures,
-      gridResolutionM: 25.0,
-      domainDimensionM: '1,600m x 1,600m (4,096 cells)',
-      cellCount: 4096,
+      gridResolutionM: dx,
+      domainDimensionM: `${nx * dx}m x ${ny * dy}m solver extent (${nx * ny} cells; ${dx}m × ${dy}m spacing)`,
+      cellCount: nx * ny,
       disruptionId: meta.disruptionId,
       culvertStatus:
         activeDisruptionIds.length === 0

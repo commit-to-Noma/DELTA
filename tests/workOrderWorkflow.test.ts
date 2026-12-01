@@ -406,6 +406,8 @@ describe('Workstream 4A: Operational Work Orders & Provenance Architecture', () 
     // Record approved decision first in KVS
     const decRes = await recordDecision(MOCK_BETA_DECISION, null, AUTHENTICATED_COMMANDER_AUTH);
     expect(decRes.success).toBe(true);
+    expect(decRes.data.scenarioHash).toBe(MOCK_BETA_DECISION.scenarioHash);
+    expect(decRes.data.scenarioHashVersion).toBe('v1');
 
     const validBetaWo = prepareWorkOrderFromDecision(MOCK_BETA_DECISION, 'COMMANDER_STAGED', 'WO-LIFECYCLE-01');
     const saveRes = await saveWorkOrder(validBetaWo);

@@ -18,11 +18,12 @@
     "grid": {
       "nx": 64,
       "ny": 64,
-      "dx": 25.0,
-      "dy": 25.0,
-      "cellAreaM2": 625.0,
-      "totalAreaKm2": 2.56,
-      "orientation": "Row 0 is North (Y=899500), Row 63 is South (Y=897900); Col 0 is West (X=231650), Col 63 is East (X=233250)"
+      "dx": 25.2,
+      "dy": 34.0,
+      "cellAreaM2": 856.8,
+      "totalAreaKm2": 3.5094528,
+      "orientation": "Rows run north-to-south along projected Y; 34.0m row spacing. Columns run west-to-east along projected X; 25.2m column spacing (EPSG:26986).",
+      "solverGridSpacingBasis": "Hydraulic cell spacing is supplied in projected EPSG:26986 meters; the source projectedBounds below are retained for geographic overlays and are not recomputed from solver dimensions."
     },
     "spatialReference": {
       "authoritativeProjectedCRS": "NAD83 / Massachusetts Mainland (EPSG:26986)",

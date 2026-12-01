@@ -1,7 +1,7 @@
 /**
  * Boston Catchment Dataset Validation & Integration Test Suite
  * Asserts structural integrity, EPSG:26986 projected coordinate compliance,
- * exact 25.0m square cells, Lambert Conformal Conic geodesy roundtrips,
+ * anisotropic EPSG:26986 solver cells, Lambert Conformal Conic geodesy roundtrips,
  * and direct hydraulic solver coupling.
  */
 
@@ -25,10 +25,10 @@ describe('Boston Longwood & Muddy River Catchment Dataset Integrity (EPSG:26986)
     const { nx, ny, dx, dy, cellAreaM2, totalAreaKm2 } = dataset.metadata.grid;
     expect(nx).toBe(64);
     expect(ny).toBe(64);
-    expect(dx).toBe(25.0);
-    expect(dy).toBe(25.0);
-    expect(cellAreaM2).toBe(625.0);
-    expect(totalAreaKm2).toBe(2.56);
+    expect(dx).toBe(25.2);
+    expect(dy).toBe(34.0);
+    expect(cellAreaM2).toBe(856.8);
+    expect(totalAreaKm2).toBe(3.5094528);
 
     // Projected bounds check
     const bounds = dataset.metadata.spatialReference.projectedBounds;
@@ -39,10 +39,10 @@ describe('Boston Longwood & Muddy River Catchment Dataset Integrity (EPSG:26986)
     expect(bounds.widthM).toBe(1600.0);
     expect(bounds.heightM).toBe(1600.0);
 
-    // Assert cell squareness: dx and dy must be strictly equal
-    expect(dx).toEqual(dy);
+    // Source overlay bounds remain independent from the anisotropic solver-grid extent.
     expect((bounds.xmax - bounds.xmin) / nx).toBe(25.0);
     expect((bounds.ymax - bounds.ymin) / ny).toBe(25.0);
+    expect(dx).not.toBe(dy);
 
     // Elevation matrix structure
     expect(dataset.elevationMatrix.length).toBe(64);
@@ -240,7 +240,8 @@ describe('Boston Dataset Hydraulic Solver Integration with Projected Grid', () =
 
     expect(config.nx).toBe(64);
     expect(config.ny).toBe(64);
-    expect(config.dx).toBe(25.0);
+    expect(config.dx).toBe(25.2);
+    expect(config.dy).toBe(34.0);
     expect(config.elevation.length).toBe(4096);
     expect(config.drainageInlets?.length).toBe(3);
     expect(config.openBoundaryIndices?.length).toBe(9); // northern perimeter cols 38..46

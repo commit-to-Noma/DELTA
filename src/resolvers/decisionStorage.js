@@ -59,7 +59,7 @@ function projectBindingError(context, payload, issueKey = null) {
 function bindingAuthProject(binding, issueKey = null) {
   return binding.projectKey || projectKeyFromIssueKey(issueKey);
 }
-import { computeCanonicalScenarioHash } from './simulationValidation.js';
+import { computeCanonicalScenarioHash, verifyCanonicalScenarioHash } from './simulationValidation.js';
 
 // Fallback in-memory map for environments where Forge KVS runtime fetch bridge is not bound (e.g. unit tests, local preview)
 const inMemoryStore = new Map();
@@ -155,7 +155,11 @@ export function validateDecisionPayload(payload) {
   // Scenario integrity re-validation if canonicalScenario is supplied
   if (payload.canonicalScenario && typeof payload.canonicalScenario === 'object') {
     const { scenarioHash: recomputedHash } = computeCanonicalScenarioHash(payload.canonicalScenario);
-    if (payload.scenarioHash && payload.scenarioHash !== recomputedHash) {
+    if (payload.scenarioHash && !verifyCanonicalScenarioHash({
+      canonicalScenario: payload.canonicalScenario,
+      scenarioHash: payload.scenarioHash,
+      scenarioHashVersion: payload.scenarioHashVersion
+    })) {
       const err = new Error(
         `Scenario integrity failure: Client-supplied scenarioHash ('${payload.scenarioHash}') does not match canonical recomputed hash ('${recomputedHash}').`
       );
@@ -277,14 +281,30 @@ export async function recordDecision(payload, storageOverride = null, authContex
   // Canonical scenario computation if not already bound
   let canonicalScenario = payload.canonicalScenario;
   let authoritativeHash = payload.scenarioHash;
+  let authoritativeHashVersion = payload.scenarioHashVersion;
   if (canonicalScenario) {
     const canonicalRes = computeCanonicalScenarioHash(canonicalScenario);
-    // Preserve the UI briefing hash so the frontend can match this record to
-    // its active scenario (the canonical SHA-256 alone cannot).
-    canonicalScenario = payload.canonicalScenario?.briefingScenarioHash
-      ? { ...canonicalRes.canonicalScenario, briefingScenarioHash: payload.canonicalScenario.briefingScenarioHash }
-      : canonicalRes.canonicalScenario;
-    authoritativeHash = canonicalRes.scenarioHash;
+    const isLegacyHash = payload.scenarioHash && (
+      payload.scenarioHashVersion === 'v1' ||
+      (!payload.scenarioHashVersion && verifyCanonicalScenarioHash({
+        canonicalScenario: payload.canonicalScenario,
+        scenarioHash: payload.scenarioHash,
+        scenarioHashVersion: 'v1'
+      }))
+    );
+    if (isLegacyHash) {
+      canonicalScenario = payload.canonicalScenario;
+      authoritativeHash = payload.scenarioHash;
+      authoritativeHashVersion = 'v1';
+    } else {
+      // Preserve the UI briefing hash so the frontend can match this record to
+      // its active scenario (the canonical SHA-256 alone cannot).
+      canonicalScenario = payload.canonicalScenario?.briefingScenarioHash
+        ? { ...canonicalRes.canonicalScenario, briefingScenarioHash: payload.canonicalScenario.briefingScenarioHash }
+        : canonicalRes.canonicalScenario;
+      authoritativeHash = canonicalRes.scenarioHash;
+      authoritativeHashVersion = canonicalRes.scenarioHashVersion;
+    }
   }
 
   // 8. Build Authoritative Phase 5 Record
@@ -297,6 +317,7 @@ export async function recordDecision(payload, storageOverride = null, authContex
     humanApprover: verifiedApprover,
     engineeringRationale,
     scenarioHash: authoritativeHash,
+    scenarioHashVersion: authoritativeHashVersion,
     canonicalScenario: canonicalScenario || null,
     chosenPlan: {
       ...payload.chosenPlan,

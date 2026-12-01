@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { invokeSafe as invoke } from '../../../services/forgeBridge';
 import { createHydraulicConfigFromCatchment } from '../../../data/catchmentLoader';
+import sampleCatchmentPreset from '../../../data/sampleCatchmentPreset.json';
 import {
   createHydraulicState,
   stepHydraulics,
@@ -53,6 +54,12 @@ import {
 } from '../../simulation/GeographicSimulationCanvas';
 import { CanvasLayerDock } from '../../simulation/CanvasLayerDock';
 import { MapLegend } from '../../simulation/MapLegend';
+import {
+  CustomCatchmentPreset,
+  CustomSandboxResult,
+  executeCustomSandboxAsync,
+  parseCustomCatchmentPreset
+} from '../../../simulation/customSandbox';
 
 export const FloodSimulationView: React.FC = () => {
   const {
@@ -84,8 +91,72 @@ export const FloodSimulationView: React.FC = () => {
   const [showAllSandboxActions, setShowAllSandboxActions] = useState(false);
   const [sandboxTool, setSandboxTool] = useState<'PUMP' | 'BARRIER' | 'BLOCKAGE'>('PUMP');
   const [sandboxStrength, setSandboxStrength] = useState(2);
+  const [customPreset, setCustomPreset] = useState<CustomCatchmentPreset | null>(null);
+  const [customPresetError, setCustomPresetError] = useState<string | null>(null);
+  const [customPresetResult, setCustomPresetResult] = useState<CustomSandboxResult | null>(null);
+  const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
 
   const { nx, ny } = dataset.metadata.grid;
+
+  const handleCustomPresetFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const target = event.currentTarget;
+    const file = target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 2 * 1024 * 1024) throw new Error('Invalid catchment preset: file exceeds the 2 MB import limit.');
+      const preset = parseCustomCatchmentPreset(JSON.parse(await file.text()));
+      setCustomPreset(preset);
+      setCustomPresetResult(null);
+      setCustomPresetError(null);
+      setSandboxEnabled(false);
+      clearCustomActions();
+    } catch (error) {
+      setCustomPreset(null);
+      setCustomPresetResult(null);
+      setCustomPresetError(error instanceof Error ? error.message : 'Unable to read the catchment preset.');
+      setSandboxEnabled(false);
+      clearCustomActions();
+    } finally {
+      target.value = '';
+    }
+  };
+
+  const loadSamplePreset = () => {
+    try {
+      setCustomPreset(parseCustomCatchmentPreset(sampleCatchmentPreset));
+      setCustomPresetResult(null);
+      setCustomPresetError(null);
+      setSandboxEnabled(false);
+      clearCustomActions();
+    } catch (error) {
+      setCustomPreset(null);
+      setCustomPresetResult(null);
+      setCustomPresetError(error instanceof Error ? error.message : 'Unable to load the sample catchment preset.');
+    }
+  };
+
+  const runCustomPreset = async () => {
+    if (!customPreset || customPresetError) return;
+    setIsRunningCustomPreset(true);
+    setCustomPresetError(null);
+    try {
+      const result = await executeCustomSandboxAsync(customPreset, activeProfile, [], [], sandboxRainfallScale);
+      setCustomPresetResult(result);
+    } catch (error) {
+      setCustomPresetResult(null);
+      setCustomPresetError(error instanceof Error ? error.message : 'Custom catchment solver failed.');
+    } finally {
+      setIsRunningCustomPreset(false);
+    }
+  };
+
+  const resetCustomPreset = () => {
+    setCustomPreset(null);
+    setCustomPresetResult(null);
+    setCustomPresetError(null);
+    setSandboxEnabled(false);
+    clearCustomActions();
+  };
 
   // Stage 02 sub-mode: Full-Scenario Spatial Disruption Analysis vs. Live Step-by-Step Progression
   const [stageMode, setStageMode] = useState<'disruption-analysis' | 'live-playback'>('disruption-analysis');
@@ -217,7 +288,7 @@ export const FloodSimulationView: React.FC = () => {
   // Water arrays bound to the canvas
   const zeroDepth = useMemo(() => new Float64Array(nx * ny), [nx, ny]);
   const canvasWaterDepth =
-    sandboxEnabled && sandboxResult
+    sandboxEnabled && !customPreset && sandboxResult
       ? sandboxResult.custom.waterDepth
       : stageMode === 'disruption-analysis'
       ? disruptionComparison?.disrupted.waterDepth ?? zeroDepth
@@ -436,7 +507,7 @@ export const FloodSimulationView: React.FC = () => {
               onCellClick={(info) => {
                 setClickedCell(info);
                 setSelectedCell({ row: info.row, col: info.col });
-                if (sandboxEnabled) addCustomAction({ id: `custom-${sandboxTool.toLowerCase()}-${info.row}-${info.col}`, row: info.row, col: info.col, type: sandboxTool, strength: sandboxStrength });
+                if (sandboxEnabled && !customPreset && !customPresetError) addCustomAction({ id: `custom-${sandboxTool.toLowerCase()}-${info.row}-${info.col}`, row: info.row, col: info.col, type: sandboxTool, strength: sandboxStrength });
               }}
               onSelectFacility={(fac) => setSelectedFacilityId(fac ? fac.facilityId : null)}
               onSelectRoad={(road) => setSelectedRoadId(road ? road.roadId : null)}
@@ -491,9 +562,28 @@ export const FloodSimulationView: React.FC = () => {
           <div className="bg-onyx-900 border border-cyan-800/60 rounded p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
-              <button type="button" onClick={() => setSandboxEnabled(v => !v)} aria-pressed={sandboxEnabled} className={`px-2 py-1 rounded text-[10px] font-mono font-bold ${sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'}`}>{sandboxEnabled ? 'ON — click map' : 'OFF'}</button>
+              <button type="button" disabled={Boolean(customPreset || customPresetError)} onClick={() => setSandboxEnabled(v => !v)} aria-pressed={sandboxEnabled} className={`px-2 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'}`}>{customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}</button>
             </div>
             <p className="text-[11px] text-storm-400 leading-snug">Golden Journey stays 1-click above. Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).</p>
+            <div className="border-t border-onyx-700 pt-2 space-y-2">
+              <div className="text-[10px] font-mono font-bold uppercase text-cyan-200">Custom catchment grid preset</div>
+              <label className="block text-[10px] text-storm-300">
+                Import JSON or GeoJSON
+                <input type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={loadSamplePreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Load non-Boston sample</button>
+                <button type="button" onClick={resetCustomPreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Use Boston catchment</button>
+              </div>
+              {customPreset && (
+                <div className="text-[10px] text-storm-200" role="status">
+                  Loaded {customPreset.name}: {customPreset.nx} × {customPreset.ny}, {customPreset.dx} × {customPreset.dy} m/cell, {customPreset.crs}. Custom grid output is not plotted on the Boston map.
+                  <button type="button" disabled={isRunningCustomPreset} onClick={runCustomPreset} className="ml-2 px-2 py-1 rounded bg-cyan-800 text-white disabled:opacity-50">{isRunningCustomPreset ? 'Running…' : 'Run custom grid'}</button>
+                </div>
+              )}
+              {customPresetResult && <div className="text-[10px] text-cyan-200" role="status">{customPresetResult.summary} · {customPresetResult.custom.waterDepth.length} cells solved.</div>}
+              {customPresetError && <div className="text-[10px] text-red-200" role="alert">{customPresetError} Select “Use Boston catchment” to return to the default.</div>}
+            </div>
             <div className="flex gap-1.5" role="group" aria-label="Sandbox tool">
               {(['PUMP', 'BARRIER', 'BLOCKAGE'] as const).map(t => (
                 <button key={t} type="button" onClick={() => { setSandboxTool(t); setSandboxStrength(t === 'PUMP' ? 2 : t === 'BARRIER' ? 0.5 : 0.4); }} className={`px-2 py-1 rounded text-[10px] font-mono ${sandboxTool === t ? 'bg-safety-orange text-white font-bold' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>{t}</button>
@@ -767,7 +857,7 @@ export const FloodSimulationView: React.FC = () => {
                   %
                 </div>
                 <p>
-                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave overland flow solver on the 25m USGS DEM grid.
+                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the anisotropic 25.2m × 34.0m EPSG:26986 grid.
                 </p>
                 <p>
                   CULVERT-01-BROOKLINE is represented as an unrouted road-deck point sink on cell [17, 26] (12.5 m³/s heuristic); results are screening outputs, not field-verified conveyance curves.

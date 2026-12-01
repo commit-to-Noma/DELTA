@@ -127,7 +127,7 @@ export type EffectivenessClassification =
 
 export interface SpatialDeflectionMetrics {
   adverseCellCount: number; // Cells where deltaWaterDepthM < -0.01m (plan has >1cm more water than baseline)
-  adverseAreaM2: number;    // adverseCellCount * 625 m²
+  adverseAreaM2: number;    // adverseCellCount multiplied by projected cell area
   maxAdverseDepthIncreaseM: number; // Max local water rise caused by plan (m)
   deflectedVolumeM3: number; // Integrated volume of deflected water on adverse cells (m³)
 }
@@ -540,7 +540,9 @@ function classifyThresholdComparison(
 function buildTemporalThresholdSummary(
   baseline: ScenarioRunMetrics,
   plan: ScenarioRunMetrics,
-  profile: StressProfile
+  profile: StressProfile,
+  cellWidthM: number,
+  cellHeightM: number
 ): TemporalThresholdSummary {
   const dtMacroSeconds = baseline.dtMacroSeconds || 20.0;
   const baseRoadMap = new Map<string, AssetThresholdCrossing>();
@@ -621,7 +623,7 @@ function buildTemporalThresholdSummary(
     delayed30cmRoadCount,
     acceleratedOrNewlyCrossed30cmRoadCount,
     disclosure:
-      `Discrete threshold-crossing times sampled at Δt = ${dtMacroSeconds}s solver macro-step intervals across 25m screening cells ` +
+      `Discrete threshold-crossing times sampled at Δt = ${dtMacroSeconds}s solver macro-step intervals across ${cellWidthM}m × ${cellHeightM}m screening cells ` +
       `(15cm / 30cm depth screening tiers) over ${profile.durationSeconds}s. No sub-step interpolation is performed. ` +
       `These screening metrics do not represent vehicle clearance, ambulance access, road travel time, or real-world response windows.`
   };
@@ -634,9 +636,11 @@ function computePlanDifferential(
   baseline: ScenarioRunMetrics,
   plan: ScenarioRunMetrics,
   planDef: InterventionDefinition,
-  profile: StressProfile
+  profile: StressProfile,
+  cellWidthM: number,
+  cellHeightM: number
 ): PlanDifferential {
-  const cellArea = 625.0; // 25m * 25m
+  const cellArea = cellWidthM * cellHeightM;
 
   // A. Avoided surface flood volume: V_baseline - V_plan
   const avoidedSurfaceVolumeM3 = Math.round(baseline.currentStorageM3 - plan.currentStorageM3);
@@ -817,7 +821,7 @@ function computePlanDifferential(
       `with no decisive passability improvement or volume reduction.`;
   }
 
-  const temporalThresholds = buildTemporalThresholdSummary(baseline, plan, profile);
+  const temporalThresholds = buildTemporalThresholdSummary(baseline, plan, profile, cellWidthM, cellHeightM);
 
   return {
     planId: planDef.id,
@@ -1118,9 +1122,11 @@ export function* executeMultiScenarioEvaluationSteps(
   );
 
   // 5. Compute Comparative Differentials
-  const diffAlpha = computePlanDifferential(baseline, planAlpha, alphaDef, profile);
-  const diffBeta = computePlanDifferential(baseline, planBeta, betaDef, profile);
-  const diffGamma = computePlanDifferential(baseline, planGamma, gammaDef, profile);
+  const cellWidthM = dataset.metadata.grid.dx;
+  const cellHeightM = dataset.metadata.grid.dy ?? cellWidthM;
+  const diffAlpha = computePlanDifferential(baseline, planAlpha, alphaDef, profile, cellWidthM, cellHeightM);
+  const diffBeta = computePlanDifferential(baseline, planBeta, betaDef, profile, cellWidthM, cellHeightM);
+  const diffGamma = computePlanDifferential(baseline, planGamma, gammaDef, profile, cellWidthM, cellHeightM);
 
   // 6. Evidence-Based Comparative Analysis
   const comparison = generateEvidenceBasedFindings(

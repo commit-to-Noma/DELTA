@@ -146,7 +146,7 @@ export const AUTHORITATIVE_WORK_ORDER_LOCATIONS = {
   'plan-gamma': {
     siteId: 'CULVERT-01-BROOKLINE',
     name: 'Brookline Avenue at Muddy River (Road-Deck Point Sink Cell)',
-    facilityCategory: 'DELTA 25m Computational Grid Cell [17, 26]',
+    facilityCategory: 'DELTA anisotropic solver-grid cell [17, 26]',
     projected: { x: 232302.11, y: 899074.88 },
     wgs84: { lat: 42.34150, lon: -71.10800 },
     gridCell: [17, 26] as [number, number],
@@ -158,12 +158,12 @@ export const AUTHORITATIVE_WORK_ORDER_LOCATIONS = {
   'plan-beta': {
     siteId: 'PUMP-BETA-MOBILE',
     name: 'Muddy River Channel Retention Invert Depression (Planning Staging Location)',
-    facilityCategory: 'DELTA 25m Computational Grid Cell [17, 25]',
+    facilityCategory: 'DELTA anisotropic solver-grid cell [17, 25]',
     projected: { x: 232277.11, y: 899074.88 },
     wgs84: { lat: 42.34150, lon: -71.10830 },
     gridCell: [17, 25] as [number, number],
     accessCorridor: 'Longwood Ave → Brookline Ave South (Unverified Ingress Route)',
-    provenanceNotice: 'Open-channel topographic depression identified in 25m USGS DEM. Ground firmness, bearing capacity, and equipment access for mobile pumping have not been field verified.',
+    provenanceNotice: 'Open-channel topographic depression identified in the USGS-derived catchment grid. Ground firmness, bearing capacity, and equipment access for mobile pumping have not been field verified.',
     isRoadDeckAbstraction: false,
     locationClassification: 'DERIVED' as ProvenanceClassification
   },
@@ -497,7 +497,7 @@ export function prepareWorkOrderFromDecision(
         gridCell: location.gridCell
       },
       classification: location.locationClassification,
-      sourceRef: planId === 'plan-alpha' ? 'OpenStreetMap Way 1377084984 Centerline Node' : 'USGS 25m DEM Catchment Grid',
+      sourceRef: planId === 'plan-alpha' ? 'OpenStreetMap Way 1377084984 Centerline Node' : 'USGS-derived Catchment Grid',
       verificationStatus: planId === 'plan-alpha' ? 'VERIFIED' : 'UNESTABLISHED_ASSUMPTION',
       disclosure: location.provenanceNotice
     },
@@ -541,7 +541,7 @@ export function prepareWorkOrderFromDecision(
       attribute: 'Avoided Surface Storage Volume',
       value: avoidedSurfaceVolumeM3,
       classification: 'DERIVED',
-      derivationMethod: 'DELTA 2D Diffusive-Wave Hydrodynamic Numerical Solver (25m grid, 6-hr design storm)',
+      derivationMethod: 'DELTA 2D Diffusive-Wave Hydrodynamic Numerical Solver (25.2m × 34.0m EPSG:26986 grid, 6-hr design storm)',
       verificationStatus: 'CALCULATED_ESTIMATE',
       disclosure: `Comparative simulation output: Baseline Storage (${avoidedSurfaceVolumeM3 > 0 ? '+' : ''}${avoidedSurfaceVolumeM3} m³ difference). Planning-level screening metric, not an engineering guarantee.`
     },
@@ -574,7 +574,7 @@ export function prepareWorkOrderFromDecision(
   };
 
   const solverAbstractionNotice = planId === 'plan-gamma'
-    ? "In DELTA's 25m planning model, the culvert is abstracted as a lumped conduit / point sink (12.5 m³/s nominal capacity heuristic) applied to road-deck cell [17, 26]. It is not a coupled 1D/2D dynamic conduit link."
+    ? "In DELTA's anisotropic planning grid, the culvert is abstracted as a lumped conduit / point sink (12.5 m³/s nominal capacity heuristic) applied to road-deck cell [17, 26]. It is not a coupled 1D/2D dynamic conduit link."
     : planId === 'plan-beta'
     ? 'Modeled as an active 2.0 m³/s point sink on cell [17, 25] conserving mass. Real-world pump head loss, suction lift, and line friction are not dynamically simulated.'
     : 'Modeled as an elevated cell edge weir diverting overland flux. Adverse deflection onto neighboring curb cells is explicitly accounted for.';

@@ -9,13 +9,10 @@ import crypto from 'crypto';
 
 export const MAX_SIMULATION_PAYLOAD_BYTES = 65536; // 64 KB
 export const DEFAULT_STALENESS_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const CANONICAL_SCENARIO_HASH_VERSION = 'v2';
 
-/**
- * Computes a deterministic canonical SHA-256 scenario hash from model parameters.
- * Does NOT trust client-supplied hashes as proof of physical validity.
- */
-export function computeCanonicalScenarioHash(inputs = {}) {
-  const canonical = {
+function canonicalScenarioV1(inputs) {
+  return {
     cellResolutionM: Number(inputs.cellResolutionM ?? 25.0),
     durationHours: Number(inputs.durationHours ?? 6.0),
     gridDimensions: String(inputs.gridDimensions ?? '64x64'),
@@ -25,15 +22,49 @@ export function computeCanonicalScenarioHash(inputs = {}) {
     stormDepthMm: Number(inputs.stormDepthMm ?? (inputs.stormId === '10-year' ? 78.5 : inputs.stormId === '100-year' ? 122.0 : 104.2)),
     stormId: String(inputs.stormId ?? '50-year')
   };
+}
 
+function canonicalScenarioV2(inputs) {
+  return {
+    ...canonicalScenarioV1(inputs),
+    cellResolutionM: Number(inputs.cellSpacingXM ?? inputs.dx ?? inputs.cellResolutionM ?? 25.2),
+    cellSpacingYM: Number(inputs.cellSpacingYM ?? inputs.dy ?? 34.0)
+  };
+}
+
+function hashCanonicalScenario(canonical) {
   const sortedKeys = Object.keys(canonical).sort();
   const canonicalString = JSON.stringify(canonical, sortedKeys);
   const hashHex = crypto.createHash('sha256').update(canonicalString).digest('hex');
+  return `sha256:${hashHex}`;
+}
+
+/**
+ * Computes a deterministic canonical SHA-256 scenario hash from model parameters.
+ * Does NOT trust client-supplied hashes as proof of physical validity.
+ */
+export function computeCanonicalScenarioHash(inputs = {}) {
+  const canonical = canonicalScenarioV2(inputs);
 
   return {
     canonicalScenario: canonical,
-    scenarioHash: `sha256:${hashHex}`
+    scenarioHash: hashCanonicalScenario(canonical),
+    scenarioHashVersion: CANONICAL_SCENARIO_HASH_VERSION
   };
+}
+
+export function verifyCanonicalScenarioHash(record) {
+  if (!record || typeof record !== 'object') return false;
+  const version = record.scenarioHashVersion;
+  if ((version !== undefined && version !== null && !['v1', CANONICAL_SCENARIO_HASH_VERSION].includes(version)) ||
+      !record.canonicalScenario || !record.scenarioHash) return false;
+  const versions = version === undefined || version === null ? ['v1', CANONICAL_SCENARIO_HASH_VERSION] : [version];
+  return versions.some((candidateVersion) => {
+    const canonical = candidateVersion === 'v1'
+      ? canonicalScenarioV1(record.canonicalScenario)
+      : canonicalScenarioV2(record.canonicalScenario);
+    return hashCanonicalScenario(canonical) === record.scenarioHash;
+  });
 }
 
 /**

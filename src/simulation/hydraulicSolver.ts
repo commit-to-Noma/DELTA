@@ -14,7 +14,8 @@ export interface DrainageInlet {
 export interface HydraulicGridConfig {
   nx: number;
   ny: number;
-  dx: number; // spatial step in meters (dx = dy)
+  dx: number; // cell width in meters in the configured projected CRS
+  dy?: number; // cell height in meters; defaults to dx for square-grid compatibility
   elevation: Float64Array;
   manningN?: number; // default 0.025
   infiltrationRate?: Float64Array; // m/s infiltration capacity
@@ -56,6 +57,13 @@ export function createHydraulicState(
   config: HydraulicGridConfig,
   initialDepth?: Float64Array
 ): SimulationState {
+  if (!Number.isFinite(config.dx) || config.dx <= 0) {
+    throw new Error('Grid dx must be a positive finite number');
+  }
+  const dy = config.dy ?? config.dx;
+  if (!Number.isFinite(dy) || dy <= 0) {
+    throw new Error('Grid dy must be a positive finite number');
+  }
   const numCells = config.nx * config.ny;
   if (config.elevation.length !== numCells) {
     throw new Error(`Elevation array length (${config.elevation.length}) must match nx * ny (${numCells})`);
@@ -72,7 +80,7 @@ export function createHydraulicState(
     }
   }
 
-  const cellArea = config.dx * config.dx;
+  const cellArea = config.dx * dy;
   let initialStorageM3 = 0;
   for (let i = 0; i < numCells; i++) {
     initialStorageM3 += waterDepth[i] * cellArea;
@@ -81,6 +89,7 @@ export function createHydraulicState(
   return {
     config: {
       ...config,
+      dy,
       manningN: config.manningN ?? 0.025,
       infiltrationRate: config.infiltrationRate ?? new Float64Array(numCells),
       drainageInlets: config.drainageInlets ?? [],
@@ -113,8 +122,9 @@ export function stepHydraulics(
 ): SimulationState {
   const { config, waterDepth, accounting } = state;
   const { nx, ny, dx } = config;
+  const dy = config.dy ?? dx;
   const numCells = nx * ny;
-  const cellArea = dx * dx;
+  const cellArea = dx * dy;
   const manningN = config.manningN || 0.025;
   const slopeEpsilon = 1e-4;
   const depthEpsilon = 1e-5; // minimum depth for flow conveyance (0.01 mm)
@@ -171,7 +181,7 @@ export function stepHydraulics(
 
     const dtDiffusive = (0.5 * cellArea) / (4 * maxDiffusionCoeff);
     const waveSpeed = Math.sqrt(9.81 * Math.max(0.01, maxDepth));
-    const dtAdvective = (0.5 * dx) / (waveSpeed + 1.0);
+    const dtAdvective = (0.5 * Math.min(dx, dy)) / (waveSpeed + 1.0);
 
     // Limit maximum sub-step for precision; prevent sub-step from exceeding dtRemaining
     let dtSub = Math.min(dtRemaining, options.maxSubStepSeconds ?? 0.5, dtDiffusive, dtAdvective);
@@ -220,8 +230,8 @@ export function stepHydraulics(
             const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
             if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
 
-            // Q = velocity * area = velocity * (dx * hFlow)
-            const qMagnitude = velocity * dx * hFlow;
+            // An x-face spans the cell height.
+            const qMagnitude = velocity * dy * hFlow;
 
             if (deltaEta > 0) {
               // Flow from c1 -> c2 (+x)
@@ -256,7 +266,7 @@ export function stepHydraulics(
           const hFlow = Math.max(0, flowHead - flowThreshold);
 
           if (hFlow > depthEpsilon) {
-            const slope = Math.abs(deltaEta) / dx;
+            const slope = Math.abs(deltaEta) / dy;
             const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
             if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
 
@@ -370,7 +380,14 @@ export function stepHydraulics(
           // Free weir-type discharge over boundary
           const slopeOut = 0.01;
           const vOut = (1 / manningN) * Math.pow(h[c], 2 / 3) * Math.sqrt(slopeOut);
-          const qOut = vOut * dx * h[c];
+          const row = Math.floor(c / nx);
+          const col = c % nx;
+          const boundaryWidth = row === 0 || row === ny - 1
+            ? dx
+            : col === 0 || col === nx - 1
+              ? dy
+              : dx;
+          const qOut = vOut * boundaryWidth * h[c];
           const maxOutVol = h[c] * cellArea;
           const outVol = Math.min(maxOutVol, qOut * dtSub);
 

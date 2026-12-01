@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // @ts-ignore JS resolvers
-import { validateCustomAction, applyCustomActions } from '../src/simulation/customSandbox';
+import { validateCustomAction, applyCustomActions, parseCustomCatchmentPreset, executeCustomSandboxAsync } from '../src/simulation/customSandbox';
 // @ts-ignore
 import { isFloodIncidentText, buildProactiveComment, handleIssueCreatedTrigger } from '../src/resolvers/proactiveTrigger.js';
 // @ts-ignore
@@ -13,6 +13,7 @@ import { createHydraulicConfigFromCatchmentTestHelper } from './helpers/customCo
 // @ts-ignore
 import { executeCustomSandboxAsync } from '../src/simulation/customSandbox';
 import { loadBostonCatchment } from '../src/data/catchmentLoader';
+import sampleCatchmentPreset from '../src/data/sampleCatchmentPreset.json';
 
 describe('Upgrade 1: custom sandbox validation', () => {
   it('rejects out-of-grid and clamps strength', () => {
@@ -33,6 +34,36 @@ describe('Upgrade 1: custom sandbox validation', () => {
     expect(Number.isFinite(r.delta.avoidedVolumeM3)).toBe(true);
     expect(r.summary).toContain('custom sandbox');
   }, 120000);
+
+  it('validates and solves the non-Boston sample grid without plotting it on Boston', async () => {
+    const preset = parseCustomCatchmentPreset(sampleCatchmentPreset);
+    const profile: any = { id: 'custom-grid-smoke', durationSeconds: 60, durationHours: 1 / 60, totalRainfallMm: 1, rainfallIntensityMmPerHour: 60 };
+    const result = await executeCustomSandboxAsync(preset, profile, [], [], 1);
+    expect(result.custom.waterDepth).toHaveLength(8 * 8);
+    expect(result.custom.waterDepth.some((depth: number) => depth > 0)).toBe(true);
+    expect(result.custom.waterDepth.every((depth: number) => Number.isFinite(depth))).toBe(true);
+  });
+
+  it('accepts a GeoJSON FeatureCollection carrying a grid matrix in feature properties', () => {
+    const preset = parseCustomCatchmentPreset({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        properties: { name: 'GeoJSON grid', crs: 'EPSG:4326', nx: 2, ny: 1, dx: 5, dy: 8, elevations: [[3, 2]] },
+        geometry: null
+      }]
+    });
+    expect(preset.elevationMatrix).toEqual([[3, 2]]);
+    expect(preset.dx * preset.dy).toBe(40);
+  });
+
+  it.each([
+    ['dimensions over the limit', { crs: 'EPSG:4326', nx: 257, ny: 1, dx: 1, dy: 1, elevationMatrix: [[0]] }],
+    ['missing CRS and cell size', { nx: 1, ny: 1, elevationMatrix: [[0]] }],
+    ['non-finite elevation', { crs: 'EPSG:4326', nx: 1, ny: 1, dx: 1, dy: 1, elevationMatrix: [[Number.POSITIVE_INFINITY]] }]
+  ])('rejects invalid custom preset: %s', (_description, input) => {
+    expect(() => parseCustomCatchmentPreset(input)).toThrow(/Invalid catchment preset/);
+  });
 });
 
 describe('Upgrade 2: proactive trigger', () => {

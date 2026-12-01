@@ -19,11 +19,138 @@ export interface CustomSandboxResult {
   summary: string;
 }
 
+export interface CustomCatchmentPreset {
+  id: string;
+  name: string;
+  crs: string;
+  nx: number;
+  ny: number;
+  dx: number;
+  dy: number;
+  elevationMatrix: number[][];
+}
+
 export const CUSTOM_ACTION_LIMITS: Record<CustomActionType, { min: number; max: number; unit: string; label: string }> = {
   PUMP: { min: 0.5, max: 4, unit: 'm³/s sink', label: 'Mobile pump' },
   BARRIER: { min: 0.2, max: 1, unit: 'm crest', label: 'Deployable barrier' },
   BLOCKAGE: { min: 0.3, max: 0.6, unit: 'm block', label: 'Debris blockage' },
 };
+
+type JsonObject = Record<string, unknown>;
+
+function isObject(value: unknown): value is JsonObject {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function invalidPreset(message: string): never {
+  throw new Error(`Invalid catchment preset: ${message}`);
+}
+
+export function parseCustomCatchmentPreset(input: unknown): CustomCatchmentPreset {
+  if (!isObject(input)) return invalidPreset('expected a JSON object or GeoJSON Feature/FeatureCollection.');
+
+  const collectionFeatures = input.type === 'FeatureCollection' && Array.isArray(input.features)
+    ? input.features
+    : null;
+  if (input.type === 'FeatureCollection' && !collectionFeatures) {
+    return invalidPreset('GeoJSON FeatureCollection must contain a features array.');
+  }
+  const feature = input.type === 'Feature'
+    ? input
+    : collectionFeatures?.length === 1 && isObject(collectionFeatures[0])
+      ? collectionFeatures[0]
+      : null;
+  if ((input.type === 'Feature' || collectionFeatures) && !feature && collectionFeatures?.length !== 0) {
+    return invalidPreset('GeoJSON must contain one grid feature or per-cell features.');
+  }
+
+  const rootProperties = isObject(input.properties) ? input.properties : {};
+  const featureProperties = isObject(feature?.properties) ? feature.properties : {};
+  const properties: JsonObject = { ...rootProperties, ...featureProperties, ...input };
+  const grid = isObject(properties.grid) ? properties.grid : properties;
+  const nx = grid.nx ?? properties.nx;
+  const ny = grid.ny ?? properties.ny;
+  if (!Number.isInteger(nx) || !Number.isInteger(ny) || Number(nx) < 1 || Number(ny) < 1) {
+    return invalidPreset('grid nx and ny must be positive integers.');
+  }
+  if (Number(nx) > 256 || Number(ny) > 256) {
+    return invalidPreset('grid dimensions may not exceed 256 × 256 cells.');
+  }
+
+  const rawCellSize = grid.cellSize ?? properties.cellSize;
+  const rawDx = grid.dx ?? properties.dx ?? (isObject(rawCellSize) ? rawCellSize.x : rawCellSize);
+  const rawDy = grid.dy ?? properties.dy ?? (isObject(rawCellSize) ? rawCellSize.y : rawDx);
+  const dx = typeof rawDx === 'number' ? rawDx : Number.NaN;
+  const dy = typeof rawDy === 'number' ? rawDy : Number.NaN;
+  if (!Number.isFinite(dx) || dx <= 0 || !Number.isFinite(dy) || dy <= 0) {
+    return invalidPreset('a positive finite cellSize or positive finite dx and dy are required.');
+  }
+
+  const crsValue = properties.crs ?? properties.crsLabel;
+  const crs = typeof crsValue === 'string' ? crsValue.trim() : '';
+  if (!crs || crs.length > 128) return invalidPreset('a non-empty CRS label (max 128 characters) is required.');
+
+  let matrix: unknown = grid.elevationMatrix ?? grid.elevations ??
+    properties.elevationMatrix ?? properties.elevations;
+  if (!Array.isArray(matrix) && collectionFeatures && collectionFeatures.length > 1) {
+    const cells = Array.from({ length: Number(ny) }, () => new Array<number | undefined>(Number(nx)));
+    for (const item of collectionFeatures) {
+      if (!isObject(item) || !isObject(item.properties)) {
+        return invalidPreset('each GeoJSON cell feature must have row, col, and elevation properties.');
+      }
+      const { row, col } = item.properties;
+      const elevation = item.properties.elevation ?? item.properties.elevationM;
+      if (!Number.isInteger(row) || !Number.isInteger(col) ||
+          Number(row) < 0 || Number(row) >= Number(ny) ||
+          Number(col) < 0 || Number(col) >= Number(nx) ||
+          typeof elevation !== 'number' || !Number.isFinite(elevation) ||
+          cells[Number(row)][Number(col)] !== undefined) {
+        return invalidPreset('GeoJSON cell features must uniquely cover valid row/col indices with finite elevations.');
+      }
+      cells[Number(row)][Number(col)] = elevation;
+    }
+    if (cells.some((row) => row.some((value) => value === undefined))) {
+      return invalidPreset('GeoJSON cell features must cover every grid cell.');
+    }
+    matrix = cells;
+  }
+
+  if (!Array.isArray(matrix) || matrix.length !== Number(ny)) {
+    return invalidPreset(`elevation matrix must contain exactly ${ny} rows.`);
+  }
+  const elevationMatrix: number[][] = [];
+  for (let row = 0; row < Number(ny); row++) {
+    const values: unknown = matrix[row];
+    if (!Array.isArray(values) || values.length !== Number(nx)) {
+      return invalidPreset(`elevation row ${row} must contain exactly ${nx} cells.`);
+    }
+    if (!values.every((value): value is number => typeof value === 'number' && Number.isFinite(value))) {
+      return invalidPreset(`elevation row ${row} contains a non-finite or non-numeric value.`);
+    }
+    elevationMatrix.push([...values]);
+  }
+
+  const nameValue = properties.name ?? properties.catchmentName;
+  const name = typeof nameValue === 'string' && nameValue.trim()
+    ? nameValue.trim().slice(0, 120)
+    : 'Custom catchment';
+  const fingerprintSource = JSON.stringify({ crs, dx, dy, elevationMatrix });
+  let fingerprint = 2166136261;
+  for (let index = 0; index < fingerprintSource.length; index++) {
+    fingerprint = Math.imul(fingerprint ^ fingerprintSource.charCodeAt(index), 16777619);
+  }
+
+  return {
+    id: `custom-${Number(nx)}x${Number(ny)}-${(fingerprint >>> 0).toString(16)}`,
+    name,
+    crs,
+    nx: Number(nx),
+    ny: Number(ny),
+    dx,
+    dy,
+    elevationMatrix
+  };
+}
 
 export function validateCustomAction(a: Partial<CustomAction>, nx = 64, ny = 64): CustomAction {
   if (!a || !['PUMP', 'BARRIER', 'BLOCKAGE'].includes(a.type as string)) throw new Error('Custom action type must be PUMP, BARRIER or BLOCKAGE');
@@ -52,19 +179,31 @@ function coarsen(config: HydraulicGridConfig, f: number): HydraulicGridConfig {
   const elevation = new Float64Array(nx * ny); const infiltrationRate = config.infiltrationRate ? new Float64Array(nx * ny) : undefined;
   for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { let e = 0, inf = 0; for (let dr = 0; dr < f; dr++) for (let dc = 0; dc < f; dc++) { const s = (r * f + dr) * config.nx + (c * f + dc); e += config.elevation[s] || 0; if (infiltrationRate && config.infiltrationRate) inf += config.infiltrationRate[s] || 0; } elevation[r * nx + c] = e / (f * f); if (infiltrationRate) infiltrationRate[r * nx + c] = inf / (f * f); }
   const remap = (i: number) => Math.floor(Math.floor(i / config.nx) / f) * nx + Math.floor((i % config.nx) / f);
-  return { ...config, nx, ny, dx: config.dx * f, elevation, infiltrationRate, drainageInlets: (config.drainageInlets || []).map(i => ({ ...i, index: remap(i.index) })), openBoundaryIndices: [...new Set((config.openBoundaryIndices || []).map(remap))] };
+  return { ...config, nx, ny, dx: config.dx * f, dy: (config.dy ?? config.dx) * f, elevation, infiltrationRate, drainageInlets: (config.drainageInlets || []).map(i => ({ ...i, index: remap(i.index) })), openBoundaryIndices: [...new Set((config.openBoundaryIndices || []).map(remap))] };
 }
 function upsample(depth: Float64Array, nx: number, ny: number, f: number): Float64Array { const cnx = Math.floor(nx / f); const out = new Float64Array(nx * ny); for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) out[r * nx + c] = depth[Math.floor(r / f) * cnx + Math.floor(c / f)] || 0; return out; }
 function rateAt(p: RainfallScheduleInput, t: number, scale: number): number { if (t >= p.durationSeconds) return 0; if (p.hyetographHours?.length) return (p.hyetographHours[Math.min(p.hyetographHours.length - 1, Math.floor(t / 3600))].rateMmPerHour) * scale; return (p.rainfallIntensityMmPerHour ?? p.totalRainfallMm / Math.max(p.durationHours, 1e-6)) * scale; }
 
-export async function executeCustomSandboxAsync(dataset: BostonCatchmentDataset, profile: RainfallScheduleInput, activeDisruptionIds: string[], actions: CustomAction[], rainfallScale = 1): Promise<CustomSandboxResult> {
-  const valid = actions.map(a => validateCustomAction(a, dataset.metadata.grid.nx, dataset.metadata.grid.ny));
+export async function executeCustomSandboxAsync(dataset: BostonCatchmentDataset | CustomCatchmentPreset, profile: RainfallScheduleInput, activeDisruptionIds: string[], actions: CustomAction[], rainfallScale = 1): Promise<CustomSandboxResult> {
+  const isCustom = 'nx' in dataset && 'ny' in dataset && !('metadata' in dataset);
+  const nx = isCustom ? dataset.nx : dataset.metadata.grid.nx;
+  const ny = isCustom ? dataset.ny : dataset.metadata.grid.ny;
+  const valid = actions.map(a => validateCustomAction(a, nx, ny));
   const scale = Math.min(1.5, Math.max(0.5, Number(rainfallScale) || 1));
-  const { nx, ny } = dataset.metadata.grid;
-  const base = createHydraulicConfigFromCatchment(dataset, { manningN: 0.025, defaultInfiltrationMmPerHour: 2.0, openBoundaries: 'muddy_river_outlet' });
+  const base: HydraulicGridConfig = isCustom
+    ? {
+        nx,
+        ny,
+        dx: dataset.dx,
+        dy: dataset.dy,
+        elevation: Float64Array.from(dataset.elevationMatrix.flat()),
+        manningN: 0.025,
+        drainageInlets: []
+      }
+    : createHydraulicConfigFromCatchment(dataset, { manningN: 0.025, defaultInfiltrationMmPerHour: 2.0, openBoundaries: 'muddy_river_outlet' });
   const disruptions = activeDisruptionIds.map(id => AUTHORITATIVE_DISRUPTIONS.find(d => d.id === id)).filter(Boolean) as typeof AUTHORITATIVE_DISRUPTIONS;
   if (base.drainageInlets && disruptions.length) base.drainageInlets = base.drainageInlets.map(inlet => { const m = disruptions.find(d => d!.gridCell[0] * nx + d!.gridCell[1] === inlet.index || d!.targetInletId === inlet.inletId); return m ? { ...inlet, blockageRatio: m.blockageRatio } : { ...inlet }; });
-  const f = nx >= 64 ? 2 : 1;
+  const f = nx >= 64 && ny >= 64 && nx % 2 === 0 && ny % 2 === 0 ? 2 : 1;
   const run = async (cfg: HydraulicGridConfig) => {
     const solveCfg = f > 1 ? coarsen(cfg, f) : cfg; let s: SimulationState = createHydraulicState(solveCfg);
     const steps = Math.max(1, Math.floor(profile.durationSeconds / 60));

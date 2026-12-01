@@ -52,7 +52,7 @@ export function exportBriefingToMarkdown(briefing: DecisionBriefing): string {
   lines.push(`- **Selected Profile:** ${sc.profileLabel}`);
   lines.push(`- **Profile Classification:** ${sc.isRegionalBenchmark ? 'Regional NOAA Atlas 14 Benchmark' : 'Synthetic Exploratory Stress Profile'}`);
   lines.push(`- **Total Precipitation:** ${sc.totalRainfallMm.toFixed(1)} mm over ${sc.durationHours.toFixed(1)} hours (Peak Intensity: ${sc.peakIntensityMmPerHour.toFixed(1)} mm/h)`);
-  lines.push(`- **Spatial Grid:** ${sc.gridResolutionM}m uniform resolution (${sc.domainDimensionM})`);
+  lines.push(`- **Spatial Grid:** ${sc.domainDimensionM}`);
   lines.push(`- **Hydraulic Disruption:** ${sc.disruptionId} (${sc.culvertStatus})`);
   lines.push(`- **Meteorological Provenance:** ${sc.provenance}`);
   if (sc.disclosures.length > 0) {

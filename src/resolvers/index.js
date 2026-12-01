@@ -129,7 +129,7 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
   validateSimulationRunPayload(summary);
 
   // 3. Server-side Canonical Scenario Hash Computation
-  const { canonicalScenario, scenarioHash } = computeCanonicalScenarioHash(summary);
+  const { canonicalScenario, scenarioHash, scenarioHashVersion } = computeCanonicalScenarioHash(summary);
 
   // If client provided a scenarioHash, assert consistency with server-computed hash
   if (summary.scenarioHash && summary.scenarioHash !== scenarioHash) {
@@ -144,6 +144,7 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
   const record = {
     ...summary,
     scenarioHash,
+    scenarioHashVersion,
     canonicalScenario,
     savedByAccountId: effectiveAccountId,
     savedAt: new Date().toISOString(),

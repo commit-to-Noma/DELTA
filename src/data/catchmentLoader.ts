@@ -4,7 +4,7 @@
  * with the 2D Mass-Conserving Hydraulic Simulation Engine.
  * 
  * Strictly referenced to EPSG:26986 (NAD83 / Massachusetts Mainland)
- * with a genuine 1600m x 1600m computational domain at 25.0m square cells.
+ * with anisotropic 25.2m x 34.0m solver cells in projected EPSG:26986 meters.
  */
 
 import bostonCatchmentRaw from './bostonLongwoodCatchment.json';
@@ -257,6 +257,7 @@ export function createHydraulicConfigFromCatchment(
   options: CatchmentToGridOptions = {}
 ): HydraulicGridConfig {
   const { nx, ny, dx } = dataset.metadata.grid;
+  const dy = dataset.metadata.grid.dy ?? dx;
   const numCells = nx * ny;
   const elevation = new Float64Array(numCells);
 
@@ -311,6 +312,7 @@ export function createHydraulicConfigFromCatchment(
     nx,
     ny,
     dx,
+    dy,
     elevation,
     manningN: options.manningN ?? 0.025,
     drainageInlets,

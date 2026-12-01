@@ -29,6 +29,8 @@ import {
 } from '../src/resolvers/index.js';
 import { loadBostonCatchment } from '../src/data/catchmentLoader';
 import { projectedToLatLon } from '../src/resolvers/coordinates.js';
+// @ts-ignore JS resolver
+import { verifyCanonicalScenarioHash } from '../src/resolvers/simulationValidation.js';
 
 describe('Task 0.7.3.1 Architectural Remediation Suite', () => {
   beforeEach(() => {
@@ -134,6 +136,28 @@ describe('Task 0.7.3.1 Architectural Remediation Suite', () => {
       const hash2 = computeCanonicalScenarioHash({ stormId: '50-year', manningN: 0.025 });
       expect(hash1.scenarioHash).toBe(hash2.scenarioHash);
       expect(hash1.scenarioHash).toMatch(/^sha256:[a-f0-9]{64}$/);
+      expect(hash1.scenarioHashVersion).toBe('v2');
+      expect(hash1.canonicalScenario.cellResolutionM).toBe(25.2);
+      expect(hash1.canonicalScenario.cellSpacingYM).toBe(34);
+    });
+
+    it('TEST-INT-04: Verifies frozen v1 hashes and rejects unknown hash versions', () => {
+      const legacyCanonical = {
+        cellResolutionM: 25,
+        durationHours: 6,
+        gridDimensions: '64x64',
+        infiltrationRateMmPerHour: 2,
+        manningN: 0.025,
+        sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+        stormDepthMm: 104.2,
+        stormId: '50-year'
+      };
+      const legacyHash = 'sha256:f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47';
+      expect(verifyCanonicalScenarioHash({ canonicalScenario: legacyCanonical, scenarioHash: legacyHash })).toBe(true);
+      expect(verifyCanonicalScenarioHash({ canonicalScenario: legacyCanonical, scenarioHash: legacyHash, scenarioHashVersion: 'v1' })).toBe(true);
+      expect(verifyCanonicalScenarioHash({ canonicalScenario: legacyCanonical, scenarioHash: legacyHash, scenarioHashVersion: 'v3' })).toBe(false);
+      const current = computeCanonicalScenarioHash({ stormId: '50-year' });
+      expect(verifyCanonicalScenarioHash({ canonicalScenario: current.canonicalScenario, scenarioHash: current.scenarioHash })).toBe(true);
     });
 
     it('TEST-INT-02: Rejects client-supplied scenarioHash that mismatches server computation', async () => {
@@ -149,6 +173,7 @@ describe('Task 0.7.3.1 Architectural Remediation Suite', () => {
     it('TEST-INT-03: Persists authoritative canonical scenario and hash with record', async () => {
       const res = await saveSimulationRun(VALID_RUN_SUMMARY, null, VALID_USER_AUTH);
       expect(res.data.scenarioHash).toBeDefined();
+      expect(res.data.scenarioHashVersion).toBe('v2');
       expect(res.data.canonicalScenario).toBeDefined();
       expect(res.data.canonicalScenario.stormId).toBe('50-year');
     });

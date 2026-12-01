@@ -724,7 +724,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
       <div className="p-2.5 rounded bg-onyx-900/60 border border-onyx-800 flex items-start gap-2 text-[10px] text-storm-400">
         <Info className="w-3.5 h-3.5 text-storm-500 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold text-storm-300">SCIENTIFIC SCREENING NOTICE:</span> 2D diffusive-wave screening model (25 m cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
+          <span className="font-bold text-storm-300">SCIENTIFIC SCREENING NOTICE:</span> 2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
         </div>
       </div>
     </div>

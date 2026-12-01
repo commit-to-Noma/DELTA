@@ -218,7 +218,8 @@ describe('Workstream 5: Tactical Decision Briefing & Operational Intelligence', 
     const briefing = generateDecisionBriefing(evalResult, dataset);
     const disclosures = briefing.limitationsAndDisclosures.join(' ');
 
-    expect(disclosures).toContain('25m spatial grid');
+    expect(disclosures).toContain('Anisotropic solver grid');
+    expect(disclosures).toContain('856.8 m²');
     expect(disclosures).toContain('CULVERT-01-BROOKLINE');
     expect(disclosures).toContain('point sink');
     expect(disclosures).toContain('Screening-level');
