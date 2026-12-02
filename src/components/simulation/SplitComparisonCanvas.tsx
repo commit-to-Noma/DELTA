@@ -21,7 +21,7 @@ import {
   CellHoverInfo
 } from './GeographicSimulationCanvas';
 
-export type ComparisonViewMode = 'side-by-side' | 'curtain' | 'delta';
+export type ComparisonViewMode = 'side-by-side' | 'curtain' | 'delta' | 'swipe';
 
 export interface SharedCellDeltaReading {
   row: number;
@@ -173,6 +173,18 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           >
             <SlidersHorizontal className="w-3 h-3 text-safety-orange" />
             <span>Comparison Curtain</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeComparisonMode('swipe')}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
+              comparisonMode === 'swipe'
+                ? 'bg-onyx-800 text-white font-bold'
+                : 'text-storm-400 hover:text-storm-200'
+            }`}
+          >
+            <Layers className="w-3 h-3 text-purple-400" />
+            <span>Swipe Slider</span>
           </button>
           <button
             type="button"
@@ -346,6 +358,79 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             onSelectRoad={onSelectRoad}
             onSelectFacility={onSelectFacility}
           />
+        </div>
+      )}
+
+      {comparisonMode === 'swipe' && (
+        <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
+          <div className="relative flex-1 min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+            {/* Base Layer: Selected Intervention Plan (Full width) */}
+            <div className="absolute inset-0">
+              <GeographicSimulationCanvas
+            showViewportControls={false} interactiveViewport={false}
+            dataset={dataset}
+            waterDepth={planWaterDepth}
+            baselineWaterDepth={baselineWaterDepth}
+            viewMode="standard"
+            activeLayers={activeLayers}
+            selectedCell={syncedReticleCell}
+            selectedRoadId={selectedRoadId}
+            selectedFacilityId={selectedFacilityId}
+            stagedWorkOrders={stagedWorkOrders}
+            activePlanId={activePlanId}
+            onCellHover={handleHover}
+            onCellClick={handleClick}
+            onSelectRoad={onSelectRoad}
+            onSelectFacility={onSelectFacility}
+              />
+            </div>
+
+            {/* Clipped Overlay: Baseline (Visible from 0% to curtainPercent%) */}
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{ clipPath: `inset(0 ${100 - curtainPercent}% 0 0)` }}
+            >
+              <GeographicSimulationCanvas
+            showViewportControls={false} interactiveViewport={false}
+            dataset={dataset}
+            waterDepth={baselineWaterDepth}
+            viewMode="standard"
+            activeLayers={{ ...activeLayers, workOrders: false, adversePonding: false, legend: false }}
+            selectedCell={syncedReticleCell}
+            selectedRoadId={selectedRoadId}
+            selectedFacilityId={selectedFacilityId}
+              />
+            </div>
+
+            {/* Draggable Divider Handle */}
+            <div
+              className="absolute top-0 bottom-0 w-1 bg-white cursor-col-resize z-20 shadow-lg"
+              style={{ left: `calc(${curtainPercent}% - 1px)` }}
+            />
+
+            {/* Corner Labels */}
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
+              LEFT: {baselineLabel}
+            </div>
+            <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
+              RIGHT: {planShortLabel}
+            </div>
+          </div>
+
+          {/* Curtain Slider Control */}
+          <div className="flex items-center gap-3 bg-onyx-950 border border-onyx-800 rounded px-3 py-1.5 text-[10px] font-mono">
+            <span className="text-storm-400">Baseline ({curtainPercent}%)</span>
+            <input
+              type="range"
+              aria-label="Baseline versus intervention swipe slider"
+              min={0}
+              max={100}
+              value={curtainPercent}
+              onChange={(e) => setCurtainPercent(Number(e.target.value))}
+              className="flex-1 accent-purple-500 cursor-pointer"
+            />
+            <span className="text-purple-300">{planShortLabel} ({100 - curtainPercent}%)</span>
+          </div>
         </div>
       )}
 

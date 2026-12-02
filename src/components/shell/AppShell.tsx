@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, lazy, Suspense } from 'react';
 import { DeltaLogo } from '../common/DeltaLogo';
 import {
   MapPin,
@@ -24,11 +24,11 @@ import {
 import { OverviewDistrictView } from './views/OverviewDistrictView';
 import { FloodSimulationView } from './views/FloodSimulationView';
 import { InterventionsView } from './views/InterventionsView';
-import { DecisionBriefingView } from './views/DecisionBriefingView';
+const DecisionBriefingView = lazy(() => import('./views/DecisionBriefingView').then(module => ({ default: module.DecisionBriefingView })));
 import { OperationalTicketsView } from './views/OperationalTicketsView';
 import { IssuePanel } from '../jira/IssuePanel';
 import { LiveContextStatus } from './LiveContextStatus';
-import { GovernanceSettings } from './GovernanceSettings';
+const GovernanceSettings = lazy(() => import('./GovernanceSettings').then(module => ({ default: module.GovernanceSettings })));
 import { SiteReadinessCard } from './SiteReadinessCard';
 import { isDemoWorkOrder } from '../../simulation/phase2Ux';
 
@@ -180,7 +180,9 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             <User className="w-3.5 h-3.5 text-storm-400" />
             <span className="text-storm-200 font-medium">Duty Incident Commander · Settings</span>
           </button>
-          <GovernanceSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          <Suspense fallback={<div className="hidden">Loading settings...</div>}>
+            <GovernanceSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+          </Suspense>
 
           <button
             type="button"
@@ -410,13 +412,15 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   </summary>
                   {briefingOpen && (
                     <div className="min-h-[65vh] border-t border-onyx-800 p-3">
-                      <DecisionBriefingView
-                        onNavigateToTab={(tab) => {
-                          if (tab === 'overview' || tab === 'simulation') setActiveStage('simulation');
-                          else if (tab === 'tickets') setActiveStage('operations');
-                          else setActiveStage('interventions');
-                        }}
-                      />
+                      <Suspense fallback={<div>Loading decision records...</div>}>
+                        <DecisionBriefingView
+                          onNavigateToTab={(tab: string) => {
+                            if (tab === 'overview' || tab === 'simulation') setActiveStage('simulation');
+                            else if (tab === 'tickets') setActiveStage('operations');
+                            else setActiveStage('interventions');
+                          }}
+                        />
+                      </Suspense>
                     </div>
                   )}
                 </details>

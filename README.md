@@ -4,9 +4,20 @@ DELTA helps an Incident Commander answer, during a storm: *which intervention pr
 
 **Codegeist 2026 category:** Apps for Specialized Industries (municipal flood response / healthcare access). **Runs on Atlassian** (100% Forge, Forge KVS only, no external egress).
 
-**▶ Install on your site (production):** [Install DELTA for Jira](https://developer.atlassian.com/console/install/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12?signature=AYABeCQe47u101qgVFzf5ic%2FOmIAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBa0zIKcpcwUGpWN4VN1fXsgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDCmrmRBvDOBxqJAJTAIBEIA71qho98bt9oRrKDtG%2FAzDzK2pL0K%2F51tu3D3UCey6bPA9kp1WS%2BsX9SmuvkIGv9leccsv9MkI3Jyvac0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFWV2eLh5SUQLUhcovxtlrcAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMKzt9P1%2BWcspuzUauAgEQgDvRKLaxf9a3z%2F%2BqJ%2BS2YTRCNTuOTdk6zMDu%2B3v%2BTZH6lwXFxpUu5xVcZ7mAYfRzC066eSbLMvWt4T4ELQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdYivem%2BczY7B%2BHQnhHFKdsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw60VKU%2FDsz7YQHlzcCARCAO4nv7l7Lk5jgyX4mNdxaNOk9qRon5MxVCAuwk%2F0pSD8zwWDeyZh%2BvRlWqB%2B9WF%2BqnEyrBYc7G1wFhy6BAgAAAAAMAAAQAAAAAAAAAAAAAAAAAID4%2BaUSsHVcwIaHoSDiDkL%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL6vtAteWEoOUVQI%2FaJ%2FvKCQebHgnJwu9deehmdV%2BdKxfCx1McZECKYy%2BS%2BkC9Q25KifqDWR71%2FbLG8iIfO8EZzi84%3D&product=jira) · same link with `product=confluence` installs the Confluence side. Privacy: [PRIVACY.md](PRIVACY.md).
+## Judge Quickstart (3 Minutes)
 
-**Judge test in 3 steps (3 minutes):** 1) Open **DELTA Engine** in any Jira project → **02 Simulation** → **▶ Run Simulation** → **Save Snapshot**. 2) **04 Decision** → **Approve Decision** (tick *Publish audit page to Confluence*, leave Space Key blank) → **05 Work Orders** → **DISPATCH LIVE JIRA ISSUE** and open the real ticket. 3) In **Rovo Chat** ask *DELTA Hydraulic Advisor*: “What is the current flood simulation status?” — full admin setup (Rovo group, MCP toggle, workflow gate) is in *Judge & Admin Setup* below. Internal engineering docs live in [`docs/archive/`](docs/archive/).
+**1. Install DELTA on a Jira Demo Site:**
+Install on your site (production): [Install DELTA for Jira](https://developer.atlassian.com/console/install/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12?signature=AYABeCQe47u101qgVFzf5ic%2FOmIAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBa0zIKcpcwUGpWN4VN1fXsgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDCmrmRBvDOBxqJAJTAIBEIA71qho98bt9oRrKDtG%2FAzDzK2pL0K%2F51tu3D3UCey6bPA9kp1WS%2BsX9SmuvkIGv9leccsv9MkI3Jyvac0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFWV2eLh5SUQLUhcovxtlrcAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMKzt9P1%2BWcspuzUauAgEQgDvRKLaxf9a3z%2F%2BqJ%2BS2YTRCNTuOTdk6zMDu%2B3v%2BTZH6lwXFxpUu5xVcZ7mAYfRzC066eSbLMvWt4T4ELQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdYivem%2BczY7B%2BHQnhHFKdsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw60VKU%2FDsz7YQHlzcCARCAO4nv7l7Lk5jgyX4mNdxaNOk9qRon5MxVCAuwk%2F0pSD8zwWDeyZh%2BvRlWqB%2B9WF%2BqnEyrBYc7G1wFhy6BAgAAAAAMAAAQAAAAAAAAAAAAAAAAAID4%2BaUSsHVcwIaHoSDiDkL%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL6vtAteWEoOUVQI%2FaJ%2FvKCQebHgnJwu9deehmdV%2BdKxfCx1McZECKYy%2BS%2BkC9Q25KifqDWR71%2FbLG8iIfO8EZzi84%3D&product=jira) · same link with `product=confluence` installs the Confluence side. Privacy: [PRIVACY.md](PRIVACY.md).
+
+**2. Test the Core Workflow:**
+1. Open **DELTA Engine** in any Jira project → **02 Simulation** → **▶ Run Simulation** → **Save Snapshot**. 
+2. **04 Decision** → **Approve Decision** (tick *Publish audit page to Confluence*, leave Space Key blank) → **05 Work Orders** → **DISPATCH LIVE JIRA ISSUE** and open the real ticket.
+3. In **Rovo Chat** ask *DELTA Hydraulic Advisor*: "What is the current flood simulation status?"
+
+**3. Enable Advanced Features:**
+- Admin → **AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group
+- Admin → **Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON
+- Project Settings → **Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate
 
 ## Architecture
 
@@ -26,6 +37,20 @@ flowchart LR
 - **Authorization:** approval writes use Jira project role `Incident Commanders` (direct or verified-group membership), with the existing Administrators fallback only when that role is not configured. Workflow validators separately default to requiring `Incident Commanders`, with validator-level Administrators fallback disabled and standard strictness; configure these per workflow rule.
 - **Jira Work Order dispatch:** human-triggered only and uses Jira REST API v3 to create a Jira issue in Jira or Jira Service Management projects. A Work Order counts as dispatched only when Jira returns a real issue key; the UI shows its clickable browse link. Nothing is fabricated outside Forge.
 - **Audit:** Confluence export is an opt-in checkbox (OFF by default) on decision approval; the space key is optional/editable and otherwise the first available Confluence space is auto-discovered.
+
+## Market Impact & Value Proposition
+
+### Climate Resilience for Urban Healthcare
+DELTA addresses a critical infrastructure challenge: maintaining healthcare access during extreme weather events. As climate change intensifies urban flooding, hospitals face unprecedented risks to patient care continuity. Traditional response systems rely on reactive measures after roads are already impassable. DELTA shifts to predictive decision-making with physics-grounded modeling, enabling incident commanders to proactively deploy interventions that protect vital access routes.
+
+### Municipal Budget Protection Through Intelligent Prioritization
+Municipal flood response teams often lack visibility into which interventions deliver the highest ROI. Without quantitative modeling, departments spend valuable resources on ineffective drain clearing or sandbagging that produces minimal flood reduction. DELTA's deterministic hydraulic solver evaluates dozens of candidate interventions and ranks them by quantified impact, ensuring each dollar allocated to flood response delivers maximum risk reduction. The system computes avoided water volume, critical facility draw-down, and adverse ponding for every candidate plan.
+
+### Compliance & Accountability in Crisis Response
+Emergency management protocols increasingly require documented justification for resource allocation during crisis events. DELTA generates append-only decision records with cryptographic scenario integrity, establishing an auditable trail for post-event analysis and regulatory compliance. Each stored record binds to physical bounds validation and water balance conservation laws, ensuring decisions withstand legal and political scrutiny.
+
+### Scalable Solution for Specialized Industries
+Starting with Boston Longwood / Muddy River as a reference implementation, DELTA's architecture supports broader deployment to any urban catchment with a digital elevation model and municipal drainage inventory. The Forge-native implementation eliminates data egress concerns while maintaining enterprise-grade security and compliance. The system integrates naturally with existing Jira workflows, reducing training overhead and organizational resistance.
 
 ## Setup (judge demo site)
 
