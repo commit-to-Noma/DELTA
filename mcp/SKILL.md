@@ -1,5 +1,5 @@
 ---
-name: delta-hydraulic-assistant
+name: delta-hydraulic-advisor
 description: Instructions for Rovo and external agents to inspect DELTA simulation status, decisions, and catchment context without inventing results.
 allowed-tools: get-simulation-status evaluate-interventions get-decision-record list-decision-records query-teamwork-graph query-facility-dependencies query-related-context
 ---
@@ -27,9 +27,7 @@ plainly; do not infer missing measurements.
 ## Authorization
 
 - Every read action requires project read authorization as the calling Jira
-  user. Supply `projectKey` for a headless client, or `issueKey` to
-  `query-related-context`; without a project key or Jira UI project/issue context
-  the action returns `PROJECT_KEY_REQUIRED`.
+  user. A headless client may supply either `projectKey` or `issueKey` on any of the 7 read actions.
 
 ## Available tools and inputs
 
@@ -38,12 +36,12 @@ These are the seven Forge Rovo action keys and matching MCP tool names. Each
 
 | Tool/action key | Inputs |
 |---|---|
-| `get-simulation-status` | `projectKey?: string` |
-| `evaluate-interventions` | `projectKey?: string` |
-| `get-decision-record` | `decisionId: string`, `projectKey?: string` |
-| `list-decision-records` | `projectKey?: string` |
-| `query-teamwork-graph` | `projectKey?: string`, `filterType?: string` |
-| `query-facility-dependencies` | `projectKey?: string`, `facilityId: string` |
+| `get-simulation-status` | `projectKey?: string`, `issueKey?: string` |
+| `evaluate-interventions` | `projectKey?: string`, `issueKey?: string` |
+| `get-decision-record` | `decisionId: string`, `projectKey?: string`, `issueKey?: string` |
+| `list-decision-records` | `projectKey?: string`, `issueKey?: string` |
+| `query-teamwork-graph` | `projectKey?: string`, `issueKey?: string`, `filterType?: string` |
+| `query-facility-dependencies` | `projectKey?: string`, `issueKey?: string`, `facilityId: string` |
 | `query-related-context` | `projectKey?: string`, `issueKey?: string`, `facilityId?: string` |
 
 ## Workflows

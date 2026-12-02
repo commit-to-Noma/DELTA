@@ -291,15 +291,23 @@ export const FloodSimulationView: React.FC = () => {
         sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
         stormDepthMm: activeProfile.totalRainfallMm,
         durationHours: activeProfile.durationHours,
-        cellResolutionM: 25,
+        cellResolutionM: dataset.metadata.grid.dx,
+        cellSpacingXM: dataset.metadata.grid.dx,
+        cellSpacingYM: dataset.metadata.grid.dy,
         gridDimensions: '64x64',
         infiltrationRateMmPerHour: 2,
         manningN: 0.025,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        // Include water balance accounting data for live-playback mode validation
+        ...(stageMode === 'live-playback' && {
+          initialStorageM3: Math.round(simStateRef.current.accounting.initialStorageM3),
+          cumulativeInfiltrationM3: Math.round(simStateRef.current.accounting.cumulativeInfiltrationM3),
+          cumulativeBoundaryOutflowM3: Math.round(simStateRef.current.accounting.cumulativeBoundaryOutflowM3)
+        })
       });
-      setSaveTelemetryStatus(res?.success ? 'Snapshot saved' : 'Saved locally');
-    } catch {
-      setSaveTelemetryStatus('Saved locally');
+      setSaveTelemetryStatus(res?.success ? 'Snapshot saved' : (res as any)?.error?.message || 'Snapshot save failed');
+    } catch (err: any) {
+      setSaveTelemetryStatus(err?.message || 'Snapshot save failed');
     }
     setTimeout(() => setSaveTelemetryStatus(null), 2500);
   };

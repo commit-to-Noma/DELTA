@@ -1,11 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { AppShell } from './components/shell/AppShell';
-import { IssuePanel } from './components/jira/IssuePanel';
-import { ValidatorConfig } from './components/jira/ValidatorConfig';
 import { getContextSafe } from './services/forgeBridge';
 
 const LandingPage = React.lazy(() =>
   import('./components/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
+);
+
+const AppShell = React.lazy(() =>
+  import('./components/shell/AppShell').then(({ AppShell }) => ({ default: AppShell }))
+);
+
+const IssuePanel = React.lazy(() =>
+  import('./components/jira/IssuePanel').then(({ IssuePanel }) => ({ default: IssuePanel }))
+);
+
+const ValidatorConfig = React.lazy(() =>
+  import('./components/jira/ValidatorConfig').then(({ ValidatorConfig }) => ({ default: ValidatorConfig }))
 );
 
 export const App: React.FC = () => {
@@ -47,17 +56,23 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen bg-onyx-950">
       {currentMode === 'validator' ? (
-        <ValidatorConfig context={validatorContext} />
+        <React.Suspense fallback={null}>
+          <ValidatorConfig context={validatorContext} />
+        </React.Suspense>
       ) : currentMode === 'panel' ? (
         <div className="p-4 max-w-4xl mx-auto">
-          <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
+          <React.Suspense fallback={null}>
+            <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
+          </React.Suspense>
         </div>
       ) : currentMode === 'landing' ? (
         <React.Suspense fallback={null}>
           <LandingPage onEnterApp={() => setCurrentMode('app')} />
         </React.Suspense>
       ) : (
-        <AppShell onExitToLanding={() => setCurrentMode('landing')} />
+        <React.Suspense fallback={null}>
+          <AppShell onExitToLanding={() => setCurrentMode('landing')} />
+        </React.Suspense>
       )}
     </div>
   );

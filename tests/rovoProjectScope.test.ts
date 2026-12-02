@@ -34,7 +34,9 @@ describe('Rovo project-scoped read authorization', () => {
 
     expect(jiraCalls).toHaveLength(1);
     expect(jiraCalls[0]).toContain('/rest/api/3/project/DEMO');
-    expect(storage.calls).toEqual(['simulation:latest-run']);
+    // With our security model, when a project key is specified and context is trusted,
+    // we ONLY access the project-scoped key to prevent cross-project data leaks
+    expect(storage.calls).toEqual(['simulation:latest-run:DEMO']);
     expect(result.status).toBe('NO_RUN');
   });
 

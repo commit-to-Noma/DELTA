@@ -68,7 +68,9 @@ import {
   SIMULATION_RUN_KEY,
   INTERVENTIONS_EVAL_KEY,
   simulationSnapshotKey,
-  interventionEvaluationKey
+  interventionEvaluationKey,
+  getSimulationRunKey,
+  getInterventionsEvalKey
 } from './simulationValidation.js';
 
 // Fallback in-memory map for environments where Forge KVS runtime fetch bridge is not bound (e.g. unit tests, local preview)
@@ -151,15 +153,17 @@ function evaluationMatchesDecision(evaluation, payload) {
     submittedMetricsMatchSnapshot(payload.differentialMetrics, evaluation.differentials?.[planId]);
 }
 
-async function matchingScenarioSnapshot(client, scenarioHash, payload) {
-  const [run, evaluation, latestRun, latestEvaluation] = await Promise.all([
+async function matchingScenarioSnapshot(client, scenarioHash, payload, projectKey = null) {
+  const [run, evaluation, latestRun, latestEvaluation, projectRun, projectEvaluation] = await Promise.all([
     client.get(simulationSnapshotKey(scenarioHash)),
     client.get(interventionEvaluationKey(scenarioHash)),
     client.get(SIMULATION_RUN_KEY),
-    client.get(INTERVENTIONS_EVAL_KEY)
+    client.get(INTERVENTIONS_EVAL_KEY),
+    projectKey ? client.get(getSimulationRunKey(projectKey)) : null,
+    projectKey ? client.get(getInterventionsEvalKey(projectKey)) : null
   ]);
-  const matchingRuns = [run, latestRun].filter((candidate) => storedRunMatchesScenario(candidate, scenarioHash));
-  const matchingEvaluations = [evaluation, latestEvaluation]
+  const matchingRuns = [run, latestRun, projectRun].filter((candidate) => storedRunMatchesScenario(candidate, scenarioHash));
+  const matchingEvaluations = [evaluation, latestEvaluation, projectEvaluation]
     .filter((candidate) => storedEvaluationMatchesScenario(candidate, scenarioHash));
   const hasSnapshot = matchingRuns.length > 0 || matchingEvaluations.length > 0;
   if (!hasSnapshot) return { found: false, metricsMatch: false };
@@ -340,7 +344,8 @@ export async function recordDecision(payload, storageOverride = null, authContex
   validateDecisionPhysicalMetrics(payloadToValidate);
 
   const client = getStorageClient(storageOverride);
-  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate);
+  const decisionBinding = resolveProjectForRecord({ context: authContext, authContext, payload: payloadToValidate });
+  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate, decisionBinding?.projectKey);
   if (!matchingSnapshot.found) {
     const err = new Error(
       `Decision record rejected: no server-validated simulation or evaluation snapshot matches scenarioHash '${payloadToValidate.scenarioHash}'. Save a matching simulation snapshot first.`
@@ -518,7 +523,7 @@ export async function getDecisionForIssue(issueKey, storageOverride = null) {
     if (Array.isArray(decisionIds)) {
       for (const candidateId of decisionIds) {
         const candidate = await client.get(`decision:${candidateId}`);
-        if (candidate?.status !== 'DISPATCHED' || candidate.dispatchedIssueKey !== issueKey) {
+        if (candidate?.dispatchedIssueKey !== issueKey) {
           continue;
         }
 
@@ -686,6 +691,49 @@ export async function listDecisions(storageOverride = null) {
  * decision binding, and lifecycle transition checks.
  */
 export async function saveWorkOrder(workOrder, storageOverride = null, authContext = null) {
+  // When authContext is provided (always true in Forge resolver calls), require valid authentication
+  if (authContext) {
+    const serverAccountId =
+      authContext?.accountId ||
+      authContext?.principal?.accountId ||
+      authContext?.context?.accountId ||
+      authContext?.context?.principal?.accountId;
+
+    const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(authContext?.isTestEnvironment);
+    const effectiveAccountId = serverAccountId || (isTestEnv ? 'test-session-user' : null);
+
+    if (!effectiveAccountId || effectiveAccountId === 'anonymous') {
+      const err = new Error(
+        'Authentication failure: Missing or unverified Jira user session. Caller must be an authenticated project user to persist work orders.'
+      );
+      err.code = 'UNAUTHENTICATED_SESSION';
+      throw err;
+    }
+
+    // Validate project binding
+    const bindingError = projectBindingError(authContext, workOrder, workOrder.jiraIntegration?.linkedIssueKey);
+    if (bindingError) {
+      const err = new Error(`Project binding validation failed: ${bindingError.msg}`);
+      err.code = 'PROJECT_BINDING_ERROR';
+      throw err;
+    }
+
+    // Verify incident commander authorization
+    const authResult = await verifyIncidentCommanderAuthorization({
+      accountId: effectiveAccountId,
+      context: authContext,
+      customAuthPolicy: authContext?.customAuthPolicy,
+      customJiraClient: authContext?.customRoleClient
+    });
+    if (!authResult.isAuthorized) {
+      const err = new Error(
+        `Access denied: Caller does not have incident commander privileges required to stage work orders. ${authResult.reason || ''}`
+      );
+      err.code = 'UNAUTHORIZED_INCIDENT_COMMANDER';
+      throw err;
+    }
+  }
+
   if (!workOrder || typeof workOrder !== 'object') {
     const err = new Error('Invalid work order payload: payload must be an object.');
     err.code = 'INVALID_WORK_ORDER_PAYLOAD';

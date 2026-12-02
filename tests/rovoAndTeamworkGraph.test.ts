@@ -86,6 +86,12 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
 
   const AUTHENTICATED_SESSION = {
     accountId: 'qm:test-incident-commander',
+    principal: { accountId: 'qm:test-incident-commander' },
+    project: { key: 'DEMO' }
+  };
+
+  const GLOBAL_AUTHENTICATED_SESSION = {
+    accountId: 'qm:test-incident-commander',
     principal: { accountId: 'qm:test-incident-commander' }
   };
 
@@ -113,7 +119,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
   });
 
   it('TEST-ROVO-04: evaluateInterventions retrieves stored evaluation and Rovo explanation', async () => {
-    await saveInterventionsEvaluation(SAMPLE_EVALUATION, null, AUTHENTICATED_SESSION);
+    await saveInterventionsEvaluation(SAMPLE_EVALUATION, null, GLOBAL_AUTHENTICATED_SESSION);
 
     const evalRes = await evaluateInterventions();
     expect(evalRes.success).toBe(true);
@@ -244,7 +250,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(fs.existsSync(skillPath)).toBe(true);
 
     const content = fs.readFileSync(skillPath, 'utf8');
-    expect(content).toContain('name: delta-hydraulic-assistant');
+    expect(content).toContain('name: delta-hydraulic-advisor');
     expect(content).toContain('Zero Invented Numbers');
     expect(content).toContain('Human Approval Gate');
     expect(content).toContain('baseline, intervention, and differential metrics');

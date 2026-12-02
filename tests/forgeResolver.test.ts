@@ -114,7 +114,8 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
       atRiskFacilities: ["Brigham and Women's Hospital"]
     };
 
-    await saveSimulationRun(realRun);
+    // Save with project key to match the retrieval context
+    await saveSimulationRun(realRun, null, null, 'DEMO');
 
     const rovoEvent = {
       action: {

@@ -182,12 +182,25 @@ export const OperationalTicketsView: React.FC = () => {
         saveStoredWorkOrder(serverRes.data);
         setWorkOrders(prev => prev.map(w => w.workOrderId === serverRes.data.workOrderId ? serverRes.data : w));
         setActionNotice(`Work order ${wo.workOrderId} linked to Jira incident ${issueKey}!`);
+      } else if (serverRes && serverRes.success === false) {
+        // Server explicitly rejected the request
+        setActionNotice(serverRes.error?.message || 'Server rejected Jira issue link.');
+        return;
       } else {
-        // Fallback local update
-        const updated = linkWorkOrderToIssue(wo.workOrderId, issueKey);
-        if (updated) {
-          setWorkOrders(prev => prev.map(w => w.workOrderId === updated.workOrderId ? updated : w));
-          setActionNotice(`Work order ${wo.workOrderId} bound to Jira issue ${issueKey}!`);
+        // Fallback local update (only when running outside Forge)
+        try {
+          // Test if we're in Forge context
+          await import('@forge/bridge');
+          // If we get here, we're in Forge but the server didn't respond properly
+          setActionNotice('Server did not respond properly to Jira issue link.');
+          return;
+        } catch {
+          // We're outside Forge, so local fallback is acceptable
+          const updated = linkWorkOrderToIssue(wo.workOrderId, issueKey);
+          if (updated) {
+            setWorkOrders(prev => prev.map(w => w.workOrderId === updated.workOrderId ? updated : w));
+            setActionNotice(`Work order ${wo.workOrderId} bound to Jira issue ${issueKey}!`);
+          }
         }
       }
     } catch {
@@ -313,7 +326,20 @@ export const OperationalTicketsView: React.FC = () => {
                     <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><MapPin className="w-3 h-3 inline mr-1 text-safety-orange" />Target Site: <strong>{wo.targetLocation.name}</strong></span>
                     <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><Wrench className="w-3 h-3 inline mr-1 text-cyan-400" />Equipment: {wo.tacticalEquipment.length} item{wo.tacticalEquipment.length === 1 ? '' : 's'}{wo.tacticalEquipment.length > 0 ? ` — ${wo.tacticalEquipment.slice(0, 2).join(', ')}` : ''}</span>
                     {wo.jiraIntegration?.linkedIssueKey ? (
-                      <a href={`#/issue/${wo.jiraIntegration.linkedIssueKey}`} className="px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-bold underline">{wo.jiraIntegration.linkedIssueKey}</a>
+                      <button 
+                        onClick={async () => {
+                          try {
+                            const { router } = await import('@forge/bridge');
+                            router.open(`/browse/${wo.jiraIntegration.linkedIssueKey}`);
+                          } catch {
+                            // Fallback for non-Forge environments
+                            window.open(`${window.location.origin}/browse/${wo.jiraIntegration.linkedIssueKey}`, '_blank');
+                          }
+                        }}
+                        className="px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-bold underline hover:bg-emerald-800 transition-colors"
+                      >
+                        {wo.jiraIntegration.linkedIssueKey}
+                      </button>
                     ) : isDemoWorkOrder(wo) ? (
                       <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold">Demo example</span>
                     ) : wo.stage === 'PREPARED_DRAFT' ? (

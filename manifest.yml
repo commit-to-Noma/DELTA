@@ -94,6 +94,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
     - key: evaluate-interventions
       name: Evaluate Interventions
       function: rovo-action-handler
@@ -105,6 +110,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
     - key: get-decision-record
       name: Get Decision Record
       function: rovo-action-handler
@@ -121,6 +131,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
     - key: list-decision-records
       name: List Decision Records
       function: rovo-action-handler
@@ -132,6 +147,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
     - key: query-teamwork-graph
       name: Query Teamwork Graph
       function: rovo-action-handler
@@ -143,6 +163,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
         filterType:
           title: Node Type Filter
           type: string
@@ -159,6 +184,11 @@ modules:
           type: string
           required: false
           description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
         facilityId:
           title: Facility ID
           type: string
@@ -215,12 +245,12 @@ app:
   id: ari:cloud:ecosystem::app/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12
   rovo:
     tag: hydro
-    description: Flood decision support, intervention evaluation, and Jira work-order dispatch
+    description: Deterministic flood simulation analysis, intervention trade-offs, and Jira decision governance
     keywords:
       - flood
       - hydraulics
       - decision-support
-      - work-orders
+      - jira-governance
   runtime:
     name: nodejs22.x
 

@@ -1,0 +1,568 @@
+diff --git a/src/resolvers/decisionStorage.js b/src/resolvers/decisionStorage.js
+index 9575ca2..3fcc768 100644
+--- a/src/resolvers/decisionStorage.js
++++ b/src/resolvers/decisionStorage.js
+@@ -68,7 +68,9 @@ import {
+   SIMULATION_RUN_KEY,
+   INTERVENTIONS_EVAL_KEY,
+   simulationSnapshotKey,
+-  interventionEvaluationKey
++  interventionEvaluationKey,
++  getSimulationRunKey,
++  getInterventionsEvalKey
+ } from './simulationValidation.js';
+ 
+ // Fallback in-memory map for environments where Forge KVS runtime fetch bridge is not bound (e.g. unit tests, local preview)
+@@ -151,15 +153,17 @@ function evaluationMatchesDecision(evaluation, payload) {
+     submittedMetricsMatchSnapshot(payload.differentialMetrics, evaluation.differentials?.[planId]);
+ }
+ 
+-async function matchingScenarioSnapshot(client, scenarioHash, payload) {
+-  const [run, evaluation, latestRun, latestEvaluation] = await Promise.all([
++async function matchingScenarioSnapshot(client, scenarioHash, payload, projectKey = null) {
++  const [run, evaluation, latestRun, latestEvaluation, projectRun, projectEvaluation] = await Promise.all([
+     client.get(simulationSnapshotKey(scenarioHash)),
+     client.get(interventionEvaluationKey(scenarioHash)),
+     client.get(SIMULATION_RUN_KEY),
+-    client.get(INTERVENTIONS_EVAL_KEY)
++    client.get(INTERVENTIONS_EVAL_KEY),
++    projectKey ? client.get(getSimulationRunKey(projectKey)) : null,
++    projectKey ? client.get(getInterventionsEvalKey(projectKey)) : null
+   ]);
+-  const matchingRuns = [run, latestRun].filter((candidate) => storedRunMatchesScenario(candidate, scenarioHash));
+-  const matchingEvaluations = [evaluation, latestEvaluation]
++  const matchingRuns = [run, latestRun, projectRun].filter((candidate) => storedRunMatchesScenario(candidate, scenarioHash));
++  const matchingEvaluations = [evaluation, latestEvaluation, projectEvaluation]
+     .filter((candidate) => storedEvaluationMatchesScenario(candidate, scenarioHash));
+   const hasSnapshot = matchingRuns.length > 0 || matchingEvaluations.length > 0;
+   if (!hasSnapshot) return { found: false, metricsMatch: false };
+@@ -340,7 +344,8 @@ export async function recordDecision(payload, storageOverride = null, authContex
+   validateDecisionPhysicalMetrics(payloadToValidate);
+ 
+   const client = getStorageClient(storageOverride);
+-  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate);
++  const decisionBinding = resolveProjectForRecord({ context: authContext, authContext, payload: payloadToValidate });
++  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate, decisionBinding?.projectKey);
+   if (!matchingSnapshot.found) {
+     const err = new Error(
+       `Decision record rejected: no server-validated simulation or evaluation snapshot matches scenarioHash '${payloadToValidate.scenarioHash}'. Save a matching simulation snapshot first.`
+@@ -518,7 +523,7 @@ export async function getDecisionForIssue(issueKey, storageOverride = null) {
+     if (Array.isArray(decisionIds)) {
+       for (const candidateId of decisionIds) {
+         const candidate = await client.get(`decision:${candidateId}`);
+-        if (candidate?.status !== 'DISPATCHED' || candidate.dispatchedIssueKey !== issueKey) {
++        if (candidate?.dispatchedIssueKey !== issueKey) {
+           continue;
+         }
+ 
+@@ -686,6 +691,49 @@ export async function listDecisions(storageOverride = null) {
+  * decision binding, and lifecycle transition checks.
+  */
+ export async function saveWorkOrder(workOrder, storageOverride = null, authContext = null) {
++  // When authContext is provided (always true in Forge resolver calls), require valid authentication
++  if (authContext) {
++    const serverAccountId =
++      authContext?.accountId ||
++      authContext?.principal?.accountId ||
++      authContext?.context?.accountId ||
++      authContext?.context?.principal?.accountId;
++
++    const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(authContext?.isTestEnvironment);
++    const effectiveAccountId = serverAccountId || (isTestEnv ? 'test-session-user' : null);
++
++    if (!effectiveAccountId || effectiveAccountId === 'anonymous') {
++      const err = new Error(
++        'Authentication failure: Missing or unverified Jira user session. Caller must be an authenticated project user to persist work orders.'
++      );
++      err.code = 'UNAUTHENTICATED_SESSION';
++      throw err;
++    }
++
++    // Validate project binding
++    const bindingError = projectBindingError(authContext, workOrder, workOrder.jiraIntegration?.linkedIssueKey);
++    if (bindingError) {
++      const err = new Error(`Project binding validation failed: ${bindingError.msg}`);
++      err.code = 'PROJECT_BINDING_ERROR';
++      throw err;
++    }
++
++    // Verify incident commander authorization
++    const authResult = await verifyIncidentCommanderAuthorization({
++      accountId: effectiveAccountId,
++      context: authContext,
++      customAuthPolicy: authContext?.customAuthPolicy,
++      customJiraClient: authContext?.customRoleClient
++    });
++    if (!authResult.isAuthorized) {
++      const err = new Error(
++        `Access denied: Caller does not have incident commander privileges required to stage work orders. ${authResult.reason || ''}`
++      );
++      err.code = 'UNAUTHORIZED_INCIDENT_COMMANDER';
++      throw err;
++    }
++  }
++
+   if (!workOrder || typeof workOrder !== 'object') {
+     const err = new Error('Invalid work order payload: payload must be an object.');
+     err.code = 'INVALID_WORK_ORDER_PAYLOAD';
+diff --git a/src/resolvers/index.js b/src/resolvers/index.js
+index 0181885..ad708da 100644
+--- a/src/resolvers/index.js
++++ b/src/resolvers/index.js
+@@ -1,5 +1,5 @@
+ import ResolverModule from '@forge/resolver';
+-import { assertProjectBinding, normalizeProjectKey, projectKeyFromIssueKey, resolveReadProjectScope, verifyProjectReadAccess } from './projectContext.js';
++import { assertProjectBinding, normalizeProjectKey, projectKeyFromIssueKey, resolveReadProjectScope, verifyProjectReadAccess, resolveTrustedProject } from './projectContext.js';
+ import {
+   recordDecision,
+   getDecision,
+@@ -37,7 +37,9 @@ import {
+   SIMULATION_RUN_KEY,
+   INTERVENTIONS_EVAL_KEY,
+   simulationSnapshotKey,
+-  interventionEvaluationKey
++  interventionEvaluationKey,
++  getSimulationRunKey,
++  getInterventionsEvalKey
+ } from './simulationValidation.js';
+ import {
+   buildRovoEngineeringExplanation
+@@ -113,7 +115,7 @@ const resolver = new Resolver();
+  * Enforces strict schema validation, server-side canonical scenario hashing,
+  * and authenticated session caller verification (without requiring incident commander approval).
+  */
+-export async function saveSimulationRun(summary, storageOverride = null, authContext = null) {
++export async function saveSimulationRun(summary, storageOverride = null, authContext = null, projectKey = null) {
+   // 1. Caller Session Authentication Guard
+   const serverAccountId =
+     authContext?.accountId ||
+@@ -147,6 +149,9 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
+     throw err;
+   }
+ 
++  const scopedProjectKey = normalizeProjectKey(projectKey) || resolveTrustedProject(authContext).projectKey;
++  const runKey = scopedProjectKey ? getSimulationRunKey(scopedProjectKey) : SIMULATION_RUN_KEY;
++  
+   const client = getStorageClient(storageOverride);
+   const record = {
+     ...summary,
+@@ -156,12 +161,13 @@ export async function saveSimulationRun(summary, storageOverride = null, authCon
+     savedByAccountId: effectiveAccountId,
+     savedAt: new Date().toISOString(),
+     schemaVersion: '1.1.0',
+-    snapshotValidation: 'bounds-v1'
++    snapshotValidation: 'bounds-v1',
++    projectKey: scopedProjectKey || null
+   };
+ 
+-  await client.set(SIMULATION_RUN_KEY, record);
++  await client.set(runKey, record);
+   await client.set(simulationSnapshotKey(scenarioHash), record);
+-  console.info('[DELTA] saveSimulationRun', { status: 'COMPLETED_RUN', stormId: record.stormId });
++  console.info('[DELTA] saveSimulationRun', { status: 'COMPLETED_RUN', stormId: record.stormId, projectKey: scopedProjectKey });
+   return { success: true, data: record };
+ }
+ 
+@@ -194,8 +200,8 @@ export function normalizeSimulationSnapshot(snapshot = {}) {
+   };
+ }
+ 
+-export async function saveSimulationSnapshot(snapshot, storageOverride = null, authContext = null) {
+-  return await saveSimulationRun(normalizeSimulationSnapshot(snapshot || {}), storageOverride, authContext);
++export async function saveSimulationSnapshot(snapshot, storageOverride = null, authContext = null, projectKey = null) {
++  return await saveSimulationRun(normalizeSimulationSnapshot(snapshot || {}), storageOverride, authContext, projectKey);
+ }
+ 
+ /**
+@@ -206,10 +212,7 @@ export async function saveSimulationSnapshot(snapshot, storageOverride = null, a
+  * - STALE_RUN: Valid record exceeding the staleness threshold.
+  * - COMPLETED_RUN: Fresh, valid simulation telemetry.
+  */
+-export async function getSimulationStatus(storageOverride = null, maxAgeMs = DEFAULT_STALENESS_THRESHOLD_MS) {
+-  const client = getStorageClient(storageOverride);
+-  const run = await client.get(SIMULATION_RUN_KEY);
+-
++function formatSimulationStatusResponse(run, maxAgeMs) {
+   // 1. Absent record
+   if (!run) {
+     return {
+@@ -253,11 +256,27 @@ export async function getSimulationStatus(storageOverride = null, maxAgeMs = DEF
+   };
+ }
+ 
++export async function getSimulationStatus(storageOverride = null, maxAgeMs = DEFAULT_STALENESS_THRESHOLD_MS, projectKey = null, contextTrustLevel = 'unknown') {
++  const scopedProjectKey = normalizeProjectKey(projectKey) || null;
++  const client = getStorageClient(storageOverride);
++  
++  // When a project key is explicitly requested and context is trusted, ONLY use project-scoped key
++  if (scopedProjectKey && contextTrustLevel === 'trusted') {
++    const scopedRunKey = getSimulationRunKey(scopedProjectKey);
++    const run = await client.get(scopedRunKey);
++    return formatSimulationStatusResponse(run, maxAgeMs);
++  }
++  
++  // For backwards compatibility, use global key when no project key is specified
++  const run = await client.get(SIMULATION_RUN_KEY);
++  return formatSimulationStatusResponse(run, maxAgeMs);
++}
++
+ /**
+  * Persists the multi-scenario differential interventions evaluation into Forge KVS.
+  * Enforces session authentication and structured validation.
+  */
+-export async function saveInterventionsEvaluation(evaluation = null, storageOverride = null, authContext = null) {
++export async function saveInterventionsEvaluation(evaluation = null, storageOverride = null, authContext = null, projectKey = null) {
+   if (!evaluation) {
+     return {
+       success: false,
+@@ -332,6 +351,9 @@ export async function saveInterventionsEvaluation(evaluation = null, storageOver
+     throw err;
+   }
+ 
++  const scopedProjectKey = normalizeProjectKey(projectKey) || resolveTrustedProject(authContext).projectKey;
++  const evalKey = scopedProjectKey ? getInterventionsEvalKey(scopedProjectKey) : INTERVENTIONS_EVAL_KEY;
++  
+   const client = getStorageClient(storageOverride);
+   const record = {
+     ...evaluation,
+@@ -339,10 +361,11 @@ export async function saveInterventionsEvaluation(evaluation = null, storageOver
+     savedByAccountId: effectiveAccountId,
+     savedAt: new Date().toISOString(),
+     snapshotValidation: 'bounds-v1',
+-    schemaVersion: '1.0.0'
++    schemaVersion: '1.0.0',
++    projectKey: scopedProjectKey || null
+   };
+ 
+-  await client.set(INTERVENTIONS_EVAL_KEY, record);
++  await client.set(evalKey, record);
+   if (scenarioHash) await client.set(interventionEvaluationKey(scenarioHash), record);
+   return { success: true, data: record };
+ }
+@@ -353,8 +376,32 @@ export async function saveInterventionsEvaluation(evaluation = null, storageOver
+  * has not been executed yet (Truth Gate).
+  * When present, includes deterministic Rovo engineering explanations.
+  */
+-export async function evaluateInterventions(storageOverride = null) {
++export async function evaluateInterventions(storageOverride = null, projectKey = null, contextTrustLevel = 'unknown') {
++  const scopedProjectKey = normalizeProjectKey(projectKey) || null;
+   const client = getStorageClient(storageOverride);
++  
++  // When a project key is explicitly requested and context is trusted, ONLY use project-scoped key
++  if (scopedProjectKey && contextTrustLevel === 'trusted') {
++    const scopedEvalKey = getInterventionsEvalKey(scopedProjectKey);
++    const evalData = await client.get(scopedEvalKey);
++    if (evalData) {
++      const rovoExplanation = buildRovoEngineeringExplanation(evalData);
++      return {
++        success: true,
++        status: 'COMPLETED_EVALUATION',
++        data: evalData,
++        rovoExplanation
++      };
++    }
++    // Return NO_RUN when project-scoped data not found
++    return {
++      success: true,
++      status: 'NO_RUN',
++      message: 'No multi-scenario intervention evaluation recorded. Complete Phase 3 in DELTA Engine.'
++    };
++  }
++  
++  // For backwards compatibility, use global key when no project key is specified
+   const evalData = await client.get(INTERVENTIONS_EVAL_KEY);
+   if (!evalData) {
+     return {
+@@ -365,7 +412,6 @@ export async function evaluateInterventions(storageOverride = null) {
+   }
+ 
+   const rovoExplanation = buildRovoEngineeringExplanation(evalData);
+-
+   return {
+     success: true,
+     status: 'COMPLETED_EVALUATION',
+@@ -375,13 +421,13 @@ export async function evaluateInterventions(storageOverride = null) {
+ }
+ 
+ // Register for Custom UI bridge calls (camelCase and kebab-case)
+-resolver.define('getSimulationStatus', async () => await getSimulationStatus());
+-resolver.define('get-simulation-status', async () => await getSimulationStatus());
+-resolver.define('evaluateInterventions', async () => await evaluateInterventions());
+-resolver.define('evaluate-interventions', async () => await evaluateInterventions());
+-resolver.define('saveSimulationRun', async (req) => await saveSimulationRun(req?.payload || req, null, req?.context));
+-resolver.define('saveSimulationSnapshot', async (req) => await saveSimulationSnapshot(req?.payload || req, null, req?.context));
+-resolver.define('saveInterventionsEvaluation', async (req) => await saveInterventionsEvaluation(req?.payload || req, null, req?.context));
++resolver.define('getSimulationStatus', async (req) => await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, resolveTrustedProject(req?.context).projectKey));
++resolver.define('get-simulation-status', async (req) => await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, resolveTrustedProject(req?.context).projectKey));
++resolver.define('evaluateInterventions', async (req) => await evaluateInterventions(null, resolveTrustedProject(req?.context).projectKey));
++resolver.define('evaluate-interventions', async (req) => await evaluateInterventions(null, resolveTrustedProject(req?.context).projectKey));
++resolver.define('saveSimulationRun', async (req) => await saveSimulationRun(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
++resolver.define('saveSimulationSnapshot', async (req) => await saveSimulationSnapshot(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
++resolver.define('saveInterventionsEvaluation', async (req) => await saveInterventionsEvaluation(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
+ 
+ // Decision Record KVS operations (Custom UI Bridge)
+ resolver.define('recordDecision', async (req) => {
+@@ -435,8 +481,8 @@ resolver.define('linkDecisionToIssue', async (req) => {
+ // Staged Operational Work Order Operations (Custom UI Bridge)
+ resolver.define('saveWorkOrder', async (req) => {
+   try {
+-    const payload = req?.payload || req;
+-    return await saveWorkOrder(payload, null, req?.context);
++    const workOrder = req?.payload?.workOrder || req?.payload || req;
++    return await saveWorkOrder(workOrder, null, req?.context);
+   } catch (err) {
+     return {
+       success: false,
+@@ -514,7 +560,7 @@ resolver.define('getGovernanceSettings', async () => await getGovernanceSettings
+ resolver.define('saveGovernanceSettings', async (req) => await saveGovernanceSettings(req?.payload || req));
+ resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
+ resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
+-resolver.define('getSimulationSnapshotForPanel', async () => { const s = await getSimulationStatus(); const e = await evaluateInterventions(); return { success: true, simulation: s, evaluation: e }; });
++resolver.define('getSimulationSnapshotForPanel', async (req) => { const projectKey = resolveTrustedProject(req?.context).projectKey; const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey); const e = await evaluateInterventions(null, projectKey); return { success: true, simulation: s, evaluation: e }; });
+ 
+ const customUiHandler = resolver.getDefinitions();
+ 
+@@ -541,11 +587,14 @@ async function authorizeRovoRead(payload, context, dependencies) {
+   const scope = resolveReadProjectScope({ context, authContext: context, payload });
+   if (scope.denied) return { error: projectScopeDenied(scope.message) };
+   if (!scope.projectKey) return { error: projectKeyRequired() };
++  
+   const access = await verifyProjectReadAccess(scope.projectKey, { asUserClient: dependencies.asUserClient });
+   if (!access.allowed) {
+     return { error: projectScopeDenied(`Caller does not have Jira read access to project '${scope.projectKey}'.`) };
+   }
+-  return { projectKey: scope.projectKey };
++  
++  // Authorization passed, so context is trusted for this project key
++  return { projectKey: scope.projectKey, contextTrustLevel: 'trusted' };
+ }
+ 
+ function decisionMatchesProjectScope(decision, projectKey) {
+@@ -599,23 +648,29 @@ export async function handler(event, context, dependencies = {}) {
+     case 'getSimulationStatus': {
+       const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+       if (scope.error) return scope.error;
+-      return await getSimulationStatus(dependencies.storageOverride || null);
++      return await getSimulationStatus(dependencies.storageOverride || null, DEFAULT_STALENESS_THRESHOLD_MS, scope.projectKey, scope.contextTrustLevel);
+     }
+ 
+     case 'evaluate-interventions':
+     case 'evaluateInterventions': {
+       const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+       if (scope.error) return scope.error;
+-      return await evaluateInterventions(dependencies.storageOverride || null);
++      return await evaluateInterventions(dependencies.storageOverride || null, scope.projectKey, scope.contextTrustLevel);
+     }
+ 
+     case 'save-simulation-run':
+-    case 'saveSimulationRun':
+-      return await saveSimulationRun(payload, null, effectiveContext);
++    case 'saveSimulationRun': {
++      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
++      if (scope.error) return scope.error;
++      return await saveSimulationRun(payload, null, effectiveContext, scope.projectKey);
++    }
+ 
+     case 'save-simulation-snapshot':
+-    case 'saveSimulationSnapshot':
+-      return await saveSimulationSnapshot(payload, null, effectiveContext);
++    case 'saveSimulationSnapshot': {
++      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
++      if (scope.error) return scope.error;
++      return await saveSimulationSnapshot(payload, null, effectiveContext, scope.projectKey);
++    }
+ 
+     case 'get-decision-record':
+     case 'getDecisionRecord':
+diff --git a/src/resolvers/jsmDispatcher.js b/src/resolvers/jsmDispatcher.js
+index a58bd2f..a9a63f6 100644
+--- a/src/resolvers/jsmDispatcher.js
++++ b/src/resolvers/jsmDispatcher.js
+@@ -42,7 +42,6 @@ async function persistDispatchDecisionLink(client, decision, issueKey, dispatche
+ 
+   const updatedDecision = {
+     ...decision,
+-    status: 'DISPATCHED',
+     dispatchedIssueKey: issueKey,
+     linkedIssueKey: issueKey,
+     linkedAt: decision.linkedAt || dispatchedAt,
+diff --git a/src/resolvers/rovoExplanation.js b/src/resolvers/rovoExplanation.js
+index 4ce634d..45672d4 100644
+--- a/src/resolvers/rovoExplanation.js
++++ b/src/resolvers/rovoExplanation.js
+@@ -31,14 +31,19 @@ export function buildRovoEngineeringExplanation(evalData) {
+   const betaAvoided = Math.round(betaDiff?.avoidedSurfaceVolumeM3 || 0);
+   const alphaAvoided = Math.round(alphaDiff?.avoidedSurfaceVolumeM3 || 0);
+ 
+-  const headline = `DELTA Hydraulic Assessment: Plan Gamma (Culvert Jetting) avoids ${gammaAvoided.toLocaleString()} m³ of flood storage and restores hospital access.`;
+-
+-  const executiveSummary = 
+-    `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
+-    `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
+-    `Comparative 2D diffusive-wave simulation confirms that Plan Gamma provides the highest physical mitigation efficacy, ` +
+-    `restoring gravitational discharge and eliminating ambulance access choke points.`;
++  // Determine which plan is recommended based on evalData
++  // First check comparison, then fall back to ranking
++  // But if comparison.recommendedPlanId is explicitly null, don't fall back
++  let recommendedPlanId;
++  if (evalData.comparison && 'recommendedPlanId' in evalData.comparison) {
++    // Use comparison value even if it's null
++    recommendedPlanId = evalData.comparison.recommendedPlanId;
++  } else {
++    // Fall back to ranking
++    recommendedPlanId = evalData.ranking?.recommendedPlanId;
++  }
+ 
++  // Create plan breakdown with correct recommendations
+   const planBreakdown = [
+     {
+       planId: 'plan-alpha',
+@@ -46,7 +51,7 @@ export function buildRovoEngineeringExplanation(evalData) {
+       tradeOffSummary: `Deflects overland flow along Francis St away from the Brigham & Women's ambulance bay, but avoids 0 m³ of catchment-wide storage and does not alleviate downstream ponding.`,
+       avoidedVolumeM3: alphaAvoided,
+       protectedRoads: alphaDiff?.protectedRoadCount || 0,
+-      recommended: false
++      recommended: recommendedPlanId === 'plan-alpha'
+     },
+     {
+       planId: 'plan-beta',
+@@ -54,7 +59,7 @@ export function buildRovoEngineeringExplanation(evalData) {
+       tradeOffSummary: `Active 2.0 m³/s mechanical suction removes ${betaAvoided.toLocaleString()} m³ from the Muddy River low basin, but is capacity-constrained relative to natural culvert gravity flow.`,
+       avoidedVolumeM3: betaAvoided,
+       protectedRoads: betaDiff?.protectedRoadCount || 0,
+-      recommended: false
++      recommended: recommendedPlanId === 'plan-beta'
+     },
+     {
+       planId: 'plan-gamma',
+@@ -62,14 +67,49 @@ export function buildRovoEngineeringExplanation(evalData) {
+       tradeOffSummary: `Restores nominal 12.5 m³/s gravitational outflow at CULVERT-01-BROOKLINE, avoiding ${gammaAvoided.toLocaleString()} m³ of domain storage and protecting all critical hospital corridors.`,
+       avoidedVolumeM3: gammaAvoided,
+       protectedRoads: gammaDiff?.protectedRoadCount || 0,
+-      recommended: true
++      recommended: recommendedPlanId === 'plan-gamma'
+     }
+   ];
+ 
+-  const recommendationReasoning = 
+-    `Plan Gamma is objectively ranked first because gravitational culvert clearance restores 12.5 m³/s of conveyance, ` +
+-    `which exceeds mechanical pump capacity by over 600%. It reduces headwater depth rise at the Brookline Ave choke point ` +
+-    `and re-opens emergency access for all 5 hospital complexes.`;
++  // Generate appropriate headline and executive summary based on recommendation
++  let headline, executiveSummary;
++  
++  if (recommendedPlanId === 'plan-beta') {
++    headline = `DELTA Hydraulic Assessment: Plan Beta (Mobile Pump) provides effective flood mitigation with mechanical discharge.`;
++    executiveSummary = 
++      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
++      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
++      `Comparative 2D diffusive-wave simulation confirms that Plan Beta provides effective mechanical mitigation, ` +
++      `removing ${betaAvoided.toLocaleString()} m³ of flood volume through active pumping.`;
++  } else if (recommendedPlanId === 'plan-gamma') {
++    headline = `DELTA Hydraulic Assessment: Plan Gamma (Culvert Jetting) avoids ${gammaAvoided.toLocaleString()} m³ of flood storage and restores hospital access.`;
++    executiveSummary = 
++      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
++      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
++      `Comparative 2D diffusive-wave simulation confirms that Plan Gamma provides the highest physical mitigation efficacy, ` +
++      `restoring gravitational discharge and eliminating ambulance access choke points.`;
++  } else {
++    headline = `DELTA Hydraulic Assessment: No plan currently recommended.`;
++    executiveSummary = 
++      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
++      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
++      `No plan is currently recommended based on the evaluation criteria.`;
++  }
++
++  // Generate recommendation reasoning based on what's recommended
++  let recommendationReasoning;
++  if (recommendedPlanId === 'plan-beta') {
++    recommendationReasoning = 
++      `Plan Beta is recommended because mechanical pumping provides reliable discharge capacity, ` +
++      `removing ${betaAvoided.toLocaleString()} m³ of flood volume from the domain.`;
++  } else if (recommendedPlanId === 'plan-gamma') {
++    recommendationReasoning = 
++      `Plan Gamma is objectively ranked first because gravitational culvert clearance restores 12.5 m³/s of conveyance, ` +
++      `which exceeds mechanical pump capacity by over 600%. It reduces headwater depth rise at the Brookline Ave choke point ` +
++      `and re-opens emergency access for all 5 hospital complexes.`;
++  } else {
++    recommendationReasoning = 'No specific recommendation available.';
++  }
+ 
+   return {
+     headline,
+diff --git a/src/resolvers/simulationValidation.js b/src/resolvers/simulationValidation.js
+index ff93957..f545694 100644
+--- a/src/resolvers/simulationValidation.js
++++ b/src/resolvers/simulationValidation.js
+@@ -14,6 +14,16 @@ export const SIMULATION_RUN_KEY = 'simulation:latest-run';
+ export const INTERVENTIONS_EVAL_KEY = 'simulation:latest-interventions';
+ export const SIMULATION_SNAPSHOT_KEY_PREFIX = 'simulation:snapshot:';
+ export const INTERVENTION_EVALUATION_KEY_PREFIX = 'simulation:evaluation:';
++
++export function getSimulationRunKey(projectKey) {
++  if (!projectKey || typeof projectKey !== 'string') return SIMULATION_RUN_KEY;
++  return `simulation:latest-run:${projectKey.toUpperCase()}`;
++}
++
++export function getInterventionsEvalKey(projectKey) {
++  if (!projectKey || typeof projectKey !== 'string') return INTERVENTIONS_EVAL_KEY;
++  return `simulation:latest-interventions:${projectKey.toUpperCase()}`;
++}
+ const WATER_BALANCE_ABSOLUTE_TOLERANCE_M3 = 5;
+ 
+ export function simulationSnapshotKey(scenarioHash) {
+diff --git a/tests/forgeResolver.test.ts b/tests/forgeResolver.test.ts
+index 6776625..c81ebd0 100644
+--- a/tests/forgeResolver.test.ts
++++ b/tests/forgeResolver.test.ts
+@@ -114,7 +114,8 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
+       atRiskFacilities: ["Brigham and Women's Hospital"]
+     };
+ 
+-    await saveSimulationRun(realRun);
++    // Save with project key to match the retrieval context
++    await saveSimulationRun(realRun, null, null, 'DEMO');
+ 
+     const rovoEvent = {
+       action: {
+diff --git a/tests/rovoAndTeamworkGraph.test.ts b/tests/rovoAndTeamworkGraph.test.ts
+index 438b839..8ba3dee 100644
+--- a/tests/rovoAndTeamworkGraph.test.ts
++++ b/tests/rovoAndTeamworkGraph.test.ts
+@@ -85,6 +85,12 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
+   };
+ 
+   const AUTHENTICATED_SESSION = {
++    accountId: 'qm:test-incident-commander',
++    principal: { accountId: 'qm:test-incident-commander' },
++    project: { key: 'DEMO' }
++  };
++
++  const GLOBAL_AUTHENTICATED_SESSION = {
+     accountId: 'qm:test-incident-commander',
+     principal: { accountId: 'qm:test-incident-commander' }
+   };
+@@ -113,7 +119,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
+   });
+ 
+   it('TEST-ROVO-04: evaluateInterventions retrieves stored evaluation and Rovo explanation', async () => {
+-    await saveInterventionsEvaluation(SAMPLE_EVALUATION, null, AUTHENTICATED_SESSION);
++    await saveInterventionsEvaluation(SAMPLE_EVALUATION, null, GLOBAL_AUTHENTICATED_SESSION);
+ 
+     const evalRes = await evaluateInterventions();
+     expect(evalRes.success).toBe(true);
+diff --git a/tests/rovoProjectScope.test.ts b/tests/rovoProjectScope.test.ts
+index e7893be..4d6aae0 100644
+--- a/tests/rovoProjectScope.test.ts
++++ b/tests/rovoProjectScope.test.ts
+@@ -34,7 +34,9 @@ describe('Rovo project-scoped read authorization', () => {
+ 
+     expect(jiraCalls).toHaveLength(1);
+     expect(jiraCalls[0]).toContain('/rest/api/3/project/DEMO');
+-    expect(storage.calls).toEqual(['simulation:latest-run']);
++    // With our security model, when a project key is specified and context is trusted,
++    // we ONLY access the project-scoped key to prevent cross-project data leaks
++    expect(storage.calls).toEqual(['simulation:latest-run:DEMO']);
+     expect(result.status).toBe('NO_RUN');
+   });
+ 

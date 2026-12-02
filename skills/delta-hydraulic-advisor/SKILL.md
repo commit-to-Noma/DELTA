@@ -25,10 +25,7 @@ screening results for the active catchment, preloaded with Boston Longwood.
    match a Forge KVS evaluation snapshot with the same scenario hash. DELTA does
    not re-run the PDE solver server-side and this is not a cryptographic ledger.
 5. **Project authorization.** Every read action verifies project access as the
-   calling Jira user. A headless client must provide `projectKey`, except that
-   `query-related-context` can derive project scope from `issueKey`. Without a
-   project key or Jira UI project/issue context, the action returns
-   `PROJECT_KEY_REQUIRED`.
+   calling Jira user. A headless client may supply either `projectKey` or `issueKey` on any of the 7 read actions.
 
 ## Tool names and inputs
 
@@ -36,12 +33,12 @@ The action keys and MCP tool names match `manifest.yml`:
 
 | Tool/action key | Inputs |
 |---|---|
-| `get-simulation-status` | `projectKey?: string` |
-| `evaluate-interventions` | `projectKey?: string` |
-| `get-decision-record` | `decisionId: string`, `projectKey?: string` |
-| `list-decision-records` | `projectKey?: string` |
-| `query-teamwork-graph` | `projectKey?: string`, `filterType?: string` |
-| `query-facility-dependencies` | `projectKey?: string`, `facilityId: string` |
+| `get-simulation-status` | `projectKey?: string`, `issueKey?: string` |
+| `evaluate-interventions` | `projectKey?: string`, `issueKey?: string` |
+| `get-decision-record` | `decisionId: string`, `projectKey?: string`, `issueKey?: string` |
+| `list-decision-records` | `projectKey?: string`, `issueKey?: string` |
+| `query-teamwork-graph` | `projectKey?: string`, `issueKey?: string`, `filterType?: string` |
+| `query-facility-dependencies` | `projectKey?: string`, `issueKey?: string`, `facilityId: string` |
 | `query-related-context` | `projectKey?: string`, `issueKey?: string`, `facilityId?: string` |
 
 ## Workflows

@@ -1,0 +1,47 @@
+=== Summary of Key Changes ===
+
+## 1. Backend Isolation in Resolvers (src/resolvers/index.js)
++import { assertProjectBinding, normalizeProjectKey, projectKeyFromIssueKey, resolveReadProjectScope, verifyProjectReadAccess, resolveTrustedProject } from './projectContext.js';
++  getSimulationRunKey,
++  getInterventionsEvalKey
++export async function saveSimulationRun(summary, storageOverride = null, authContext = null, projectKey = null) {
++  const scopedProjectKey = normalizeProjectKey(projectKey) || resolveTrustedProject(authContext).projectKey;
++  const runKey = scopedProjectKey ? getSimulationRunKey(scopedProjectKey) : SIMULATION_RUN_KEY;
++    projectKey: scopedProjectKey || null
++  console.info('[DELTA] saveSimulationRun', { status: 'COMPLETED_RUN', stormId: record.stormId, projectKey: scopedProjectKey });
++export async function saveSimulationSnapshot(snapshot, storageOverride = null, authContext = null, projectKey = null) {
++  return await saveSimulationRun(normalizeSimulationSnapshot(snapshot || {}), storageOverride, authContext, projectKey);
+
+## 2. Decision Storage Updates (src/resolvers/decisionStorage.js)
++  getSimulationRunKey,
++  getInterventionsEvalKey
++async function matchingScenarioSnapshot(client, scenarioHash, payload, projectKey = null) {
++    projectKey ? client.get(getSimulationRunKey(projectKey)) : null,
++    projectKey ? client.get(getInterventionsEvalKey(projectKey)) : null
++  const matchingSnapshot = await matchingScenarioSnapshot(client, payloadToValidate.scenarioHash, payloadToValidate, decisionBinding?.projectKey);
+
+## 3. JSM Dispatcher Fix (src/resolvers/jsmDispatcher.js)
+diff --git a/src/resolvers/jsmDispatcher.js b/src/resolvers/jsmDispatcher.js
+index a58bd2f..a9a63f6 100644
+--- a/src/resolvers/jsmDispatcher.js
++++ b/src/resolvers/jsmDispatcher.js
+@@ -42,7 +42,6 @@ async function persistDispatchDecisionLink(client, decision, issueKey, dispatche
+ 
+   const updatedDecision = {
+     ...decision,
+-    status: 'DISPATCHED',
+     dispatchedIssueKey: issueKey,
+     linkedIssueKey: issueKey,
+     linkedAt: decision.linkedAt || dispatchedAt,
+
+## 4. Rovo Explanation Engine (src/resolvers/rovoExplanation.js)
++  // But if comparison.recommendedPlanId is explicitly null, don't fall back
++  let recommendedPlanId;
++  if (evalData.comparison && 'recommendedPlanId' in evalData.comparison) {
++    recommendedPlanId = evalData.comparison.recommendedPlanId;
++    recommendedPlanId = evalData.ranking?.recommendedPlanId;
++      recommended: recommendedPlanId === 'plan-alpha'
++      recommended: recommendedPlanId === 'plan-beta'
++      recommended: recommendedPlanId === 'plan-gamma'
++  if (recommendedPlanId === 'plan-beta') {
++  } else if (recommendedPlanId === 'plan-gamma') {

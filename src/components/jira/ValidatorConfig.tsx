@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { workflowRules } from '@forge/jira-bridge';
-import { parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../../resolvers/governanceSettings.js';
+import { parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../../shared/validatorConfig.js';
 
 type ValidatorConfigValue = {
   commanderRole: string;

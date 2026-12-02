@@ -42,7 +42,6 @@ async function persistDispatchDecisionLink(client, decision, issueKey, dispatche
 
   const updatedDecision = {
     ...decision,
-    status: 'DISPATCHED',
     dispatchedIssueKey: issueKey,
     linkedIssueKey: issueKey,
     linkedAt: decision.linkedAt || dispatchedAt,

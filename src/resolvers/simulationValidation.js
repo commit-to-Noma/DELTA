@@ -14,6 +14,16 @@ export const SIMULATION_RUN_KEY = 'simulation:latest-run';
 export const INTERVENTIONS_EVAL_KEY = 'simulation:latest-interventions';
 export const SIMULATION_SNAPSHOT_KEY_PREFIX = 'simulation:snapshot:';
 export const INTERVENTION_EVALUATION_KEY_PREFIX = 'simulation:evaluation:';
+
+export function getSimulationRunKey(projectKey) {
+  if (!projectKey || typeof projectKey !== 'string') return SIMULATION_RUN_KEY;
+  return `simulation:latest-run:${projectKey.toUpperCase()}`;
+}
+
+export function getInterventionsEvalKey(projectKey) {
+  if (!projectKey || typeof projectKey !== 'string') return INTERVENTIONS_EVAL_KEY;
+  return `simulation:latest-interventions:${projectKey.toUpperCase()}`;
+}
 const WATER_BALANCE_ABSOLUTE_TOLERANCE_M3 = 5;
 
 export function simulationSnapshotKey(scenarioHash) {
