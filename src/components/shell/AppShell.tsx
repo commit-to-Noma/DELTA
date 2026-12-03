@@ -14,7 +14,8 @@ import {
   LayoutList,
   AlertOctagon,
   CloudRain,
-  Lock
+  Lock,
+  ChevronDown
 } from 'lucide-react';
 import {
   IncidentWorkspaceProvider,
@@ -50,9 +51,90 @@ const PRIMARY_STAGES: {
   { id: 'operations', label: '3. Dispatch', shortLabel: 'Dispatch', icon: Ticket, code: '03' }
 ];
 
+const CatchmentSwitcher: React.FC = () => {
+  const { activeCatchmentId, setActiveCatchmentId } = useIncidentWorkspace();
+  const [isOpen, setIsOpen] = useState(false);
+
+  const catchmentOptions = [
+    {
+      id: 'boston-longwood',
+      name: 'Boston Longwood Medical Area',
+      description: 'USGS 3DEP LiDAR & OSM Reference'
+    },
+    {
+      id: 'cedar-creek-demo',
+      name: 'Cedar Creek Demonstration Grid',
+      description: 'Screening Preset - Simplified 8x8 catchment'
+    }
+  ];
+
+  const activeOption = catchmentOptions.find(option => option.id === activeCatchmentId) || catchmentOptions[0];
+
+  const handleSelect = (id: string) => {
+    setActiveCatchmentId(id);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="flex items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-mono text-storm-300 transition-colors truncate"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-safety-orange flex-shrink-0" />
+        <span className="text-storm-100 font-semibold uppercase truncate">
+          {activeOption.name}
+        </span>
+        <ChevronDown className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <>
+          <div 
+            className="fixed inset-0 z-10" 
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute left-0 top-full mt-1 w-64 bg-onyx-900 border border-onyx-800 rounded-md shadow-lg z-20">
+            <div className="py-1">
+              {catchmentOptions.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => handleSelect(option.id)}
+                  className={`w-full text-left px-3 py-2 text-sm ${
+                    activeCatchmentId === option.id
+                      ? 'bg-onyx-800 text-safety-orange'
+                      : 'text-storm-200 hover:bg-onyx-850'
+                  }`}
+                >
+                  <div className="font-medium">{option.name}</div>
+                  <div className="text-xs text-storm-400 mt-0.5">{option.description}</div>
+                </button>
+              ))}
+              <div className="border-t border-onyx-800 mt-1 pt-1">
+                <button
+                  type="button"
+                  className="w-full text-left px-3 py-2 text-sm text-storm-300 hover:bg-onyx-850 flex items-center gap-2"
+                  onClick={() => {
+                    // TODO: Implement custom catchment import
+                    setIsOpen(false);
+                  }}
+                >
+                  <MapPin className="w-4 h-4" />
+                  Import Custom Catchment JSON...
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
   const {
-    dataset,
     activeStage,
     setActiveStage,
     activeProfile,
@@ -109,18 +191,10 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
 
           <div className="h-4 w-[1px] bg-onyx-800 hidden sm:block" />
 
-          {/* Real Catchment Context */}
-          <button
-            type="button"
-            onClick={() => setActiveStage('simulation')}
-            className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-mono text-storm-300 transition-colors truncate"
-            title={dataset.catchmentName}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-safety-orange flex-shrink-0" />
-            <span className="text-storm-100 font-semibold uppercase truncate">
-              {dataset.catchmentName}
-            </span>
-          </button>
+          {/* Catchment Switcher Dropdown */}
+          <div className="hidden md:relative">
+            <CatchmentSwitcher />
+          </div>
 
           {/* Active Rainfall Profile Indicator */}
           <button

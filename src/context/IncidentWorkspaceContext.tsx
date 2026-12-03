@@ -28,6 +28,7 @@ import React, {
   useRef
 } from 'react';
 import { BostonCatchmentDataset, loadBostonCatchment } from '../data/catchmentLoader';
+import catchmentPreset from '../data/sampleCatchmentPreset.json';
 import {
   AUTHORITATIVE_STRESS_PROFILES,
   executeMultiScenarioEvaluationAsync,
@@ -132,8 +133,10 @@ export function findMatchingWorkOrderForHash(
 }
 
 export interface IncidentWorkspaceContextValue {
-  // Static authoritative dataset
+  // Dynamic authoritative dataset
   dataset: BostonCatchmentDataset;
+  activeCatchmentId: string;
+  setActiveCatchmentId: (id: string) => void;
 
   // Navigation stage
   activeStage: WorkspaceStage;
@@ -202,7 +205,87 @@ export interface IncidentWorkspaceContextValue {
 const IncidentWorkspaceContext = createContext<IncidentWorkspaceContextValue | null>(null);
 
 export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const dataset = useMemo(() => loadBostonCatchment(), []);
+  const [activeCatchmentId, setActiveCatchmentId] = useState<string>('boston-longwood');
+  
+  const dataset = useMemo(() => {
+    if (activeCatchmentId === 'boston-longwood') {
+      return loadBostonCatchment();
+    } else {
+      // Convert the sample catchment preset to a BostonCatchmentDataset format
+      const preset: any = catchmentPreset;
+      return {
+        datasetVersion: '1.0.0',
+        catchmentId: 'cedar-creek-demo',
+        catchmentName: 'Cedar Creek Demonstration Grid',
+        description: 'Screening Preset - Simplified 8x8 catchment for demonstration purposes',
+        creationDate: new Date().toISOString(),
+        license: {
+          topography: 'Public Domain',
+          infrastructure: 'Creative Commons Zero',
+          syntheticAssumptions: 'For Demonstration Purposes Only'
+        },
+        attribution: {
+          topography: 'Synthetic Grid',
+          infrastructure: 'Demonstration Data',
+          meteorology: 'Sample Profiles'
+        },
+        metadata: {
+          grid: {
+            nx: preset.nx,
+            ny: preset.ny,
+            dx: preset.dx,
+            dy: preset.dy,
+            cellAreaM2: preset.dx * preset.dy,
+            totalAreaKm2: (preset.nx * preset.dx * preset.ny * preset.dy) / 1000000,
+            orientation: 'Row-major (NORTH->SOUTH, WEST->EAST)'
+          },
+          spatialReference: {
+            authoritativeProjectedCRS: preset.crs,
+            alternativeProjectedCRS: '',
+            geographicCRS: 'EPSG:4326',
+            verticalDatum: 'MSL',
+            projectionType: 'Universal Transverse Mercator',
+            projectedBounds: {
+              xmin: 0,
+              xmax: preset.nx * preset.dx,
+              ymin: 0,
+              ymax: preset.ny * preset.dy,
+              widthM: preset.nx * preset.dx,
+              heightM: preset.ny * preset.dy
+            }
+          },
+          derivedGeographicCorners: {
+            northWest: { lat: 0, lon: 0 },
+            northEast: { lat: 0, lon: 0 },
+            southWest: { lat: 0, lon: 0 },
+            southEast: { lat: 0, lon: 0 }
+          },
+          geographicBoundingEnvelope: {
+            south: 0,
+            north: 0,
+            west: 0,
+            east: 0
+          },
+          elevationStatistics: {
+            minElevationM: Math.min(...preset.elevationMatrix.flat()),
+            maxElevationM: Math.max(...preset.elevationMatrix.flat()),
+            meanElevationM: preset.elevationMatrix.flat().reduce((a: number, b: number) => a + b, 0) / (preset.nx * preset.ny),
+            sourceResolutionM: Math.min(preset.dx, preset.dy),
+            resamplingMethod: 'Nearest Neighbor'
+          }
+        },
+        elevationMatrix: preset.elevationMatrix,
+        criticalFacilities: [],
+        criticalRoads: [],
+        modelledDrainageInlets: [],
+        rainfallProfiles: {
+          source: 'Synthetic Benchmark',
+          isEvidenceBasedHydrograph: false,
+          stormEvents: []
+        }
+      } as BostonCatchmentDataset;
+    }
+  }, [activeCatchmentId]);
 
   // 1. Operational Journey Stage
   const [activeStage, setActiveStage] = useState<WorkspaceStage>('simulation');
@@ -253,6 +336,22 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const [sandboxResult, setSandboxResult] = useState<CustomSandboxResult | null>(null);
   const [isComputingSandbox, setIsComputingSandbox] = useState<boolean>(false);
   const sandboxKeyRef = useRef<string>('');
+
+  // Reset solver caches when catchment changes
+  useEffect(() => {
+    // Clear all caches when catchment changes
+    evaluationCacheRef.current.clear();
+    disruptionCacheRef.current.clear();
+    disruptionInFlightRef.current.clear();
+    
+    // Reset current evaluation and disruption results
+    setCurrentEvaluationEntry(null);
+    setCurrentDisruptionEntry(null);
+    
+    // Reset custom actions
+    setCustomActions([]);
+    setSandboxResult(null);
+  }, [activeCatchmentId]);
 
   const addCustomAction = useCallback((a: CustomAction) => { const v = validateCustomAction(a); setCustomActions(prev => [...prev.filter(x => x.id !== v.id), v].slice(-12)); }, []);
   const removeCustomAction = useCallback((id: string) => setCustomActions(prev => prev.filter(x => x.id !== id)), []);
@@ -445,9 +544,10 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     }
   }, []);
 
+  // Reset governance records when catchment changes
   useEffect(() => {
     refreshGovernanceRecords();
-  }, [refreshGovernanceRecords]);
+  }, [activeCatchmentId, refreshGovernanceRecords]);
 
   const registerNewDecision = useCallback((decision: any) => {
     if (!decision) return;
@@ -512,6 +612,8 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
 
   const value: IncidentWorkspaceContextValue = {
     dataset,
+    activeCatchmentId,
+    setActiveCatchmentId,
     activeStage,
     setActiveStage,
     activeProfileId,
