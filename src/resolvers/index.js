@@ -55,6 +55,7 @@ import {
 import { publishAuditToConfluence } from './confluenceAudit.js';
 import { getGovernanceSettings, saveGovernanceSettings, getSiteReadiness, createSampleFloodIncident } from './governanceSettings.js';
 import { handleIssueCreatedTrigger, proactiveTriggerHandler, isFloodIncidentText } from './proactiveTrigger.js';
+import { executeWhatIfSimulation } from './simulationHelper.js';
 
 export {
   recordDecision,
@@ -756,6 +757,63 @@ export async function handler(event, context, dependencies = {}) {
       };
     }
 
+    case 'simulate-what-if':
+    case 'simulateWhatIf': {
+      // Authorize read access
+      const scope = await authorizeRovoRead(payload, effectiveContext, dependencies);
+      if (scope.error) return scope.error;
+      
+      // Extract parameters from payload
+      const { rainfallScale = 1.0, blockagePercentage = 0 } = payload.parameters || {};
+      
+      // Validate parameters
+      if (typeof rainfallScale !== 'number' || rainfallScale < 0.1 || rainfallScale > 5.0) {
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_PARAMETER',
+            message: 'rainfallScale must be a number between 0.1 and 5.0'
+          }
+        };
+      }
+      
+      if (typeof blockagePercentage !== 'number' || blockagePercentage < 0 || blockagePercentage > 100) {
+        return {
+          success: false,
+          error: {
+            code: 'INVALID_PARAMETER',
+            message: 'blockagePercentage must be a number between 0 and 100'
+          }
+        };
+      }
+      
+      // Execute the simulation
+      const simulationResult = executeWhatIfSimulation(rainfallScale, blockagePercentage);
+      
+      if (!simulationResult.success) {
+        return {
+          success: false,
+          error: {
+            code: 'SIMULATION_ERROR',
+            message: `Failed to execute simulation: ${simulationResult.error.message}`,
+            details: simulationResult.error
+          }
+        };
+      }
+      
+      // Return the results
+      return {
+        success: true,
+        action: 'simulate-what-if',
+        parameters: {
+          rainfallScale,
+          blockagePercentage
+        },
+        results: simulationResult.results,
+        projectKey: scope.projectKey
+      };
+    }
+
     case 'publish-audit-to-confluence':
     case 'publishAuditToConfluence':
       return await publishAuditToConfluence(payload, { context: effectiveContext });
@@ -776,7 +834,8 @@ export async function handler(event, context, dependencies = {}) {
             'query-teamwork-graph',
             'query-facility-dependencies',
             'query-related-context',
-            'publish-audit-to-confluence'
+            'publish-audit-to-confluence',
+            'simulate-what-if'
           ]
         }
       };

@@ -40,6 +40,20 @@
       }
     },
     {
+      "name": "simulate-what-if",
+      "description": "Executes a deterministic 2D diffusive-wave hydraulic simulation with user-specified rainfall scaling and culvert blockage parameters.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "rainfallScale": { "type": "number", "description": "Scale factor for rainfall intensity (0.1 to 5.0). 1.0 represents baseline NOAA Atlas 14 storm profile." },
+          "blockagePercentage": { "type": "integer", "description": "Percentage blockage (0 to 100) applied to the Brookline Avenue culvert (CULVERT-01-BROOKLINE)." },
+          "projectKey": { "type": "string", "description": "Optional Jira project key to scope and authorize this read." },
+          "issueKey": { "type": "string", "description": "Optional Jira issue key used to derive project scope." }
+        },
+        "required": ["rainfallScale", "blockagePercentage"]
+      }
+    },
+    {
       "name": "list-decision-records",
       "description": "Lists decision records in the authorized Jira project.",
       "parameters": {

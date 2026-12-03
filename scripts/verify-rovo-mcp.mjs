@@ -57,7 +57,7 @@ function assertEqual(actual, expected, label) {
 const actionSection = requireMatch(manifest.match(/^  action:\n([\s\S]*?)^  function:/m), 'action modules');
 const actions = parseActions(actionSection);
 const names = actions.map((action) => action.key);
-if (names.length !== 7) throw new Error(`Expected seven Rovo actions; found ${names.length}`);
+if (names.length !== 8) throw new Error(`Expected eight Rovo actions; found ${names.length}`);
 
 const mcpSection = requireMatch(manifest.match(/^  rovo:mcp:\n([\s\S]*?)^  trigger:/m), 'rovo:mcp tools');
 const mcpManifestNames = parseList(mcpSection.match(/tools:\n([\s\S]*)/)?.[1], 'rovo:mcp tools');
@@ -101,3 +101,4 @@ const steps = [
   '6. Record the tool list, calls, and grounded answer for the demo evidence.',
 ];
 console.log('\nDELTA rovo:mcp external verification\n' + steps.join('\n'));
+

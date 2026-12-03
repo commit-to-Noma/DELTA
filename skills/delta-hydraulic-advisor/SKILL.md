@@ -1,7 +1,7 @@
 ---
 name: delta-hydraulic-advisor
 description: Explain DELTA flood simulation status, intervention trade-offs, decision records, and catchment context using only returned data.
-allowed-tools: get-simulation-status evaluate-interventions get-decision-record list-decision-records query-teamwork-graph query-facility-dependencies query-related-context
+allowed-tools: get-simulation-status evaluate-interventions get-decision-record simulate-what-if list-decision-records query-teamwork-graph query-facility-dependencies query-related-context
 ---
 
 # DELTA Hydraulic Advisor Skill
@@ -36,6 +36,7 @@ The action keys and MCP tool names match `manifest.yml`:
 | `get-simulation-status` | `projectKey?: string`, `issueKey?: string` |
 | `evaluate-interventions` | `projectKey?: string`, `issueKey?: string` |
 | `get-decision-record` | `decisionId: string`, `projectKey?: string`, `issueKey?: string` |
+| `simulate-what-if` | `rainfallScale: number`, `blockagePercentage: integer`, `projectKey?: string`, `issueKey?: string` |
 | `list-decision-records` | `projectKey?: string`, `issueKey?: string` |
 | `query-teamwork-graph` | `projectKey?: string`, `issueKey?: string`, `filterType?: string` |
 | `query-facility-dependencies` | `projectKey?: string`, `issueKey?: string`, `facilityId: string` |

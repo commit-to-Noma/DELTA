@@ -19,6 +19,7 @@ modules:
         - get-simulation-status
         - evaluate-interventions
         - get-decision-record
+        - simulate-what-if
         - list-decision-records
         - query-teamwork-graph
         - query-facility-dependencies
@@ -78,6 +79,7 @@ modules:
         - get-simulation-status
         - evaluate-interventions
         - get-decision-record
+        - simulate-what-if
         - list-decision-records
         - query-teamwork-graph
         - query-facility-dependencies
@@ -126,6 +128,32 @@ modules:
           type: string
           required: true
           description: The DELTA decision record ID to retrieve (for example DEC-2026-081)
+        projectKey:
+          title: Project Key
+          type: string
+          required: false
+          description: Optional Jira project key to scope and authorize this read.
+        issueKey:
+          title: Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key used to derive project scope.
+    - key: simulate-what-if
+      name: Simulate What-If Scenario
+      function: rovo-action-handler
+      actionVerb: GET
+      description: Runs the real 2D diffusive-wave hydraulic solver with user-supplied rainfall scale and culvert blockage percentage to answer physics-based "what-if" questions.
+      inputs:
+        rainfallScale:
+          title: Rainfall Scale Factor
+          type: number
+          required: true
+          description: Multiplier for rainfall intensity (e.g., 1.5 = 50% increase, 0.8 = 20% decrease)
+        blockagePercentage:
+          title: Culvert Blockage Percentage
+          type: integer
+          required: true
+          description: Percentage of Brookline culvert blockage (0-100%)
         projectKey:
           title: Project Key
           type: string

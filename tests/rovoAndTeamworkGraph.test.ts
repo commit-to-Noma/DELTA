@@ -189,7 +189,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(bwhDeps.drainingNodes[0].metadata.capacityM3PerSec).toBe(12.5);
   });
 
-  it('TEST-ROVO-09: MCP tools schema in mcp/tools.json matches all 7 Rovo actions', () => {
+  it('TEST-ROVO-09: MCP tools schema in mcp/tools.json matches all 8 Rovo actions', () => {
     const toolsPath = path.resolve(__dirname, '../mcp/tools.json');
     expect(fs.existsSync(toolsPath)).toBe(true);
 
@@ -198,6 +198,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
       'get-simulation-status',
       'evaluate-interventions',
       'get-decision-record',
+      'simulate-what-if',
       'list-decision-records',
       'query-teamwork-graph',
       'query-facility-dependencies',
@@ -243,6 +244,35 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     for (const tool of ['get-simulation-status', 'evaluate-interventions', 'get-decision-record', 'list-decision-records', 'query-teamwork-graph', 'query-facility-dependencies', 'query-related-context']) {
       expect(manifest).toContain(`- key: ${tool}`);
     }
+  });
+
+  it('TEST-ROVO-14: simulate-what-if action executes real hydraulic solver with scaled parameters', async () => {
+    // Test the simulation helper directly
+    const { executeWhatIfSimulation } = await import('../src/resolvers/simulationHelper.js');
+    
+    // Run a simple test simulation
+    const result = executeWhatIfSimulation(1.0, 0); // Normal rainfall, no blockage
+    
+    expect(result.success).toBe(true);
+    expect(result.results).toBeDefined();
+    expect(typeof result.results.rainfallScale).toBe('number');
+    expect(typeof result.results.blockagePercentage).toBe('number');
+    expect(typeof result.results.scaledRainfallRateMmPerHour).toBe('number');
+    expect(typeof result.results.simulationDurationSeconds).toBe('number');
+    expect(typeof result.results.initialStorageM3).toBe('number');
+    expect(typeof result.results.currentStorageM3).toBe('number');
+    expect(typeof result.results.maxWaterDepthM).toBe('number');
+    expect(typeof result.results.cumulativeRainfallM3).toBe('number');
+    expect(typeof result.results.cumulativeDrainageM3).toBe('number');
+    expect(typeof result.results.massBalanceErrorM3).toBe('number');
+    expect(typeof result.results.relativeMassBalanceError).toBe('number');
+    expect(typeof result.results.hospitalCorridorPassability).toBe('boolean');
+    
+    // Test with increased rainfall
+    const result2 = executeWhatIfSimulation(1.5, 25); // 50% more rainfall, 25% blockage
+    expect(result2.success).toBe(true);
+    expect(result2.results.rainfallScale).toBe(1.5);
+    expect(result2.results.blockagePercentage).toBe(25);
   });
 
   it('TEST-ROVO-10: MCP skill documentation in mcp/SKILL.md defines Truth Gate and human approval boundaries', () => {
