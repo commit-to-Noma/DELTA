@@ -48,6 +48,14 @@ export interface StepOptions {
   rainfallRateMmPerHour: number; // Uniform or spatially-averaged rainfall
   // Screening solves may relax the 0.5 s precision cap; CFL/diffusion limits still govern stability.
   maxSubStepSeconds?: number;
+  // Optional pre-allocated arrays for performance optimization
+  prealloc?: {
+    h?: Float64Array;
+    Qx?: Float64Array;
+    Qy?: Float64Array;
+    cellOutflowDemand?: Float64Array;
+    alpha?: Float64Array;
+  };
 }
 
 /**
@@ -129,29 +137,43 @@ export function stepHydraulics(
   const slopeEpsilon = 1e-4;
   const depthEpsilon = 1e-5; // minimum depth for flow conveyance (0.01 mm)
 
-  // Copy depth array for pure functional update
-  const h = new Float64Array(waterDepth);
   const z = config.elevation;
+
+  // Use pre-allocated arrays when provided for performance optimization
+  const h = options.prealloc?.h ? options.prealloc.h : new Float64Array(waterDepth);
+  if (!options.prealloc?.h) {
+    // Only copy if we're not using a pre-allocated array
+    for (let i = 0; i < waterDepth.length; i++) {
+      h[i] = waterDepth[i];
+    }
+  }
 
   // Staggered face flux arrays
   // Horizontal X-faces: (nx - 1) * ny
   // Vertical Y-faces: nx * (ny - 1)
   const numXFaces = (nx - 1) * ny;
   const numYFaces = nx * (ny - 1);
-  const Qx = new Float64Array(numXFaces);
-  const Qy = new Float64Array(numYFaces);
+  const Qx = options.prealloc?.Qx || new Float64Array(numXFaces);
+  const Qy = options.prealloc?.Qy || new Float64Array(numYFaces);
+  if (!options.prealloc?.Qx) Qx.fill(0);
+  if (!options.prealloc?.Qy) Qy.fill(0);
 
   // Cell outflow demand accumulator
-  const cellOutflowDemand = new Float64Array(numCells);
+  const cellOutflowDemand = options.prealloc?.cellOutflowDemand || new Float64Array(numCells);
+  if (!options.prealloc?.cellOutflowDemand) cellOutflowDemand.fill(0);
 
-  // Set of open boundary indices for quick lookup
+  // Set of open boundary indices for quick lookup (reused for performance)
   const openBoundariesSet = new Set(config.openBoundaryIndices || []);
 
-  // Drainage inlet lookup
+  // Drainage inlet lookup (reused for performance)
   const drainageMap = new Map<number, DrainageInlet>();
   for (const d of config.drainageInlets || []) {
     drainageMap.set(d.index, d);
   }
+
+  // Scale factor alpha
+  const alpha = options.prealloc?.alpha || new Float64Array(numCells);
+  if (!options.prealloc?.alpha) alpha.fill(0);
 
   let dtRemaining = options.dtMacroSeconds;
   let cumRain = accounting.cumulativeRainfallM3;

@@ -391,11 +391,22 @@ function* runSingleScenarioSteps(
   scenarioId: string,
   scenarioName: string,
   profile: StressProfile,
-  dtMacro: number = 20.0
+  dtMacro: number = 20.0,
+  solverOptions?: { maxSubStepSeconds?: number }
 ): Generator<void, ScenarioRunMetrics, void> {
-  const { nx } = dataset.metadata.grid;
+  const { nx, ny } = dataset.metadata.grid;
   let state = createHydraulicState(config);
   const numSteps = Math.max(1, Math.floor(profile.durationSeconds / dtMacro));
+  const numCells = nx * ny;
+
+  // Pre-allocate arrays for performance optimization
+  const prealloc = {
+    h: new Float64Array(numCells),
+    Qx: new Float64Array((nx - 1) * ny),
+    Qy: new Float64Array(nx * (ny - 1)),
+    cellOutflowDemand: new Float64Array(numCells),
+    alpha: new Float64Array(numCells)
+  };
 
   // Pre-index road and hospital-access cells for fast discrete threshold observation
   const roadCellIndices = dataset.criticalRoads.map((road) =>
@@ -430,7 +441,9 @@ function* runSingleScenarioSteps(
     const currentRate = getRainfallRateAtElapsed(profile, elapsed);
     state = stepHydraulics(state, {
       dtMacroSeconds: dtMacro,
-      rainfallRateMmPerHour: currentRate
+      rainfallRateMmPerHour: currentRate,
+      prealloc, // Pass pre-allocated arrays for performance optimization
+      maxSubStepSeconds: solverOptions?.maxSubStepSeconds // Pass maxSubStepSeconds if provided
     });
 
     const elapsedAfterStep = (s + 1) * dtMacro;
@@ -461,7 +474,8 @@ function* runSingleScenarioSteps(
       if (hospFirst15[hIdx] === null && maxD >= 0.15) hospFirst15[hIdx] = elapsedAfterStep;
       if (hospFirst30[hIdx] === null && maxD >= 0.30) hospFirst30[hIdx] = elapsedAfterStep;
     }
-    if (s % 20 === 19) yield;
+    // Yield less frequently to reduce overhead - every 100 steps instead of every 20
+    if (s % 100 === 99) yield;
   }
 
   // Max depth across domain
@@ -873,7 +887,7 @@ export function generateEvidenceBasedFindings(
   );
 
   // 1. Plan Alpha Analysis
-  if (diffA.spatialDeflection.adverseCellCount > 0) {
+  if (diffA && diffA.spatialDeflection && diffA.spatialDeflection.adverseCellCount > 0) {
     keyFindings.push(
       `Plan Alpha (Francis St Barrier): Deflects surface runoff, causing localized depth increases on ${diffA.spatialDeflection.adverseCellCount} cells ` +
       `(peak adverse rise: +${(diffA.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm, deflected volume: ${diffA.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³) ` +
@@ -882,7 +896,7 @@ export function generateEvidenceBasedFindings(
     tradeOffs.push(
       `Plan Alpha creates local flow diversion: water prevented from entering immediate curb cuts ponds on adjacent terrain cells without reducing domain-wide water.`
     );
-  } else {
+  } else if (diffA) {
     keyFindings.push(
       `Plan Alpha (Francis St Barrier): Yields negligible spatial effect under ${profile.name} (avoided storage: ${diffA.avoidedSurfaceVolumeM3} m³).`
     );
@@ -892,30 +906,34 @@ export function generateEvidenceBasedFindings(
   }
 
   // 2. Plan Beta Analysis
-  keyFindings.push(
-    `Plan Beta (Mobile Pump #1): Extracted ${diffB.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³ from suction cell [17, 25], ` +
-    `reducing domain storage by ${diffB.avoidedSurfaceVolumeM3.toLocaleString()} m³ ` +
-    `(incremental drainage over baseline: ${diffB.inletDrainageAccounting.incrementalDrainageM3.toLocaleString()} m³).`
-  );
-  if (diffB.classification === 'CAPACITY_CONSTRAINED') {
-    capacityLimitations.push(
-      `Plan Beta: Modelled pump extraction (2.0 m³/s) operates at capacity while water continues accumulating, indicating hydraulic inflow exceeds pumping capacity under this intensity.`
+  if (diffB) {
+    keyFindings.push(
+      `Plan Beta (Mobile Pump #1): Extracted ${diffB.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³ from suction cell [17, 25], ` +
+      `reducing domain storage by ${diffB.avoidedSurfaceVolumeM3.toLocaleString()} m³ ` +
+      `(incremental drainage over baseline: ${diffB.inletDrainageAccounting.incrementalDrainageM3.toLocaleString()} m³).`
     );
+    if (diffB.classification === 'CAPACITY_CONSTRAINED') {
+      capacityLimitations.push(
+        `Plan Beta: Modelled pump extraction (2.0 m³/s) operates at capacity while water continues accumulating, indicating hydraulic inflow exceeds pumping capacity under this intensity.`
+      );
+    }
   }
 
   // 3. Plan Gamma Analysis
-  keyFindings.push(
-    `Plan Gamma (Culvert Jetting): Modelled unrouted point drainage sink at [17, 26] extracted ${diffG.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³ ` +
-    `at nominal 12.5 m³/s capacity, reducing domain surface storage by ${diffG.avoidedSurfaceVolumeM3.toLocaleString()} m³ ` +
-    `(incremental drainage over baseline: ${diffG.inletDrainageAccounting.incrementalDrainageM3.toLocaleString()} m³).`
-  );
-  tradeOffs.push(
-    `Plan Gamma Solver Limitation: The Brookline culvert is represented as an unrouted point drainage sink on the elevated road deck (7.51m NAVD88); water is destroyed from domain storage rather than conveyed through a dynamic conduit into downstream basins.`
-  );
+  if (diffG) {
+    keyFindings.push(
+      `Plan Gamma (Culvert Jetting): Modelled unrouted point drainage sink at [17, 26] extracted ${diffG.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³ ` +
+      `at nominal 12.5 m³/s capacity, reducing domain surface storage by ${diffG.avoidedSurfaceVolumeM3.toLocaleString()} m³ ` +
+      `(incremental drainage over baseline: ${diffG.inletDrainageAccounting.incrementalDrainageM3.toLocaleString()} m³).`
+    );
+    tradeOffs.push(
+      `Plan Gamma Solver Limitation: The Brookline culvert is represented as an unrouted point drainage sink on the elevated road deck (7.51m NAVD88); water is destroyed from domain storage rather than conveyed through a dynamic conduit into downstream basins.`
+    );
+  }
 
   // 4. Recommendation Determination
   // Select candidate with MEASURABLE_BENEFIT and highest volume avoided without ADVERSE_LOCAL_DEFLECTION
-  const candidates = [diffA, diffB, diffG].filter((d) => d.classification === 'MEASURABLE_BENEFIT');
+  const candidates = [diffA, diffB, diffG].filter((d) => d && d.classification === 'MEASURABLE_BENEFIT');
 
   let recommendedPlanId: string | null = null;
   let recommendationRationale = '';
@@ -960,7 +978,9 @@ export function* executeMultiScenarioEvaluationSteps(
   simulatedSecondsOrProfile: number | StressProfile | string = 3600,
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
-  activeDisruptionIds: string[] = ['disruption-brookline-culvert']
+  activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
+  solverOptions?: { maxSubStepSeconds?: number },
+  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
 ): Generator<void, MultiScenarioEvaluationResult, void> {
   const { nx } = dataset.metadata.grid;
 
@@ -1032,7 +1052,8 @@ export function* executeMultiScenarioEvaluationSteps(
     'baseline-emergency',
     baselineLabel,
     profile,
-    dtMacro
+    dtMacro,
+    solverOptions
   );
 
   // 2. Construct Plan Alpha (Deployable Sandbag Barrier: +0.50m crest along Francis St cells)
@@ -1050,14 +1071,18 @@ export function* executeMultiScenarioEvaluationSteps(
     }
   }
 
-  const planAlpha = yield* runSingleScenarioSteps(
-    dataset,
-    alphaConfig,
-    'plan-alpha',
-    alphaDef.name,
-    profile,
-    dtMacro
-  );
+  // Alpha scenario (optional for performance)
+  const planAlpha = performanceOptions?.skipAlphaScenario 
+    ? null 
+    : yield* runSingleScenarioSteps(
+        dataset,
+        alphaConfig,
+        'plan-alpha',
+        alphaDef.name,
+        profile,
+        dtMacro,
+        solverOptions
+      );
 
   // 3. Construct Plan Beta (Mobile Pump #1: 2.0 m³/s active suction sink at [17, 25])
   const betaDef = AUTHORITATIVE_INTERVENTIONS['plan-beta'];
@@ -1088,7 +1113,8 @@ export function* executeMultiScenarioEvaluationSteps(
     'plan-beta',
     betaDef.name,
     profile,
-    dtMacro
+    dtMacro,
+    solverOptions
   );
 
   // 4. Construct Plan Gamma (Emergency Culvert Jetting: Restores CULVERT-01-BROOKLINE to 12.5 m³/s)
@@ -1114,52 +1140,123 @@ export function* executeMultiScenarioEvaluationSteps(
     drainageInlets: gammaInlets
   };
 
-  const planGamma = yield* runSingleScenarioSteps(
-    dataset,
-    gammaConfig,
-    'plan-gamma',
-    gammaDef.name,
-    profile,
-    dtMacro
-  );
+  // Gamma scenario (optional for performance)
+  const planGamma = performanceOptions?.skipGammaScenario 
+    ? null 
+    : yield* runSingleScenarioSteps(
+        dataset,
+        gammaConfig,
+        'plan-gamma',
+        gammaDef.name,
+        profile,
+        dtMacro,
+        solverOptions
+      );
 
-  // 5. Compute Comparative Differentials
+  // 5. Compute Comparative Differentials (only for scenarios that were run)
   const cellWidthM = dataset.metadata.grid.dx;
   const cellHeightM = dataset.metadata.grid.dy ?? cellWidthM;
-  const diffAlpha = computePlanDifferential(baseline, planAlpha, alphaDef, profile, cellWidthM, cellHeightM);
+  
+  // Create a minimal placeholder differential for skipped scenarios
+  const createPlaceholderDifferential = (planId: string, planName: string): PlanDifferential => ({
+    planId,
+    name: planName,
+    avoidedSurfaceVolumeM3: 0,
+    peakDepthReductionM: 0,
+    protectedRoadCount: 0,
+    protectedRoadNames: [],
+    roadTransitions: { improvedRoadNames: [], worsenedRoadNames: [], netProtectedRoadCount: 0 },
+    hospitalImprovements: [],
+    improvedHospitalCount: 0,
+    spatialDeflection: { adverseCellCount: 0, adverseAreaM2: 0, maxAdverseDepthIncreaseM: 0, deflectedVolumeM3: 0 },
+    inletDrainageAccounting: { 
+      totalCatchmentDrainageM3: 0,
+      backgroundInletDrainageM3: 0,
+      interventionSinkExtractionM3: 0, 
+      incrementalDrainageM3: 0, 
+      avoidedSurfaceStorageM3: 0 
+    },
+    temporalThresholds: { 
+      dtMacroSeconds: 0, 
+      simulatedDurationSeconds: 0, 
+      road30cmComparisons: [], 
+      road15cmComparisons: [], 
+      hospitalAccess30cmComparisons: [], 
+      avoided30cmRoadCount: 0, 
+      delayed30cmRoadCount: 0, 
+      acceleratedOrNewlyCrossed30cmRoadCount: 0, 
+      disclosure: '' 
+    },
+    classification: 'NEGLIGIBLE_IMPACT',
+    classificationRationale: 'Scenario skipped for performance optimization'
+  });
+
+  const diffAlpha = planAlpha 
+    ? computePlanDifferential(baseline, planAlpha, alphaDef, profile, cellWidthM, cellHeightM) 
+    : createPlaceholderDifferential('plan-alpha', alphaDef.name);
   const diffBeta = computePlanDifferential(baseline, planBeta, betaDef, profile, cellWidthM, cellHeightM);
-  const diffGamma = computePlanDifferential(baseline, planGamma, gammaDef, profile, cellWidthM, cellHeightM);
+  const diffGamma = planGamma 
+    ? computePlanDifferential(baseline, planGamma, gammaDef, profile, cellWidthM, cellHeightM) 
+    : createPlaceholderDifferential('plan-gamma', gammaDef.name);
 
   // 6. Evidence-Based Comparative Analysis
   const comparison = generateEvidenceBasedFindings(
     baseline,
-    { alpha: planAlpha, beta: planBeta, gamma: planGamma },
+    { alpha: planAlpha || baseline, beta: planBeta, gamma: planGamma || baseline },
     { alpha: diffAlpha, beta: diffBeta, gamma: diffGamma },
     profile
   );
 
-  // Ranking compatibility mapping
-  const plans = [diffAlpha, diffBeta, diffGamma];
+  // Ranking compatibility mapping (only for scenarios that were run)
+  const plans = [diffAlpha, diffBeta, diffGamma].filter(Boolean) as PlanDifferential[];
   const sortedByVolume = [...plans].sort((a, b) => b.avoidedSurfaceVolumeM3 - a.avoidedSurfaceVolumeM3);
   const sortedByRoads = [...plans].sort((a, b) => b.protectedRoadCount - a.protectedRoadCount);
 
+  // Build differentials only for scenarios that were run
+  const differentials: {
+    'plan-alpha'?: PlanDifferential;
+    'plan-beta'?: PlanDifferential;
+    'plan-gamma'?: PlanDifferential;
+    planAlpha?: PlanDifferential;
+    planBeta?: PlanDifferential;
+    planGamma?: PlanDifferential;
+  } = {};
+  
+  if (planAlpha) {
+    differentials['plan-alpha'] = diffAlpha;
+    differentials.planAlpha = diffAlpha;
+  }
+  
+  if (planBeta) {
+    differentials['plan-beta'] = diffBeta;
+    differentials.planBeta = diffBeta;
+  }
+  
+  if (planGamma) {
+    differentials['plan-gamma'] = diffGamma;
+    differentials.planGamma = diffGamma;
+  }
+  
+  // Ensure all required properties are present (even if as placeholders)
+  const completeDifferentials = {
+    'plan-alpha': diffAlpha,
+    'plan-beta': diffBeta,
+    'plan-gamma': diffGamma,
+    planAlpha: diffAlpha,
+    planBeta: diffBeta,
+    planGamma: diffGamma
+  };
+
   return {
     baseline,
-    planAlpha,
-    planBeta,
-    planGamma,
-    differentials: {
-      'plan-alpha': diffAlpha,
-      'plan-beta': diffBeta,
-      'plan-gamma': diffGamma,
-      planAlpha: diffAlpha,
-      planBeta: diffBeta,
-      planGamma: diffGamma
-    },
+    planAlpha: planAlpha || ({} as ScenarioRunMetrics), // Placeholder cast to satisfy interface
+    planBeta, // Always run
+    planGamma: planGamma || ({} as ScenarioRunMetrics), // Placeholder cast to satisfy interface
+    differentials: completeDifferentials,
     ranking: {
-      mostVolumeAvoided: sortedByVolume[0].planId,
-      mostRoadsProtected: sortedByRoads[0].planId,
-      recommendedPlanId: comparison.recommendedPlanId || sortedByVolume[0].planId,
+      mostVolumeAvoided: sortedByVolume[0]?.planId || 'baseline-emergency',
+      mostRoadsProtected: sortedByRoads[0]?.planId || 'baseline-emergency',
+      recommendedPlanId: comparison.recommendedPlanId || sortedByVolume[0]?.planId || 'baseline-emergency',
       recommendationRationale: comparison.recommendationRationale
     },
     comparison,
@@ -1188,9 +1285,11 @@ export function executeMultiScenarioEvaluation(
   simulatedSecondsOrProfile: number | StressProfile | string = 3600,
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
-  activeDisruptionIds: string[] = ['disruption-brookline-culvert']
+  activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
+  solverOptions?: { maxSubStepSeconds?: number },
+  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
 ): MultiScenarioEvaluationResult {
-  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds);
+  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions, performanceOptions);
   let step = gen.next();
   while (!step.done) step = gen.next();
   return step.value;
@@ -1202,13 +1301,27 @@ export async function executeMultiScenarioEvaluationAsync(
   simulatedSecondsOrProfile: number | StressProfile | string = 3600,
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
-  activeDisruptionIds: string[] = ['disruption-brookline-culvert']
+  activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
+  solverOptions?: { maxSubStepSeconds?: number },
+  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
 ): Promise<MultiScenarioEvaluationResult> {
-  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds);
+  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions, performanceOptions);
   let step = gen.next();
+  
+  // Use wall-clock time slicing to avoid browser throttling of setTimeout(0) in cross-origin iframes
+  const SLICE_TIME_MS = 24; // Target 24ms slices for responsive UI without excessive yielding
+  let sliceStart = performance.now();
+  
   while (!step.done) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
     step = gen.next();
+    
+    // Check if we've exceeded our time slice
+    const now = performance.now();
+    if (now - sliceStart >= SLICE_TIME_MS) {
+      // Yield to the event loop
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      sliceStart = performance.now();
+    }
   }
   return step.value;
 }

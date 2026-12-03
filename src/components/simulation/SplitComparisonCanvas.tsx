@@ -149,14 +149,14 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Mode Selector Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded p-0.5 text-[10px] font-mono">
+        <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded-lg p-1 text-[10px] font-mono shadow-sm">
           <button
             type="button"
             onClick={() => onChangeComparisonMode('side-by-side')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'side-by-side'
-                ? 'bg-onyx-800 text-white font-bold'
-                : 'text-storm-400 hover:text-storm-200'
+                ? 'bg-onyx-800 text-white font-bold shadow-inner'
+                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <Columns className="w-3 h-3 text-cyan-400" />
@@ -165,10 +165,10 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           <button
             type="button"
             onClick={() => onChangeComparisonMode('curtain')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'curtain'
-                ? 'bg-onyx-800 text-white font-bold'
-                : 'text-storm-400 hover:text-storm-200'
+                ? 'bg-onyx-800 text-white font-bold shadow-inner'
+                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <SlidersHorizontal className="w-3 h-3 text-safety-orange" />
@@ -189,10 +189,10 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           <button
             type="button"
             onClick={() => onChangeComparisonMode('delta')}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'delta'
-                ? 'bg-onyx-800 text-white font-bold'
-                : 'text-storm-400 hover:text-storm-200'
+                ? 'bg-onyx-800 text-white font-bold shadow-inner'
+                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <Layers className="w-3 h-3 text-emerald-400" />
@@ -323,8 +323,11 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           </div>
 
           {/* Curtain Slider Control */}
-          <div className="flex items-center gap-3 bg-onyx-950 border border-onyx-800 rounded px-3 py-1.5 text-[10px] font-mono">
-            <span className="text-storm-400">Baseline ({curtainPercent}%)</span>
+          <div className="flex items-center gap-3 bg-onyx-950 border border-onyx-800 rounded-lg px-3 py-2 text-[10px] font-mono shadow-sm">
+            <span className="text-storm-400 flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-storm-400"></span>
+              Baseline ({curtainPercent}%)
+            </span>
             <input
               type="range"
               aria-label="Baseline versus intervention curtain slider"
@@ -332,9 +335,12 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
               max={100}
               value={curtainPercent}
               onChange={(e) => setCurtainPercent(Number(e.target.value))}
-              className="flex-1 accent-safety-orange cursor-pointer"
+              className="flex-1 accent-safety-orange cursor-pointer h-1.5 bg-onyx-800 rounded-full appearance-none [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-safety-orange [&::-webkit-slider-thumb]:shadow-[0_0_6px_rgba(255,107,26,0.5)] [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-safety-orange [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:shadow-[0_0_6px_rgba(255,107,26,0.5)]"
             />
-            <span className="text-cyan-300">{planShortLabel} ({100 - curtainPercent}%)</span>
+            <span className="text-cyan-300 flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-cyan-300"></span>
+              {planShortLabel} ({100 - curtainPercent}%)
+            </span>
           </div>
         </div>
       )}

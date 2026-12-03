@@ -33,7 +33,7 @@ describe('Phase 1 water + flow + source wiring', () => {
   it('canvas has canvas-scoped wheel zoom, drag pan, controls, bilinear water and no on-canvas legend', () => {
     const src = read('src/components/simulation/GeographicSimulationCanvas.tsx');
     expect(src).toContain("addEventListener('wheel'"); expect(src).toContain('preventDefault()'); expect(src).toContain('{ passive: false }');
-    expect(src).toContain('Reset View'); expect(src).toContain('imageSmoothingEnabled = true'); expect(src).toContain('waterColorForDepth');
+    expect(src).toContain('Reset'); expect(src).toContain('imageSmoothingEnabled = true'); expect(src).toContain('waterColorForDepth');
     expect(src).not.toContain('DELTA SCREENING DEPTHS'); expect(read('src/components/simulation/MapLegend.tsx')).toContain('DELTA SCREENING DEPTHS');
   });
   it('Stage 2 has prominent Run/Pause, 1x/5x/20x, Reset at top and throttled HUD wiring', () => {

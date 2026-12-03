@@ -1072,17 +1072,41 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         onPointerUp={() => { if (dragRef.current?.moved) suppressClickRef.current = true; dragRef.current = null; }}
         onMouseLeave={handleMouseLeave}
         onClick={handleClick}
-        className={`w-full h-full block touch-none ${interactiveViewport ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+        className={`w-full h-full block touch-none rounded-lg ${interactiveViewport ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
       />
       {showViewportControls && interactiveViewport && (
-        <div className="absolute right-2 top-2 z-30 flex items-center gap-1 bg-onyx-950/90 border border-onyx-700 rounded px-1.5 py-1 text-[10px] font-mono">
-          <button type="button" aria-label="Zoom in" onClick={() => zoomBy(1.3)} className="px-2 py-0.5 rounded bg-onyx-800 text-white font-bold">+</button>
-          <button type="button" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.3)} className="px-2 py-0.5 rounded bg-onyx-800 text-white font-bold">−</button>
-          <span ref={zoomLabelRef} className="text-storm-300 w-9 text-center">100%</span>
-          <button type="button" onClick={() => updateViewport(identityViewport())} className="px-2 py-0.5 rounded bg-onyx-800 text-storm-100">Reset View</button>
+        <div className="absolute right-3 top-3 z-30 flex items-center gap-1.5 bg-onyx-950/95 border border-onyx-700 rounded-lg px-2 py-1.5 text-[10px] font-mono shadow-lg backdrop-blur-sm">
+          <button 
+            type="button" 
+            aria-label="Zoom in" 
+            onClick={() => zoomBy(1.3)} 
+            className="px-2.5 py-1 rounded-md bg-onyx-800 text-white font-bold hover:bg-onyx-700 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-cyan-700/50"
+          >
+            +
+          </button>
+          <button 
+            type="button" 
+            aria-label="Zoom out" 
+            onClick={() => zoomBy(1 / 1.3)} 
+            className="px-2.5 py-1 rounded-md bg-onyx-800 text-white font-bold hover:bg-onyx-700 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-cyan-700/50"
+          >
+            −
+          </button>
+          <span ref={zoomLabelRef} className="text-storm-200 w-10 text-center font-medium">100%</span>
+          <button 
+            type="button" 
+            onClick={() => updateViewport(identityViewport())} 
+            className="px-2.5 py-1 rounded-md bg-onyx-800 text-storm-100 hover:bg-onyx-700 hover:text-white transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-cyan-700/50"
+          >
+            Reset
+          </button>
         </div>
       )}
-      {interactiveViewport && <div className="absolute right-2 bottom-2 z-20 pointer-events-none text-[9px] font-mono text-storm-400 bg-onyx-950/70 rounded px-1.5 py-0.5">Scroll to zoom · drag to pan</div>}
+      {interactiveViewport && (
+        <div className="absolute right-3 bottom-3 z-20 pointer-events-none text-[9px] font-mono text-storm-300 bg-onyx-950/80 rounded-lg px-2 py-1 backdrop-blur-sm border border-onyx-800/50 shadow-sm">
+          Scroll to zoom · drag to pan
+        </div>
+      )}
     </div>
   );
 };
