@@ -64,6 +64,10 @@ import {
   getAssignableUsersWithWorkload,
   CREW_SPECIALTIES
 } from './crewRoster.js';
+import {
+  recordMissionOutcome,
+  getMissionOutcome
+} from './afterActionLog.js';
 
 export {
   recordDecision,
@@ -85,6 +89,8 @@ export {
   recommendCrewForPlan,
   getAssignableUsersWithWorkload,
   CREW_SPECIALTIES,
+  recordMissionOutcome,
+  getMissionOutcome,
   createDispatchTicket,
   buildDispatchAdfDescription,
   resolveDispatchLocation,
@@ -590,6 +596,11 @@ resolver.define('saveGovernanceSettings', async (req) => await saveGovernanceSet
 resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
 resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
 resolver.define('getSimulationSnapshotForPanel', async (req) => { const projectKey = resolveTrustedProject(req?.context).projectKey; const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey); const e = await evaluateInterventions(null, projectKey); return { success: true, simulation: s, evaluation: e }; });
+resolver.define('getCrewRoster', async (req) => await getCrewRoster(resolveTrustedProject(req?.context).projectKey, null, req?.context));
+resolver.define('saveCrewRoster', async (req) => await saveCrewRoster(req?.payload || req, resolveTrustedProject(req?.context).projectKey, null, req?.context));
+resolver.define('getAssignableUsersWithWorkload', async (req) => await getAssignableUsersWithWorkload(resolveTrustedProject(req?.context).projectKey, req?.context));
+resolver.define('recordMissionOutcome', async (req) => await recordMissionOutcome(req?.payload || req, null, req?.context));
+resolver.define('getMissionOutcome', async (req) => await getMissionOutcome(req?.payload?.workOrderId || req?.workOrderId, null));
 
 const customUiHandler = resolver.getDefinitions();
 

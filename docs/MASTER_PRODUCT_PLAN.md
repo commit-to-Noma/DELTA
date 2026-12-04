@@ -7,5 +7,5 @@
 - [x] **Sequential Pulses + Serious Technical Vector Map Icons** - Replace generic markers with tiny, crisp geometric SVG icons for Sandbags, Mobile Pumps, and Jet-Trucks
 - [x] **Specialty Crew/Duty Roster + Live Jira Workload** - Pull real Jira project users + live open-ticket workload + KVS specialty/on-duty roster
 - [x] **Role-Specific Equipment & Cross-Agency Mutual-Aid Requests** - Attach specialty-specific equipment checklist and enable cross-agency coordination
-- [ ] **Plain-English "Why #1 Won" Card** - Create crisp 3-line "Why #1 won / Why others lost" summary card in Step 2
-- [ ] **Post-Incident After-Action Outcome Log** - Add "Log Mission Outcome" form on dispatched/completed work orders
+- [x] **Plain-English "Why #1 Won" Card** - Create crisp 3-line "Why #1 won / Why others lost" summary card in Step 2
+- [x] **Post-Incident After-Action Outcome Log** - Add "Log Mission Outcome" form on dispatched/completed work orders

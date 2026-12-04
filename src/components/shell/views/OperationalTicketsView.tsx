@@ -21,7 +21,9 @@ import {
   ArrowRight,
   Info,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  ClipboardList,
+  BarChart
 } from 'lucide-react';
 import { 
   OperationalWorkOrder, 
@@ -60,6 +62,11 @@ export const OperationalTicketsView: React.FC = () => {
   const [crewLoading, setCrewLoading] = useState<boolean>(true);
   const [crewSaving, setCrewSaving] = useState<boolean>(false);
   const [rosterExpanded, setRosterExpanded] = useState<boolean>(true);
+  
+  // State for after-action review functionality
+  const [afterActionForms, setAfterActionForms] = useState<Record<string, any>>({});
+  const [afterActionLoading, setAfterActionLoading] = useState<Record<string, boolean>>({});
+  const [afterActionSaved, setAfterActionSaved] = useState<Record<string, boolean>>({});
   
   const handleDispatchLive = async (wo: OperationalWorkOrder) => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
@@ -823,6 +830,229 @@ export const OperationalTicketsView: React.FC = () => {
                           : <span className="text-emerald-300 font-bold text-xs">{dispatchedLinks[wo.workOrderId].issueKey}</span>
                       )}
                     </div>
+
+                    {/* After-Action Review Form */}
+                    {wo.stage === 'JIRA_LINKED' && (
+                      <div className="pt-3 border-t border-onyx-800">
+                        <Accordion
+                          title="Log Mission Outcome (After-Action Review)"
+                          testId={`after-action-${wo.workOrderId}`}
+                        >
+                          <div className="p-3 bg-onyx-950 rounded-lg border border-onyx-800 space-y-4">
+                            {afterActionSaved[wo.workOrderId] && (
+                              <div className="flex items-center gap-2 p-2 bg-emerald-950/40 border border-emerald-800 rounded">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                <span className="text-emerald-300 text-[11px] font-bold">After-action review saved successfully!</span>
+                              </div>
+                            )}
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                  Predicted Peak Depth (m)
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.001"
+                                  value={afterActionForms[wo.workOrderId]?.predictedPeakDepthM || wo.supportingSimulationEvidence.peakDepthReductionM || ''}
+                                  onChange={(e) => setAfterActionForms(prev => ({
+                                    ...prev,
+                                    [wo.workOrderId]: { 
+                                      ...(prev[wo.workOrderId] || {}), 
+                                      predictedPeakDepthM: parseFloat(e.target.value) || 0 
+                                    }
+                                  }))}
+                                  className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                  placeholder="Enter predicted depth"
+                                />
+                              </div>
+                              
+                              <div>
+                                <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                  Actual Observed Depth (m)
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.001"
+                                  value={afterActionForms[wo.workOrderId]?.actualObservedDepthM || ''}
+                                  onChange={(e) => setAfterActionForms(prev => ({
+                                    ...prev,
+                                    [wo.workOrderId]: { 
+                                      ...(prev[wo.workOrderId] || {}), 
+                                      actualObservedDepthM: parseFloat(e.target.value) || 0 
+                                    }
+                                  }))}
+                                  className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                  placeholder="Enter actual depth"
+                                />
+                              </div>
+                              
+                              <div>
+                                <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                  Deployment Time (minutes)
+                                </label>
+                                <input
+                                  type="number"
+                                  value={afterActionForms[wo.workOrderId]?.deploymentMinutes || ''}
+                                  onChange={(e) => setAfterActionForms(prev => ({
+                                    ...prev,
+                                    [wo.workOrderId]: { 
+                                      ...(prev[wo.workOrderId] || {}), 
+                                      deploymentMinutes: parseInt(e.target.value) || 0 
+                                    }
+                                  }))}
+                                  className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                  placeholder="Enter minutes"
+                                />
+                              </div>
+                              
+                              <div>
+                                <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                  Effectiveness Rating
+                                </label>
+                                <select
+                                  value={afterActionForms[wo.workOrderId]?.outcomeRating || ''}
+                                  onChange={(e) => setAfterActionForms(prev => ({
+                                    ...prev,
+                                    [wo.workOrderId]: { 
+                                      ...(prev[wo.workOrderId] || {}), 
+                                      outcomeRating: e.target.value 
+                                    }
+                                  }))}
+                                  className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                >
+                                  <option value="">Select rating</option>
+                                  <option value="EFFECTIVE">Effective</option>
+                                  <option value="PARTIALLY_EFFECTIVE">Partially Effective</option>
+                                  <option value="INEFFECTIVE">Ineffective</option>
+                                </select>
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                Crew Feedback
+                              </label>
+                              <textarea
+                                value={afterActionForms[wo.workOrderId]?.crewFeedback || ''}
+                                onChange={(e) => setAfterActionForms(prev => ({
+                                  ...prev,
+                                  [wo.workOrderId]: { 
+                                    ...(prev[wo.workOrderId] || {}), 
+                                    crewFeedback: e.target.value 
+                                  }
+                                }))}
+                                rows={2}
+                                className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                placeholder="Feedback from field crew..."
+                              />
+                            </div>
+                            
+                            <div>
+                              <label className="block text-[11px] font-bold text-storm-300 mb-1">
+                                Lessons Learned
+                              </label>
+                              <textarea
+                                value={afterActionForms[wo.workOrderId]?.lessonsLearned || ''}
+                                onChange={(e) => setAfterActionForms(prev => ({
+                                  ...prev,
+                                  [wo.workOrderId]: { 
+                                    ...(prev[wo.workOrderId] || {}), 
+                                    lessonsLearned: e.target.value 
+                                  }
+                                }))}
+                                rows={2}
+                                className="w-full bg-onyx-900 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 focus:outline-none focus:border-purple-500"
+                                placeholder="Key lessons for future missions..."
+                              />
+                            </div>
+                            
+                            {/* Accuracy Delta Display */}
+                            {afterActionForms[wo.workOrderId]?.predictedPeakDepthM && afterActionForms[wo.workOrderId]?.actualObservedDepthM && (
+                              <div className="bg-purple-950/20 border border-purple-800 rounded p-2.5">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <BarChart className="w-4 h-4 text-purple-400" />
+                                  <span className="font-bold text-[11px] text-purple-300">Accuracy Delta</span>
+                                </div>
+                                <div className="text-[11px] text-storm-200">
+                                  {(() => {
+                                    const predicted = parseFloat(afterActionForms[wo.workOrderId]?.predictedPeakDepthM) || 0;
+                                    const actual = parseFloat(afterActionForms[wo.workOrderId]?.actualObservedDepthM) || 0;
+                                    const delta = +(actual - predicted).toFixed(3);
+                                    return (
+                                      <span>
+                                        {delta >= 0 ? '+' : ''}{delta} m predicted vs. actual depth (
+                                        {Math.abs(delta) < 0.05 ? 'Highly Accurate' : 
+                                         Math.abs(delta) < 0.1 ? 'Reasonably Accurate' : 
+                                         'Significant Deviation'})
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
+                              </div>
+                            )}
+                            
+                            <div className="flex items-center justify-end gap-2 pt-2">
+                              <button
+                                onClick={() => setAfterActionForms(prev => ({
+                                  ...prev,
+                                  [wo.workOrderId]: {}
+                                }))}
+                                className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-300 font-bold text-xs"
+                              >
+                                Reset
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  setAfterActionLoading(prev => ({ ...prev, [wo.workOrderId]: true }));
+                                  try {
+                                    const formData = afterActionForms[wo.workOrderId] || {};
+                                    const payload = {
+                                      workOrderId: wo.workOrderId,
+                                      predictedPeakDepthM: parseFloat(formData.predictedPeakDepthM) || 0,
+                                      actualObservedDepthM: parseFloat(formData.actualObservedDepthM) || 0,
+                                      deploymentMinutes: parseInt(formData.deploymentMinutes) || 0,
+                                      outcomeRating: formData.outcomeRating || 'PARTIALLY_EFFECTIVE',
+                                      crewFeedback: formData.crewFeedback || '',
+                                      lessonsLearned: formData.lessonsLearned || ''
+                                    };
+                                    
+                                    const result: any = await invokeSafe('recordMissionOutcome', { payload });
+                                    if (result?.success) {
+                                      setAfterActionSaved(prev => ({ ...prev, [wo.workOrderId]: true }));
+                                      setAfterActionLoading(prev => ({ ...prev, [wo.workOrderId]: false }));
+                                      // Show success message
+                                      setActionNotice(`After-action review saved for ${wo.workOrderId}`);
+                                      setTimeout(() => setActionNotice(null), 5000);
+                                    } else {
+                                      throw new Error(result?.error?.message || 'Failed to save after-action review');
+                                    }
+                                  } catch (error: any) {
+                                    setAfterActionLoading(prev => ({ ...prev, [wo.workOrderId]: false }));
+                                    setActionNotice(`Error saving after-action review: ${error.message}`);
+                                    setTimeout(() => setActionNotice(null), 5000);
+                                  }
+                                }}
+                                disabled={afterActionLoading[wo.workOrderId]}
+                                className="px-3.5 py-1.5 rounded bg-purple-600 hover:bg-purple-500 disabled:opacity-60 text-white font-bold text-xs flex items-center gap-1.5"
+                              >
+                                {afterActionLoading[wo.workOrderId] ? (
+                                  <>
+                                    <Clock className="w-3.5 h-3.5 animate-spin" />
+                                    <span>Saving...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ClipboardList className="w-3.5 h-3.5" />
+                                    <span>Save Review</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </Accordion>
+                      </div>
+                    )}
 
                     {/* Safety Notice / Truth Gate */}
                     <div className="flex items-center gap-1.5 text-[10px] text-storm-400 bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800">

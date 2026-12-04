@@ -27,7 +27,8 @@ import {
   ChevronUp,
   Clock,
   CheckCircle2,
-  Droplets
+  Droplets,
+  Trophy
 } from 'lucide-react';
 import {
   AUTHORITATIVE_INTERVENTIONS,
@@ -813,6 +814,84 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             )}
           </div>
+          
+          {/* Why #1 Won / Why Others Lost Card */}
+          {evaluationResult && (
+            <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
+              <div className="flex items-center gap-2 mb-2.5">
+                <Trophy className="w-4 h-4 text-amber-400" />
+                <span className="font-bold text-sm text-white">Why This Plan Ranks First</span>
+              </div>
+              
+              <div className="space-y-2 text-[11px]">
+                {/* Leading Plan Explanation */}
+                {(() => {
+                  const recommendedPlanId = evaluationResult.ranking.recommendedPlanId as PlanId;
+                  const recommendedPlan = AUTHORITATIVE_INTERVENTIONS[recommendedPlanId];
+                  const recommendedDiff = evaluationResult.differentials[recommendedPlanId];
+                  
+                  if (!recommendedPlan || !recommendedDiff) {
+                    return (
+                      <div className="text-storm-300">
+                        No conclusive ranking available for the current scenario.
+                      </div>
+                    );
+                  }
+                  
+                  // Format the lead explanation based on key metrics
+                  let leadExplanation = '';
+                  if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
+                    leadExplanation = `Avoided ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of surface storage `;
+                    if (recommendedDiff.peakDepthReductionM > 0.05) {
+                      leadExplanation += `and reduced peak flooding by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm.`;
+                    } else {
+                      leadExplanation += 'through targeted drainage intervention.';
+                    }
+                  } else if (recommendedDiff.protectedRoadCount > 0) {
+                    leadExplanation = `Kept ${recommendedDiff.protectedRoadCount} critical road${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} passable for emergency access.`;
+                  } else if (recommendedDiff.improvedHospitalCount > 0) {
+                    leadExplanation = `Improved access to ${recommendedDiff.improvedHospitalCount} hospital${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''} during the emergency.`;
+                  } else {
+                    leadExplanation = 'Provided the most balanced outcome across all hydraulic performance measures.';
+                  }
+                  
+                  return (
+                    <div className="text-storm-100">
+                      <span className="text-white font-bold">{recommendedPlan.name}</span> leads because {leadExplanation}
+                    </div>
+                  );
+                })()}
+                
+                {/* Other Plans Explanation */}
+                {(['plan-alpha', 'plan-beta', 'plan-gamma'] as PlanId[]).map((planId) => {
+                  if (planId === evaluationResult.ranking.recommendedPlanId) return null;
+                  
+                  const plan = AUTHORITATIVE_INTERVENTIONS[planId];
+                  const diff = evaluationResult.differentials[planId];
+                  
+                  if (!plan || !diff) return null;
+                  
+                  // Generate concise explanation for why this plan ranked lower
+                  let reason = '';
+                  if (diff.avoidedSurfaceVolumeM3 < 10) {
+                    reason = 'limited catchment-wide storage reduction';
+                  } else if (diff.spatialDeflection?.adverseCellCount > 0) {
+                    reason = `caused adverse local ponding on ${diff.spatialDeflection.adverseCellCount} cell${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
+                  } else if (diff.protectedRoadCount < 1) {
+                    reason = 'did not protect critical emergency corridors';
+                  } else {
+                    reason = 'had inferior performance on key hydraulic metrics';
+                  }
+                  
+                  return (
+                    <div key={planId} className="text-storm-400 pl-2 border-l border-onyx-700">
+                      <span className="text-storm-300">{plan.name}</span> ranked lower due to {reason}.
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
