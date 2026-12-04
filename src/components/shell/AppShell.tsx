@@ -56,7 +56,7 @@ const CatchmentSwitcher: React.FC = () => {
       id: 'boston-longwood',
       shortName: 'Boston Longwood',
       name: 'Boston Longwood Medical Area',
-      description: 'USGS 3DEP LiDAR & OSM Reference'
+      description: 'USGS 3DEP LiDAR & OSM Reference - Boston OEM / BWSC District'
     },
     {
       id: 'cedar-creek-demo',
@@ -80,6 +80,7 @@ const CatchmentSwitcher: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className="flex max-w-[190px] items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-sans text-storm-300 transition-all duration-200 ease-in-out truncate focus:outline-none focus:ring-2 focus:ring-safety-orange/30"
         aria-label={`Active district: ${activeOption.name}. Change district`}
+        title="Each municipal EOC configures its own district—Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid."
       >
         <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-storm-400" />
         <span className="text-storm-100 font-semibold truncate">

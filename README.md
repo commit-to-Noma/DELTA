@@ -2,6 +2,10 @@
 
 DELTA helps an Incident Commander answer, during a storm: *which intervention protects hospital access most, and can I prove and dispatch that decision?* It runs a deterministic 2D diffusive-wave hydraulic screening model (25 m cells; active catchment preloaded with Boston Longwood / Muddy River), ranks interventions from computed physics — never invented numbers — and records the human-approved decision in Forge KVS before any field ticket exists. Decision records receive server-side physical-bounds and water-balance validation; submitted baseline, intervention, and differential metrics must match a stored KVS evaluation for the scenario hash. The backend does not re-run the PDE solver.
 
+**Today vs. DELTA (Action Now):** Civil engineers use heavy desktop modeling software like HEC-RAS for long-term city planning, but during sudden flash floods, EOC dispatchers fall back to 311 calls, radio, spreadsheets, and static PDF binders—completely disconnected from live water physics and ticket/crew tracking. DELTA puts fast, deterministic 2D water-flow screening directly inside Jira, connecting the physics to work orders, Confluence audit reports, and Rovo with a hard Jira Workflow Gate so no crew is dispatched until a human commander signs off on a tested plan.
+
+**Multi-Agency Unified Command:** DELTA operates as a Duty Incident Commander at a Municipal Emergency Operations Center (modelled on a Boston OEM / BWSC workflow), clearly framed as *"built with real public USGS/NOAA/Boston spatial data to demonstrate how a municipal EOC deploys DELTA"*—100% legal and authentic, without falsely claiming official City of Boston endorsement. Using BWSC's real 980 Harrison Ave staging yard (~3 km away) lets dispatch cards show realistic distance/corridor context. Each municipal EOC configures its own district—Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid.
+
 **Codegeist 2026 category:** Apps for Specialized Industries (municipal flood response / healthcare access). **Runs on Atlassian** (100% Forge, Forge KVS only, no external egress).
 
 ## Judge Quickstart (3 Minutes)
