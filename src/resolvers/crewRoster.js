@@ -422,7 +422,8 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
         console.warn(`Failed to fetch workload for user ${user.accountId}:`, error);
         return {
           ...user,
-          openTicketCount: 0
+          openTicketCount: null,
+          workloadStatus: 'UNAVAILABLE'
         };
       }
     }));

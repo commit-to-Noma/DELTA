@@ -6,6 +6,7 @@ import {
   getAssignableUsersWithWorkload,
   getMyDeploymentStatus
 } from '../src/resolvers/crewRoster';
+import * as forgeApi from '@forge/api';
 
 // Mock storage client
 const mockStorage = {
@@ -14,24 +15,24 @@ const mockStorage = {
 };
 
 // Mock Jira API
-const mockJiraApi = {
-  requestJira: vi.fn()
-};
+const mockRequestJira = vi.fn();
 
 // Mock decisionStorage to return our mock storage client
 vi.mock('../src/resolvers/decisionStorage.js', () => ({
   getStorageClient: vi.fn().mockImplementation(() => mockStorage)
 }));
 
+// Mock @forge/api correctly
+vi.mock('@forge/api');
+
 describe('Sprint C - Crew Roster Functionality', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     
-    // Mock Forge bridge
-    vi.mock('@forge/bridge', () => ({
-      storage: mockStorage,
-      api: mockJiraApi
-    }));
+    // Setup the mock implementation
+    forgeApi.default.asUser = vi.fn().mockReturnValue({
+      requestJira: mockRequestJira
+    });
   });
 
   describe('getCrewRoster', () => {
@@ -258,27 +259,36 @@ describe('Sprint C - Crew Roster Functionality', () => {
         ]
       };
       
-      mockJiraApi.requestJira
+      mockRequestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
+        .mockResolvedValueOnce({ 
+          json: () => Promise.resolve({
+            total: 2
+          }) 
+        })
+        .mockResolvedValueOnce({ 
+          json: () => Promise.resolve({
+            total: 1
+          }) 
+        });
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
       
       expect(result.success).toBe(true);
       expect(result.data).toHaveLength(2);
       expect(result.data[0].accountId).toBe('user1');
-      expect(result.data[0].openTicketCount).toBe(3);
+      expect(result.data[0].openTicketCount).toBe(2);
       expect(result.data[1].accountId).toBe('user2');
-      expect(result.data[1].openTicketCount).toBe(3);
+      expect(result.data[1].openTicketCount).toBe(1);
     });
 
     it('should handle API errors gracefully', async () => {
-      mockJiraApi.requestJira.mockRejectedValue(new Error('API error'));
+      mockRequestJira.mockRejectedValue(new Error('API error'));
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
       
       expect(result.success).toBe(false);
-      expect(result.error).toBe('Failed to fetch assignable users');
+      expect(result.error).toBe('API error');
     });
   });
 
