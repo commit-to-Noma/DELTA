@@ -39,7 +39,7 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
   };
 
   return (
-    <main className="min-h-screen bg-onyx-950 p-5 text-white">
+    <main className="min-h-[360px] bg-onyx-950 p-5 text-white">
       <section className="mx-auto max-w-xl space-y-4 rounded-lg border border-onyx-700 bg-onyx-900 p-5">
         <header>
           <h1 className="text-lg font-bold">DELTA approval gate</h1>

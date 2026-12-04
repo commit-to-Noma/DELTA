@@ -170,7 +170,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
       : PRIMARY_STAGES[0]);
 
   return (
-    <div className="h-screen bg-onyx-950 text-storm-100 flex flex-col font-sans selection:bg-safety-orange selection:text-white overflow-hidden">
+    <div className="min-h-[840px] bg-onyx-950 text-storm-100 flex flex-col font-sans selection:bg-safety-orange selection:text-white">
       {/* Compact Incident Status Header (Bound strictly to shared state) */}
       <header className="h-13 py-2 flex-shrink-0 bg-onyx-900 border-b border-onyx-800 flex items-center justify-between px-4 select-none z-40 gap-2 backdrop-blur-sm shadow-sm">
         <div className="flex items-center gap-3 min-w-0">

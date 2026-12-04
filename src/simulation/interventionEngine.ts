@@ -194,6 +194,37 @@ export interface StressProfile {
   disclosures: string[];
 }
 
+export const STEP_TWO_SCREENING_DURATION_SECONDS = 1800;
+
+export function createPeakBurstScreeningProfile(profile: StressProfile): StressProfile {
+  const peakIntensityMmPerHour = profile.hyetographHours?.length
+    ? Math.max(...profile.hyetographHours.map((hour) => hour.rateMmPerHour))
+    : profile.rainfallIntensityMmPerHour ?? profile.totalRainfallMm / profile.durationHours;
+  const durationHours = STEP_TWO_SCREENING_DURATION_SECONDS / 3600;
+  const totalRainfallMm = peakIntensityMmPerHour * durationHours;
+
+  return {
+    ...profile,
+    name: `${profile.name} — 30-min peak-storm screening window (1,800 s)`,
+    durationHours,
+    durationSeconds: STEP_TWO_SCREENING_DURATION_SECONDS,
+    totalRainfallMm,
+    rainfallIntensityMmPerHour: peakIntensityMmPerHour,
+    hyetographHours: [{
+      hourIndex: 0,
+      startHour: 0,
+      endHour: durationHours,
+      depthMm: totalRainfallMm,
+      rateMmPerHour: peakIntensityMmPerHour
+    }],
+    provenance: `${profile.provenance} Step 2 screening uses the profile's peak hourly intensity held constant for 30 minutes.`,
+    disclosures: [
+      ...profile.disclosures,
+      `Step 2 screening window: ${peakIntensityMmPerHour.toFixed(1)} mm/h held for 30 minutes (${totalRainfallMm.toFixed(1)} mm total). This is a peak-intensity screening run, not the full-duration source event.`
+    ]
+  };
+}
+
 export interface EvidenceBasedComparison {
   keyFindings: string[];
   tradeOffs: string[];

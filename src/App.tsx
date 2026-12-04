@@ -22,6 +22,12 @@ export const App: React.FC = () => {
   const [currentMode, setCurrentMode] = useState<'landing' | 'app' | 'panel' | 'validator'>(initialMode);
   const [activeIssueKey, setActiveIssueKey] = useState<string>('');
   const [validatorContext, setValidatorContext] = useState<any>(null);
+  const rootMinHeight =
+    currentMode === 'app'
+      ? 'min-h-[840px]'
+      : currentMode === 'panel' || currentMode === 'validator'
+        ? 'min-h-[360px]'
+        : 'min-h-screen';
 
   useEffect(() => {
     async function checkForgeContext() {
@@ -45,7 +51,7 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-onyx-950">
+    <div className={`${rootMinHeight} bg-onyx-950`}>
       {currentMode === 'validator' ? (
         <ValidatorConfig context={validatorContext} />
       ) : currentMode === 'panel' ? (

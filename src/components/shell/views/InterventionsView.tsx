@@ -150,6 +150,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
   // Keep default engineering rationale synchronized with selected plan + active profile + disruptions
   useEffect(() => {
+    const evaluatedProfileLabel = evaluationResult?.simulationMetadata.profileLabel || activeProfile.name;
     const disruptionLabel =
       activeDisruptions.length === 0
         ? 'nominal unobstructed drainage'
@@ -157,22 +158,22 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
     if (selectedPlanId === 'plan-gamma') {
       setEngineeringRationale(
-        `Plan Gamma (Emergency Culvert Jetting) evaluated under ${activeProfile.name} with ${disruptionLabel}. ` +
+        `Plan Gamma (Emergency Culvert Jetting) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
         `Models clearing CULVERT-01-BROOKLINE to 12.5 m³/s nominal heuristic capacity. ` +
         `Disclosed limitation: culvert is represented as a road-deck point sink at cell [17, 26] (7.51m NAVD88), not a coupled 1D barrel.`
       );
     } else if (selectedPlanId === 'plan-beta') {
       setEngineeringRationale(
-        `Plan Beta (Mobile Pump #1) evaluated under ${activeProfile.name} with ${disruptionLabel}. ` +
+        `Plan Beta (Mobile Pump #1) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
         `Models a 2.0 m³/s mass-conserving point suction sink at retention channel [17, 25], subject to physical inflow capacity limits.`
       );
     } else {
       setEngineeringRationale(
-        `Plan Alpha (Francis St Barrier) evaluated under ${activeProfile.name} with ${disruptionLabel}. ` +
+        `Plan Alpha (Francis St Barrier) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
         `Models +0.50m surface crest barriers along Francis St cells. Evaluation explicitly acknowledges localized adverse deflection ponding on adjacent cells without reducing catchment-wide storage.`
       );
     }
-  }, [selectedPlanId, activeProfile.name, activeDisruptions]);
+  }, [selectedPlanId, activeProfile.name, activeDisruptions, evaluationResult?.simulationMetadata.profileLabel]);
 
   const renderClassificationBadge = (classification: EffectivenessClassification) => {
     switch (classification) {
@@ -227,10 +228,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     setApprovalError(null);
 
     const canonicalScenario = {
-      stormId: activeProfile.id,
-      stormLabel: activeProfile.name,
-      stormDepthMm: activeProfile.totalRainfallMm,
-      durationHours: activeProfile.durationHours,
+      stormId: evaluationResult.simulationMetadata.profileId,
+      stormLabel: evaluationResult.simulationMetadata.profileLabel,
+      stormDepthMm: evaluationResult.simulationMetadata.totalRainfallMm,
+      durationHours: evaluationResult.simulationMetadata.simulatedDurationSeconds / 3600,
       disruptionId: evaluationResult.simulationMetadata.disruptionId,
       activeDisruptionIds: evaluationResult.simulationMetadata.activeDisruptionIds,
       briefingScenarioHash: activeScenarioHash,
@@ -239,7 +240,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       infiltrationRateMmPerHour: 2.0,
       manningN: 0.025,
       sector: `${dataset.catchmentName} (${dataset.metadata.spatialReference.authoritativeProjectedCRS})`,
-      provenance: activeProfile.provenance
+      provenance: evaluationResult.simulationMetadata.provenance
     };
     const evaluationSnapshot = {
       canonicalScenario,
@@ -329,7 +330,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3 h-full">
-      <StageIntro subtitle="Compare the three fixes side by side, pick the one that keeps hospital roads open, then approve it." />
+      <StageIntro subtitle="Compare all three fixes under a 30-min peak-storm screening window (1,800 s), using the selected profile’s peak intensity—not its full-duration event." />
       {/* Compact Top Scenario & Plan Selection Strip */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -841,7 +842,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
             <div className="bg-onyx-950 border border-onyx-800 rounded p-3 space-y-1.5 text-[11px]">
               <div className="text-white font-bold">{selectedPlanDef.name}</div>
-              <div className="text-storm-300">Profile: {activeProfile.name}</div>
+              <div className="text-storm-300">Profile: {evaluationResult.simulationMetadata.profileLabel}</div>
               <div className="text-storm-400">
                 Disruptions: {evaluationResult.simulationMetadata.disruptionId} · Hash:{' '}
                 <span className="text-cyan-300">{activeScenarioHash}</span>

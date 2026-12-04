@@ -32,6 +32,7 @@ import catchmentPreset from '../data/sampleCatchmentPreset.json';
 import {
   AUTHORITATIVE_STRESS_PROFILES,
   executeMultiScenarioEvaluationAsync,
+  createPeakBurstScreeningProfile,
   MultiScenarioEvaluationResult,
   ScenarioEvaluationProgress,
   StressProfile
@@ -436,8 +437,9 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
       setEvaluationProgress(null);
       setEvaluationCancelled(false);
 
-      const profile =
+      const sourceProfile =
         AUTHORITATIVE_STRESS_PROFILES[activeProfileId] || AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr'];
+      const profile = createPeakBurstScreeningProfile(sourceProfile);
       const disruptionIdsCopy = [...activeDisruptionIds];
 
       let stale = false;

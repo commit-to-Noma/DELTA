@@ -19,12 +19,35 @@ import { describe, it, expect } from 'vitest';
 import { loadBostonCatchment } from '../src/data/catchmentLoader';
 import {
   AUTHORITATIVE_INTERVENTIONS,
+  AUTHORITATIVE_STRESS_PROFILES,
+  createPeakBurstScreeningProfile,
   executeMultiScenarioEvaluation,
   executeMultiScenarioEvaluationAsync
 } from '../src/simulation/interventionEngine';
 
 describe('Phase 3: Multi-Scenario Intervention Planner Suite', () => {
   const dataset = loadBostonCatchment();
+
+  it('creates a transparent 30-minute screening profile from the source peak intensity', () => {
+    const sourceProfile = AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr'];
+    const screeningProfile = createPeakBurstScreeningProfile(sourceProfile);
+
+    expect(sourceProfile.durationSeconds).toBe(21600);
+    expect(screeningProfile.durationSeconds).toBe(1800);
+    expect(screeningProfile.rainfallIntensityMmPerHour).toBe(34.9392);
+    expect(screeningProfile.totalRainfallMm).toBeCloseTo(17.4696, 4);
+    expect(screeningProfile.hyetographHours).toEqual([
+      {
+        hourIndex: 0,
+        startHour: 0,
+        endHour: 0.5,
+        depthMm: screeningProfile.totalRainfallMm,
+        rateMmPerHour: 34.9392
+      }
+    ]);
+    expect(screeningProfile.name).toContain('30-min peak-storm screening window (1,800 s)');
+    expect(screeningProfile.disclosures[screeningProfile.disclosures.length - 1]).toContain('not the full-duration source event');
+  });
 
   it('chunked async evaluation matches synchronous evaluation exactly', async () => {
     const sync = executeMultiScenarioEvaluation(dataset, 300, 30.0);
