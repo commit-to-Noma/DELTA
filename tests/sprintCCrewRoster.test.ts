@@ -92,7 +92,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       mockStorage.set.mockResolvedValue(undefined);
       
-      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT');
+      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT', null, { accountId: 'test-user' });
       
       expect(result.success).toBe(true);
       expect(mockStorage.set).toHaveBeenCalledWith(
@@ -114,10 +114,9 @@ describe('Sprint C - Crew Roster Functionality', () => {
       // Mock unauthorized context
       const unauthorizedContext = {};
       
-      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT', undefined, unauthorizedContext);
-      
-      expect(result.success).toBe(false);
-      expect(result.error).toBe('Unauthorized');
+      await expect(saveCrewRoster(mockEntries, 'TEST_PROJECT', undefined, unauthorizedContext))
+        .rejects
+        .toThrow('Authentication required to save crew roster');
     });
 
     it('should handle storage errors gracefully', async () => {
@@ -132,7 +131,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       mockStorage.set.mockRejectedValue(new Error('Storage error'));
       
-      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT');
+      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT', null, { accountId: 'test-user' });
       
       expect(result.success).toBe(false);
       expect(result.error).toBe('Failed to save crew roster');

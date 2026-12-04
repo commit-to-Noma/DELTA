@@ -107,7 +107,7 @@ export async function getCrewRoster(projectKey, storageOverride = null, authCont
  * @param {string} projectKey - Jira project key
  * @param {object|null} storageOverride - Optional storage client override
  * @param {object|null} authContext - Auth context (required for write operations)
- * @returns {Promise<boolean>} Success status
+ * @returns {Promise<object>} Result object with success flag and data or error
  */
 export async function saveCrewRoster(entries, projectKey, storageOverride = null, authContext = null) {
   // Require authenticated caller for write operations
@@ -120,10 +120,15 @@ export async function saveCrewRoster(entries, projectKey, storageOverride = null
   
   try {
     await storage.set(key, JSON.stringify(entries));
-    return true;
+    return {
+      success: true
+    };
   } catch (error) {
     console.error('[DELTA] Failed to save crew roster:', error);
-    return false;
+    return {
+      success: false,
+      error: 'Failed to save crew roster'
+    };
   }
 }
 
