@@ -56,6 +56,14 @@ import { publishAuditToConfluence } from './confluenceAudit.js';
 import { getGovernanceSettings, saveGovernanceSettings, getSiteReadiness, createSampleFloodIncident } from './governanceSettings.js';
 import { handleIssueCreatedTrigger, proactiveTriggerHandler, isFloodIncidentText } from './proactiveTrigger.js';
 import { executeWhatIfSimulation } from './simulationHelper.js';
+import {
+  getCrewRoster,
+  saveCrewRoster,
+  getMyDeploymentStatus,
+  recommendCrewForPlan,
+  getAssignableUsersWithWorkload,
+  CREW_SPECIALTIES
+} from './crewRoster.js';
 
 export {
   recordDecision,
@@ -71,6 +79,12 @@ export {
   getWorkOrderForIssue,
   getStorageClient,
   __resetInMemoryStore,
+  getCrewRoster,
+  saveCrewRoster,
+  getMyDeploymentStatus,
+  recommendCrewForPlan,
+  getAssignableUsersWithWorkload,
+  CREW_SPECIALTIES,
   createDispatchTicket,
   buildDispatchAdfDescription,
   resolveDispatchLocation,

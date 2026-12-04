@@ -5,6 +5,7 @@ import {
   ExternalLink, 
   MapPin, 
   User, 
+  Users,
   CheckCircle2, 
   ShieldCheck, 
   Lock, 
@@ -52,6 +53,14 @@ export const OperationalTicketsView: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, { issueKey: string; issueUrl?: string }>>({});
   const [dispatchState, setDispatchState] = useState<Record<string, { status: 'working' | 'error' | 'success'; message: string }>>({});
+  
+  // State for crew roster functionality
+  const [crewRoster, setCrewRoster] = useState<any[]>([]);
+  const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
+  const [crewLoading, setCrewLoading] = useState<boolean>(true);
+  const [crewSaving, setCrewSaving] = useState<boolean>(false);
+  const [rosterExpanded, setRosterExpanded] = useState<boolean>(true);
+  
   const handleDispatchLive = async (wo: OperationalWorkOrder) => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
     setActionNotice(`Dispatching live Jira issue for ${wo.workOrderId}…`);
@@ -81,6 +90,48 @@ export const OperationalTicketsView: React.FC = () => {
   useEffect(() => {
     refreshWorkOrders();
   }, []);
+
+  // Load crew roster and assignable users on mount
+  useEffect(() => {
+    const loadCrewData = async () => {
+      setCrewLoading(true);
+      try {
+        // Fetch crew roster from Forge KVS
+        const rosterResult: any = await invokeSafe('getCrewRoster');
+        if (rosterResult?.success && Array.isArray(rosterResult.data)) {
+          setCrewRoster(rosterResult.data);
+        }
+
+        // Fetch assignable users from Jira
+        const usersResult: any = await invokeSafe('getAssignableUsersWithWorkload');
+        if (usersResult?.success && Array.isArray(usersResult.data)) {
+          setAssignableUsers(usersResult.data);
+        }
+      } catch (error) {
+        console.error('Error loading crew data:', error);
+      } finally {
+        setCrewLoading(false);
+      }
+    };
+
+    loadCrewData();
+  }, []);
+
+  const handleSaveCrewRoster = async () => {
+    setCrewSaving(true);
+    try {
+      const result: any = await invokeSafe('saveCrewRoster', { entries: crewRoster });
+      if (result?.success) {
+        console.log('Crew roster saved successfully');
+      } else {
+        console.error('Failed to save crew roster:', result?.error);
+      }
+    } catch (error) {
+      console.error('Error saving crew roster:', error);
+    } finally {
+      setCrewSaving(false);
+    }
+  };
 
   const refreshWorkOrders = async () => {
     setIsLoading(true);
@@ -664,6 +715,44 @@ export const OperationalTicketsView: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Recommended Crew & Equipment */}
+                  <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2">
+                    <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <Users className="w-3.5 h-3.5" />
+                      RECOMMENDED MULTI-AGENCY CREW & EQUIPMENT
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                        <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">LEAD AGENCY</div>
+                        <div className="text-xs text-storm-200">BWSC - 980 Harrison Ave</div>
+                      </div>
+                      
+                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                        <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">CROSS-AGENCY REQUEST</div>
+                        <div className="text-xs text-storm-200">Boston PWD / OEM Coordination</div>
+                      </div>
+                    </div>
+                    
+                    <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                      <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">ROLE-SPECIFIC EQUIPMENT CHECKLIST</div>
+                      <div className="flex flex-wrap gap-1">
+                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                          High-pressure Vactor Truck
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                          CCTV Pipe Camera
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                          Catch-basin Grapple
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-amber-950/30 border border-amber-700 rounded text-[10px] text-amber-300">
+                          Confined-space Gas Monitor
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* Incident Commander Review & Decision Linkage */}
                   <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-1.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px]">
@@ -868,6 +957,166 @@ export const OperationalTicketsView: React.FC = () => {
               </>
             );
           })()
+        )}
+      </div>
+      
+      {/* Multi-Agency Crew Roster Panel */}
+      <div className="mt-6 bg-onyx-900 border border-onyx-800 rounded-lg p-4">
+        <div 
+          className="flex items-center justify-between cursor-pointer"
+          onClick={() => setRosterExpanded(!rosterExpanded)}
+        >
+          <h3 className="font-mono text-sm font-bold text-storm-200 flex items-center gap-2">
+            <Users className="w-4 h-4" />
+            Multi-Agency Crew Roster & Duty Status
+          </h3>
+          <button className="text-storm-400 hover:text-storm-200">
+            {rosterExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+        
+        {rosterExpanded && (
+          <div className="mt-4 space-y-4">
+            {crewLoading ? (
+              <div className="text-center py-4 text-storm-400">
+                Loading crew data...
+              </div>
+            ) : (
+              <>
+                {/* Controls */}
+                <div className="flex justify-end">
+                  <button 
+                    onClick={handleSaveCrewRoster}
+                    disabled={crewSaving}
+                    className={`px-3 py-1.5 text-xs font-mono rounded ${
+                      crewSaving 
+                        ? 'bg-onyx-700 text-storm-500 cursor-not-allowed' 
+                        : 'bg-blue-900/30 text-blue-300 border border-blue-700 hover:bg-blue-900/50'
+                    }`}
+                  >
+                    {crewSaving ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+                
+                {/* Crew Roster Table */}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs font-mono">
+                    <thead>
+                      <tr className="border-b border-onyx-700">
+                        <th className="pb-2 text-left text-storm-300">User</th>
+                        <th className="pb-2 text-left text-storm-300">Agency</th>
+                        <th className="pb-2 text-left text-storm-300">Specialty</th>
+                        <th className="pb-2 text-left text-storm-300">Status</th>
+                        <th className="pb-2 text-left text-storm-300">Workload</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {crewRoster.map((member, index) => {
+                        const user = assignableUsers.find(u => u.accountId === member.accountId);
+                        return (
+                          <tr key={index} className="border-b border-onyx-800/50">
+                            <td className="py-2 text-storm-200">
+                              {user ? `${user.displayName}` : member.accountId}
+                            </td>
+                            <td className="py-2 text-storm-300">
+                              <select
+                                value={member.agency || ''}
+                                onChange={(e) => {
+                                  const updatedRoster = [...crewRoster];
+                                  updatedRoster[index].agency = e.target.value;
+                                  setCrewRoster(updatedRoster);
+                                }}
+                                className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
+                              >
+                                <option value="">Select Agency</option>
+                                <option value="BWSC">BWSC</option>
+                                <option value="Boston PWD">Boston PWD</option>
+                                <option value="Boston OEM">Boston OEM</option>
+                                <option value="Boston EMS">Boston EMS</option>
+                              </select>
+                            </td>
+                            <td className="py-2 text-storm-300">
+                              <select
+                                value={member.specialty || ''}
+                                onChange={(e) => {
+                                  const updatedRoster = [...crewRoster];
+                                  updatedRoster[index].specialty = e.target.value;
+                                  setCrewRoster(updatedRoster);
+                                }}
+                                className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
+                              >
+                                <option value="">Select Specialty</option>
+                                <option value="HYDRO_JETTING">HYDRO_JETTING</option>
+                                <option value="MOBILE_PUMP">MOBILE_PUMP</option>
+                                <option value="FLOOD_BARRIER">FLOOD_BARRIER</option>
+                                <option value="EMS_LIAISON">EMS_LIAISON</option>
+                              </select>
+                            </td>
+                            <td className="py-2">
+                              <button
+                                onClick={() => {
+                                  const updatedRoster = [...crewRoster];
+                                  updatedRoster[index].onDuty = !updatedRoster[index].onDuty;
+                                  setCrewRoster(updatedRoster);
+                                }}
+                                className={`px-2 py-1 rounded text-xs ${
+                                  member.onDuty 
+                                    ? 'bg-emerald-900/30 text-emerald-300 border border-emerald-700' 
+                                    : 'bg-onyx-700 text-storm-400'
+                                }`}
+                              >
+                                {member.onDuty ? 'ON DUTY' : 'OFF DUTY'}
+                              </button>
+                            </td>
+                            <td className="py-2">
+                              {user ? (
+                                <span className={`px-2 py-1 rounded text-xs ${
+                                  user.openTicketCount > 3 
+                                    ? 'bg-red-900/30 text-red-300 border border-red-700' 
+                                    : user.openTicketCount > 1 
+                                    ? 'bg-amber-900/30 text-amber-300 border border-amber-700' 
+                                    : 'bg-emerald-900/30 text-emerald-300 border border-emerald-700'
+                                }`}>
+                                  {user.openTicketCount} open tickets
+                                </span>
+                              ) : (
+                                <span className="text-storm-500">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                
+                {/* Add User Button */}
+                <div className="flex justify-end">
+                  <button 
+                    onClick={() => {
+                      const newUser = {
+                        accountId: '',
+                        agency: '',
+                        specialty: '',
+                        onDuty: false
+                      };
+                      setCrewRoster([...crewRoster, newUser]);
+                    }}
+                    className="px-3 py-1.5 text-xs font-mono rounded bg-onyx-800 text-storm-300 border border-onyx-700 hover:bg-onyx-700"
+                  >
+                    + Add User
+                  </button>
+                </div>
+                
+                {/* Shortage Warnings */}
+                {crewRoster.filter(m => m.onDuty).length === 0 && (
+                  <div className="p-3 bg-red-950/30 border border-red-800 rounded text-xs text-red-300">
+                    ⚠️ No crew members are currently on duty. Dispatch may be delayed.
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>

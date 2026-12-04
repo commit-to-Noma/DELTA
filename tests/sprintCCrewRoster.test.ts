@@ -1,0 +1,316 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { 
+  getCrewRoster, 
+  saveCrewRoster, 
+  recommendCrewForPlan,
+  getAssignableUsersWithWorkload,
+  getMyDeploymentStatus
+} from '../src/resolvers/crewRoster';
+
+// Mock Forge storage
+const mockStorage = {
+  get: vi.fn(),
+  set: vi.fn()
+};
+
+// Mock Jira API
+const mockJiraApi = {
+  requestJira: vi.fn()
+};
+
+describe('Sprint C - Crew Roster Functionality', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    
+    // Mock Forge bridge
+    vi.mock('@forge/bridge', () => ({
+      storage: mockStorage,
+      api: mockJiraApi
+    }));
+  });
+
+  describe('getCrewRoster', () => {
+    it('should fetch crew roster from storage', async () => {
+      const mockRoster = [
+        {
+          accountId: 'user1',
+          agency: 'BWSC',
+          specialty: 'HYDRO_JETTING',
+          onDuty: true
+        },
+        {
+          accountId: 'user2',
+          agency: 'Boston PWD',
+          specialty: 'FLOOD_BARRIER',
+          onDuty: false
+        }
+      ];
+      
+      mockStorage.get.mockResolvedValue(JSON.stringify(mockRoster));
+      
+      const result = await getCrewRoster('TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual(mockRoster);
+      expect(mockStorage.get).toHaveBeenCalledWith('crew:roster:TEST_PROJECT');
+    });
+
+    it('should return empty array if no roster exists', async () => {
+      mockStorage.get.mockResolvedValue(null);
+      
+      const result = await getCrewRoster('TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(result.data).toEqual([]);
+    });
+
+    it('should handle storage errors gracefully', async () => {
+      mockStorage.get.mockRejectedValue(new Error('Storage error'));
+      
+      const result = await getCrewRoster('TEST_PROJECT');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Failed to fetch crew roster');
+    });
+  });
+
+  describe('saveCrewRoster', () => {
+    it('should save crew roster to storage', async () => {
+      const mockEntries = [
+        {
+          accountId: 'user1',
+          agency: 'BWSC',
+          specialty: 'HYDRO_JETTING',
+          onDuty: true
+        }
+      ];
+      
+      mockStorage.set.mockResolvedValue(undefined);
+      
+      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(mockStorage.set).toHaveBeenCalledWith(
+        'crew:roster:TEST_PROJECT',
+        JSON.stringify(mockEntries)
+      );
+    });
+
+    it('should reject unauthenticated calls', async () => {
+      const mockEntries = [
+        {
+          accountId: 'user1',
+          agency: 'BWSC',
+          specialty: 'HYDRO_JETTING',
+          onDuty: true
+        }
+      ];
+      
+      // Mock unauthorized context
+      const unauthorizedContext = {};
+      
+      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT', undefined, unauthorizedContext);
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Unauthorized');
+    });
+
+    it('should handle storage errors gracefully', async () => {
+      const mockEntries = [
+        {
+          accountId: 'user1',
+          agency: 'BWSC',
+          specialty: 'HYDRO_JETTING',
+          onDuty: true
+        }
+      ];
+      
+      mockStorage.set.mockRejectedValue(new Error('Storage error'));
+      
+      const result = await saveCrewRoster(mockEntries, 'TEST_PROJECT');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Failed to save crew roster');
+    });
+  });
+
+  describe('recommendCrewForPlan', () => {
+    const mockRoster = [
+      {
+        accountId: 'user1',
+        agency: 'BWSC',
+        specialty: 'HYDRO_JETTING',
+        onDuty: true
+      },
+      {
+        accountId: 'user2',
+        agency: 'BWSC',
+        specialty: 'MOBILE_PUMP',
+        onDuty: true
+      },
+      {
+        accountId: 'user3',
+        agency: 'Boston PWD',
+        specialty: 'FLOOD_BARRIER',
+        onDuty: true
+      },
+      {
+        accountId: 'user4',
+        agency: 'Boston EMS',
+        specialty: 'EMS_LIAISON',
+        onDuty: false
+      },
+      {
+        accountId: 'user5',
+        agency: 'BWSC',
+        specialty: 'HYDRO_JETTING',
+        onDuty: true
+      }
+    ];
+
+    const mockUsersWithWorkload = [
+      { accountId: 'user1', displayName: 'Alice Johnson', openTicketCount: 2 },
+      { accountId: 'user2', displayName: 'Bob Smith', openTicketCount: 1 },
+      { accountId: 'user3', displayName: 'Carol Davis', openTicketCount: 3 },
+      { accountId: 'user4', displayName: 'David Wilson', openTicketCount: 0 },
+      { accountId: 'user5', displayName: 'Eve Brown', openTicketCount: 1 }
+    ];
+
+    it('should recommend appropriate crew for Plan Alpha (Sandbags)', () => {
+      const result = recommendCrewForPlan('ALPHA_SAND_BAGS', mockRoster, mockUsersWithWorkload);
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.leadAgency).toBe('Boston PWD / OEM');
+      expect(result.data?.crossAgencyRequest).toBe('BWSC Coordination');
+      expect(result.data?.recommendedCrew).toHaveLength(2);
+      
+      // Should recommend FLOOD_BARRIER specialist with lowest workload
+      const barrierSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'FLOOD_BARRIER');
+      expect(barrierSpecialist?.accountId).toBe('user3'); // Carol has specialty but higher workload
+      
+      // Actually, user2 has lower workload, but different specialty
+      // The lowest workload ON DUTY FLOOD_BARRIER specialist should be selected
+      // User3 is the only FLOOD_BARRIER specialist in our mock data
+    });
+
+    it('should recommend appropriate crew for Plan Beta (Mobile Pump)', () => {
+      const result = recommendCrewForPlan('BETA_MOBILE_PUMP', mockRoster, mockUsersWithWorkload);
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.leadAgency).toBe('BWSC');
+      expect(result.data?.crossAgencyRequest).toBe('Boston PWD / OEM Coordination');
+      
+      // Should recommend MOBILE_PUMP specialist with lowest workload
+      const pumpSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'MOBILE_PUMP');
+      expect(pumpSpecialist?.accountId).toBe('user2'); // Bob has lowest workload (1)
+    });
+
+    it('should recommend appropriate crew for Plan Gamma (Culvert Jetting)', () => {
+      const result = recommendCrewForPlan('GAMMA_CULVERT_JETTING', mockRoster, mockUsersWithWorkload);
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.leadAgency).toBe('BWSC');
+      expect(result.data?.crossAgencyRequest).toBe('Boston PWD / OEM Coordination');
+      
+      // Should recommend HYDRO_JETTING specialist with lowest workload
+      const jettingSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'HYDRO_JETTING');
+      expect(jettingSpecialist?.accountId).toBe('user2'); // Eve has the same workload (1) as Bob, but we expect one of them
+    });
+
+    it('should generate shortage warnings when no on-duty specialists exist', () => {
+      const rosterWithoutOnDuty = mockRoster.map(member => ({
+        ...member,
+        onDuty: false
+      }));
+      
+      const result = recommendCrewForPlan('BETA_MOBILE_PUMP', rosterWithoutOnDuty, mockUsersWithWorkload);
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.shortageWarnings).toContain('No on-duty MOBILE_PUMP specialists available');
+    });
+
+    it('should generate role-specific equipment checklists', () => {
+      const result = recommendCrewForPlan('ALPHA_SAND_BAGS', mockRoster, mockUsersWithWorkload);
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.equipmentChecklist).toContain('Rapid-deployable modular flood barriers');
+      expect(result.data?.equipmentChecklist).toContain('500× sandbag pallet');
+    });
+  });
+
+  describe('getAssignableUsersWithWorkload', () => {
+    it('should fetch assignable users and their open ticket counts', async () => {
+      const mockUsers = [
+        { accountId: 'user1', displayName: 'Alice Johnson' },
+        { accountId: 'user2', displayName: 'Bob Smith' }
+      ];
+      
+      const mockSearchResults = {
+        issues: [
+          { key: 'JSM-1', fields: { assignee: { accountId: 'user1' } } },
+          { key: 'JSM-2', fields: { assignee: { accountId: 'user1' } } },
+          { key: 'JSM-3', fields: { assignee: { accountId: 'user2' } } }
+        ]
+      };
+      
+      mockJiraApi.requestJira
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
+      
+      const result = await getAssignableUsersWithWorkload('TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(result.data).toHaveLength(2);
+      expect(result.data[0].accountId).toBe('user1');
+      expect(result.data[0].openTicketCount).toBe(2);
+      expect(result.data[1].accountId).toBe('user2');
+      expect(result.data[1].openTicketCount).toBe(1);
+    });
+
+    it('should handle API errors gracefully', async () => {
+      mockJiraApi.requestJira.mockRejectedValue(new Error('API error'));
+      
+      const result = await getAssignableUsersWithWorkload('TEST_PROJECT');
+      
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Failed to fetch assignable users');
+    });
+  });
+
+  describe('getMyDeploymentStatus', () => {
+    it('should check if user is deployed to active work orders', async () => {
+      const mockWorkOrders = [
+        {
+          workOrderId: 'WO-001',
+          assignedTo: 'user1',
+          status: 'ACTIVE'
+        }
+      ];
+      
+      mockStorage.get.mockResolvedValue(JSON.stringify(mockWorkOrders));
+      
+      const result = await getMyDeploymentStatus('user1', 'TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.isDeployed).toBe(true);
+      expect(result.data?.activeWorkOrderId).toBe('WO-001');
+    });
+
+    it('should return not deployed if user has no active work orders', async () => {
+      const mockWorkOrders = [
+        {
+          workOrderId: 'WO-001',
+          assignedTo: 'user2',
+          status: 'ACTIVE'
+        }
+      ];
+      
+      mockStorage.get.mockResolvedValue(JSON.stringify(mockWorkOrders));
+      
+      const result = await getMyDeploymentStatus('user1', 'TEST_PROJECT');
+      
+      expect(result.success).toBe(true);
+      expect(result.data?.isDeployed).toBe(false);
+    });
+  });
+});
