@@ -33,6 +33,7 @@ import {
   AUTHORITATIVE_STRESS_PROFILES,
   executeMultiScenarioEvaluationAsync,
   MultiScenarioEvaluationResult,
+  ScenarioEvaluationProgress,
   StressProfile
 } from '../simulation/interventionEngine';
 import {
@@ -161,7 +162,10 @@ export interface IncidentWorkspaceContextValue {
   activeScenarioHash: string | null;
   isComputingEvaluation: boolean;
   evaluationError: string | null;
+  evaluationProgress: ScenarioEvaluationProgress | null;
+  evaluationCancelled: boolean;
   evaluationResult: MultiScenarioEvaluationResult | null;
+  cancelEvaluation: () => void;
   recomputeActiveScenario: () => void;
 
   // Spatial disruption comparison synchronized with active profile + disruptions
@@ -301,10 +305,13 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const evaluationCacheRef = useRef<Map<string, CachedEvaluationEntry>>(new Map());
   const disruptionCacheRef = useRef<Map<string, CachedDisruptionEntry>>(new Map());
   const disruptionInFlightRef = useRef<Set<string>>(new Set());
+  const evaluationControllerRef = useRef<AbortController | null>(null);
 
   const [currentEvaluationEntry, setCurrentEvaluationEntry] = useState<CachedEvaluationEntry | null>(null);
   const [isComputingEvaluation, setIsComputingEvaluation] = useState<boolean>(false);
   const [evaluationError, setEvaluationError] = useState<string | null>(null);
+  const [evaluationProgress, setEvaluationProgress] = useState<ScenarioEvaluationProgress | null>(null);
+  const [evaluationCancelled, setEvaluationCancelled] = useState<boolean>(false);
 
   const [currentDisruptionEntry, setCurrentDisruptionEntry] = useState<CachedDisruptionEntry | null>(null);
   const [isComputingDisruption, setIsComputingDisruption] = useState<boolean>(false);
@@ -319,7 +326,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     terrain: false,
     contours: false,
     water: true,
-    vectors: false,
+    vectors: true,
     roads: true,
     facilities: true,
     drainage: true,
@@ -408,24 +415,32 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
       if (!forceRecompute) {
         const cached = evaluationCacheRef.current.get(targetKey);
         if (cached) {
+          evaluationControllerRef.current?.abort();
+          evaluationControllerRef.current = null;
           setCurrentEvaluationEntry(cached);
           setIsComputingEvaluation(false);
           setEvaluationError(null);
+          setEvaluationProgress(null);
+          setEvaluationCancelled(false);
           return;
         }
       }
 
+      evaluationControllerRef.current?.abort();
+      const controller = new AbortController();
+      evaluationControllerRef.current = controller;
       // Immediately clear stale entry so consumers cannot read mismatched scenario results
       setCurrentEvaluationEntry((prev) => (prev && prev.configKey === targetKey ? prev : null));
       setIsComputingEvaluation(true);
       setEvaluationError(null);
+      setEvaluationProgress(null);
+      setEvaluationCancelled(false);
 
       const profile =
         AUTHORITATIVE_STRESS_PROFILES[activeProfileId] || AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr'];
       const disruptionIdsCopy = [...activeDisruptionIds];
 
-      let cancelled = false;
-      // Chunked async solver: yields between step batches so the Forge iframe main thread stays responsive.
+      let stale = false;
       (async () => {
         try {
           const dtMacro = profile.durationSeconds > 7200 ? 60.0 : 20.0;
@@ -434,24 +449,51 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
             profile,
             profile.rainfallIntensityMmPerHour ?? profile.totalRainfallMm / profile.durationHours,
             dtMacro,
-            disruptionIdsCopy
+            disruptionIdsCopy,
+            { maxSubStepSeconds: 4.0 },
+            {
+              signal: controller.signal,
+              onProgress: (progress) => {
+                if (!stale && !controller.signal.aborted) setEvaluationProgress(progress);
+              }
+            }
           );
-          if (cancelled) return;
+          if (stale || controller.signal.aborted) return;
           const hash = computeScenarioHash(result);
           const entry: CachedEvaluationEntry = { configKey: targetKey, scenarioHash: hash, result };
           evaluationCacheRef.current.set(targetKey, entry);
           setCurrentEvaluationEntry(entry);
-        } catch (err: any) {
-          if (!cancelled) setEvaluationError(err?.message || 'Hydraulic evaluation failed');
+        } catch (err) {
+          if (!stale && !controller.signal.aborted) {
+            setEvaluationError(err instanceof Error ? err.message : String(err));
+          }
         } finally {
-          if (!cancelled) setIsComputingEvaluation(false);
+          if (!stale && evaluationControllerRef.current === controller) {
+            evaluationControllerRef.current = null;
+            setIsComputingEvaluation(false);
+            setEvaluationProgress(null);
+          }
         }
       })();
 
-      return () => { cancelled = true; };
+      return () => {
+        stale = true;
+        controller.abort();
+        if (evaluationControllerRef.current === controller) evaluationControllerRef.current = null;
+      };
     },
     [activeProfileId, activeDisruptionIds, dataset]
   );
+
+  const cancelEvaluation = useCallback(() => {
+    const controller = evaluationControllerRef.current;
+    if (!controller) return;
+    controller.abort();
+    evaluationControllerRef.current = null;
+    setIsComputingEvaluation(false);
+    setEvaluationProgress(null);
+    setEvaluationCancelled(true);
+  }, []);
 
   // Compute evaluation lazily on stages that need it — never eagerly on initial load,
   // so the Forge project page renders immediately inside its iframe.
@@ -630,7 +672,10 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     activeScenarioHash,
     isComputingEvaluation,
     evaluationError,
+    evaluationProgress,
+    evaluationCancelled,
     evaluationResult,
+    cancelEvaluation,
     recomputeActiveScenario,
     isComputingDisruption,
     disruptionComparison,

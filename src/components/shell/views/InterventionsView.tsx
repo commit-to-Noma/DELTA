@@ -105,6 +105,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     evaluationResult,
     isComputingEvaluation,
     evaluationError,
+    evaluationProgress,
+    evaluationCancelled,
+    cancelEvaluation,
     activeScenarioHash,
     recomputeActiveScenario,
     workOrders,
@@ -453,7 +456,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                 </div>
               ) : (
-                <div className="text-[10px] font-mono text-storm-500 mt-1.5">Computing...</div>
+                <div className="text-[10px] font-mono text-storm-500 mt-1.5">
+                  {isComputingEvaluation
+                    ? `Computing ${evaluationProgress?.scenarioLabel || 'scenarios'}…`
+                    : evaluationCancelled
+                      ? 'Evaluation cancelled'
+                      : evaluationError
+                        ? 'Evaluation unavailable'
+                        : 'Waiting for evaluation'}
+                </div>
               )}
             </button>
           );
@@ -505,6 +516,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           Solver Error: {evaluationError}
         </div>
       )}
+      {evaluationCancelled && (
+        <div className="bg-amber-950/40 border border-amber-800 rounded px-3.5 py-2 text-xs text-amber-100" role="status">
+          Evaluation cancelled. {evaluationResult ? 'Showing the last completed result.' : 'Run the comparison again when ready.'}
+        </div>
+      )}
 
       {/* Main Map-First Comparison Grid (8 / 12 Dominant Side-by-Side Map + 4 / 12 Contextual Evidence Rail) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0">
@@ -516,11 +532,52 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             compact
           />
 
-          {isComputingEvaluation || !evaluationResult || !selectedPlanMetrics ? (
+          {isComputingEvaluation ? (
             <div className="flex-1 min-h-[430px] bg-onyx-950 rounded border border-onyx-800 flex items-center justify-center">
-              <div className="flex items-center gap-2.5 text-xs font-mono text-cyan-300">
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Executing identical-storm 2D solver for Baseline, Alpha, Beta, and Gamma — first run for a setup can take about a minute; results are cached after that.</span>
+              <div className="w-full max-w-lg space-y-3 px-5" role="status" aria-live="polite">
+                <div className="flex items-center justify-between gap-3 text-xs text-storm-100">
+                  <span className="font-medium">
+                    Scenario {evaluationProgress?.scenarioIndex ?? 1}/4 · {evaluationProgress?.scenarioLabel ?? 'Baseline'} · {Math.round(evaluationProgress?.overallPercent ?? 0)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={cancelEvaluation}
+                    className="rounded border border-onyx-700 px-2.5 py-1 text-[11px] text-storm-200 hover:border-amber-500 hover:text-amber-200 focus:outline-none focus:ring-2 focus:ring-safety-orange/50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <div
+                  className="h-2 overflow-hidden rounded-full bg-onyx-800"
+                  role="progressbar"
+                  aria-label="Four-scenario evaluation progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(evaluationProgress?.overallPercent ?? 0)}
+                >
+                  <div
+                    className="h-full rounded-full bg-safety-orange transition-[width] duration-200"
+                    style={{ width: `${Math.min(100, Math.max(0, evaluationProgress?.overallPercent ?? 0))}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-storm-400">
+                  Running all four hydraulic scenarios with shared rainfall and drainage conditions.
+                </p>
+              </div>
+            </div>
+          ) : !evaluationResult || !selectedPlanMetrics ? (
+            <div className="flex-1 min-h-[430px] bg-onyx-950 rounded border border-onyx-800 flex items-center justify-center p-5">
+              <div className="text-center text-xs text-storm-300">
+                <p>{evaluationError ? 'The comparison could not be completed.' : evaluationCancelled ? 'No completed comparison is available.' : 'Preparing the four-scenario comparison.'}</p>
+                {(evaluationError || evaluationCancelled) && (
+                  <button
+                    type="button"
+                    onClick={recomputeActiveScenario}
+                    className="mt-3 rounded bg-safety-orange px-3 py-1.5 font-semibold text-white hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-safety-orange/50"
+                  >
+                    Run comparison
+                  </button>
+                )}
               </div>
             </div>
           ) : (

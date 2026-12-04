@@ -20,6 +20,7 @@ import {
 } from '../data/catchmentLoader';
 import {
   createHydraulicState,
+  createHydraulicStepPreallocation,
   stepHydraulics,
   HydraulicGridConfig,
   DrainageInlet
@@ -110,6 +111,21 @@ export interface ScenarioRunMetrics {
   dtMacroSeconds: number;
   roadThresholdCrossings: AssetThresholdCrossing[];
   hospitalAccessCrossings: AssetThresholdCrossing[];
+}
+
+export interface ScenarioEvaluationProgress {
+  scenarioIndex: number;
+  scenarioCount: number;
+  scenarioId: string;
+  scenarioLabel: string;
+  completedSteps: number;
+  totalSteps: number;
+  overallPercent: number;
+}
+
+export interface EvaluationExecutionOptions {
+  signal?: AbortSignal;
+  onProgress?: (progress: ScenarioEvaluationProgress) => void;
 }
 
 export interface HospitalImprovement {
@@ -390,23 +406,18 @@ function* runSingleScenarioSteps(
   config: HydraulicGridConfig,
   scenarioId: string,
   scenarioName: string,
+  scenarioLabel: string,
+  scenarioIndex: number,
+  scenarioCount: number,
   profile: StressProfile,
   dtMacro: number = 20.0,
   solverOptions?: { maxSubStepSeconds?: number }
-): Generator<void, ScenarioRunMetrics, void> {
-  const { nx, ny } = dataset.metadata.grid;
+): Generator<ScenarioEvaluationProgress, ScenarioRunMetrics, void> {
+  const { nx } = dataset.metadata.grid;
   let state = createHydraulicState(config);
   const numSteps = Math.max(1, Math.floor(profile.durationSeconds / dtMacro));
-  const numCells = nx * ny;
 
-  // Pre-allocate arrays for performance optimization
-  const prealloc = {
-    h: new Float64Array(numCells),
-    Qx: new Float64Array((nx - 1) * ny),
-    Qy: new Float64Array(nx * (ny - 1)),
-    cellOutflowDemand: new Float64Array(numCells),
-    alpha: new Float64Array(numCells)
-  };
+  const prealloc = createHydraulicStepPreallocation(config);
 
   // Pre-index road and hospital-access cells for fast discrete threshold observation
   const roadCellIndices = dataset.criticalRoads.map((road) =>
@@ -474,8 +485,15 @@ function* runSingleScenarioSteps(
       if (hospFirst15[hIdx] === null && maxD >= 0.15) hospFirst15[hIdx] = elapsedAfterStep;
       if (hospFirst30[hIdx] === null && maxD >= 0.30) hospFirst30[hIdx] = elapsedAfterStep;
     }
-    // Yield less frequently to reduce overhead - every 100 steps instead of every 20
-    if (s % 100 === 99) yield;
+    yield {
+      scenarioIndex,
+      scenarioCount,
+      scenarioId,
+      scenarioLabel,
+      completedSteps: s + 1,
+      totalSteps: numSteps,
+      overallPercent: ((scenarioIndex - 1 + (s + 1) / numSteps) / scenarioCount) * 100
+    };
   }
 
   // Max depth across domain
@@ -979,9 +997,8 @@ export function* executeMultiScenarioEvaluationSteps(
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
-  solverOptions?: { maxSubStepSeconds?: number },
-  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
-): Generator<void, MultiScenarioEvaluationResult, void> {
+  solverOptions?: { maxSubStepSeconds?: number }
+): Generator<ScenarioEvaluationProgress, MultiScenarioEvaluationResult, void> {
   const { nx } = dataset.metadata.grid;
 
   // Resolve stress profile
@@ -1051,6 +1068,9 @@ export function* executeMultiScenarioEvaluationSteps(
     baseDisruptedConfig,
     'baseline-emergency',
     baselineLabel,
+    'Baseline',
+    1,
+    4,
     profile,
     dtMacro,
     solverOptions
@@ -1071,18 +1091,18 @@ export function* executeMultiScenarioEvaluationSteps(
     }
   }
 
-  // Alpha scenario (optional for performance)
-  const planAlpha = performanceOptions?.skipAlphaScenario 
-    ? null 
-    : yield* runSingleScenarioSteps(
-        dataset,
-        alphaConfig,
-        'plan-alpha',
-        alphaDef.name,
-        profile,
-        dtMacro,
-        solverOptions
-      );
+  const planAlpha = yield* runSingleScenarioSteps(
+    dataset,
+    alphaConfig,
+    'plan-alpha',
+    alphaDef.name,
+    'Plan Alpha',
+    2,
+    4,
+    profile,
+    dtMacro,
+    solverOptions
+  );
 
   // 3. Construct Plan Beta (Mobile Pump #1: 2.0 m³/s active suction sink at [17, 25])
   const betaDef = AUTHORITATIVE_INTERVENTIONS['plan-beta'];
@@ -1112,6 +1132,9 @@ export function* executeMultiScenarioEvaluationSteps(
     betaConfig,
     'plan-beta',
     betaDef.name,
+    'Plan Beta',
+    3,
+    4,
     profile,
     dtMacro,
     solverOptions
@@ -1140,105 +1163,40 @@ export function* executeMultiScenarioEvaluationSteps(
     drainageInlets: gammaInlets
   };
 
-  // Gamma scenario (optional for performance)
-  const planGamma = performanceOptions?.skipGammaScenario 
-    ? null 
-    : yield* runSingleScenarioSteps(
-        dataset,
-        gammaConfig,
-        'plan-gamma',
-        gammaDef.name,
-        profile,
-        dtMacro,
-        solverOptions
-      );
+  const planGamma = yield* runSingleScenarioSteps(
+    dataset,
+    gammaConfig,
+    'plan-gamma',
+    gammaDef.name,
+    'Plan Gamma',
+    4,
+    4,
+    profile,
+    dtMacro,
+    solverOptions
+  );
 
   // 5. Compute Comparative Differentials (only for scenarios that were run)
   const cellWidthM = dataset.metadata.grid.dx;
   const cellHeightM = dataset.metadata.grid.dy ?? cellWidthM;
   
-  // Create a minimal placeholder differential for skipped scenarios
-  const createPlaceholderDifferential = (planId: string, planName: string): PlanDifferential => ({
-    planId,
-    name: planName,
-    avoidedSurfaceVolumeM3: 0,
-    peakDepthReductionM: 0,
-    protectedRoadCount: 0,
-    protectedRoadNames: [],
-    roadTransitions: { improvedRoadNames: [], worsenedRoadNames: [], netProtectedRoadCount: 0 },
-    hospitalImprovements: [],
-    improvedHospitalCount: 0,
-    spatialDeflection: { adverseCellCount: 0, adverseAreaM2: 0, maxAdverseDepthIncreaseM: 0, deflectedVolumeM3: 0 },
-    inletDrainageAccounting: { 
-      totalCatchmentDrainageM3: 0,
-      backgroundInletDrainageM3: 0,
-      interventionSinkExtractionM3: 0, 
-      incrementalDrainageM3: 0, 
-      avoidedSurfaceStorageM3: 0 
-    },
-    temporalThresholds: { 
-      dtMacroSeconds: 0, 
-      simulatedDurationSeconds: 0, 
-      road30cmComparisons: [], 
-      road15cmComparisons: [], 
-      hospitalAccess30cmComparisons: [], 
-      avoided30cmRoadCount: 0, 
-      delayed30cmRoadCount: 0, 
-      acceleratedOrNewlyCrossed30cmRoadCount: 0, 
-      disclosure: '' 
-    },
-    classification: 'NEGLIGIBLE_IMPACT',
-    classificationRationale: 'Scenario skipped for performance optimization'
-  });
-
-  const diffAlpha = planAlpha 
-    ? computePlanDifferential(baseline, planAlpha, alphaDef, profile, cellWidthM, cellHeightM) 
-    : createPlaceholderDifferential('plan-alpha', alphaDef.name);
+  const diffAlpha = computePlanDifferential(baseline, planAlpha, alphaDef, profile, cellWidthM, cellHeightM);
   const diffBeta = computePlanDifferential(baseline, planBeta, betaDef, profile, cellWidthM, cellHeightM);
-  const diffGamma = planGamma 
-    ? computePlanDifferential(baseline, planGamma, gammaDef, profile, cellWidthM, cellHeightM) 
-    : createPlaceholderDifferential('plan-gamma', gammaDef.name);
+  const diffGamma = computePlanDifferential(baseline, planGamma, gammaDef, profile, cellWidthM, cellHeightM);
 
   // 6. Evidence-Based Comparative Analysis
   const comparison = generateEvidenceBasedFindings(
     baseline,
-    { alpha: planAlpha || baseline, beta: planBeta, gamma: planGamma || baseline },
+    { alpha: planAlpha, beta: planBeta, gamma: planGamma },
     { alpha: diffAlpha, beta: diffBeta, gamma: diffGamma },
     profile
   );
 
-  // Ranking compatibility mapping (only for scenarios that were run)
-  const plans = [diffAlpha, diffBeta, diffGamma].filter(Boolean) as PlanDifferential[];
+  const plans = [diffAlpha, diffBeta, diffGamma];
   const sortedByVolume = [...plans].sort((a, b) => b.avoidedSurfaceVolumeM3 - a.avoidedSurfaceVolumeM3);
   const sortedByRoads = [...plans].sort((a, b) => b.protectedRoadCount - a.protectedRoadCount);
 
-  // Build differentials only for scenarios that were run
-  const differentials: {
-    'plan-alpha'?: PlanDifferential;
-    'plan-beta'?: PlanDifferential;
-    'plan-gamma'?: PlanDifferential;
-    planAlpha?: PlanDifferential;
-    planBeta?: PlanDifferential;
-    planGamma?: PlanDifferential;
-  } = {};
-  
-  if (planAlpha) {
-    differentials['plan-alpha'] = diffAlpha;
-    differentials.planAlpha = diffAlpha;
-  }
-  
-  if (planBeta) {
-    differentials['plan-beta'] = diffBeta;
-    differentials.planBeta = diffBeta;
-  }
-  
-  if (planGamma) {
-    differentials['plan-gamma'] = diffGamma;
-    differentials.planGamma = diffGamma;
-  }
-  
-  // Ensure all required properties are present (even if as placeholders)
-  const completeDifferentials = {
+  const differentials = {
     'plan-alpha': diffAlpha,
     'plan-beta': diffBeta,
     'plan-gamma': diffGamma,
@@ -1249,10 +1207,10 @@ export function* executeMultiScenarioEvaluationSteps(
 
   return {
     baseline,
-    planAlpha: planAlpha || ({} as ScenarioRunMetrics), // Placeholder cast to satisfy interface
-    planBeta, // Always run
-    planGamma: planGamma || ({} as ScenarioRunMetrics), // Placeholder cast to satisfy interface
-    differentials: completeDifferentials,
+    planAlpha,
+    planBeta,
+    planGamma,
+    differentials,
     ranking: {
       mostVolumeAvoided: sortedByVolume[0]?.planId || 'baseline-emergency',
       mostRoadsProtected: sortedByRoads[0]?.planId || 'baseline-emergency',
@@ -1286,10 +1244,9 @@ export function executeMultiScenarioEvaluation(
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
-  solverOptions?: { maxSubStepSeconds?: number },
-  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
+  solverOptions?: { maxSubStepSeconds?: number }
 ): MultiScenarioEvaluationResult {
-  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions, performanceOptions);
+  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions);
   let step = gen.next();
   while (!step.done) step = gen.next();
   return step.value;
@@ -1303,25 +1260,44 @@ export async function executeMultiScenarioEvaluationAsync(
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
   solverOptions?: { maxSubStepSeconds?: number },
-  performanceOptions?: { skipGammaScenario?: boolean, skipAlphaScenario?: boolean }
+  executionOptions: EvaluationExecutionOptions = {}
 ): Promise<MultiScenarioEvaluationResult> {
-  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions, performanceOptions);
+  const createAbortError = () => {
+    const error = new Error('Scenario evaluation cancelled.');
+    error.name = 'AbortError';
+    return error;
+  };
+  const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions);
+  if (executionOptions.signal?.aborted) throw createAbortError();
   let step = gen.next();
-  
-  // Use wall-clock time slicing to avoid browser throttling of setTimeout(0) in cross-origin iframes
-  const SLICE_TIME_MS = 24; // Target 24ms slices for responsive UI without excessive yielding
+  const SLICE_TIME_MS = 48;
   let sliceStart = performance.now();
-  
+  let lastProgressUpdate = sliceStart;
+  let lastScenarioIndex = 0;
+  let lastProgress: ScenarioEvaluationProgress | null = null;
+
   while (!step.done) {
-    step = gen.next();
-    
-    // Check if we've exceeded our time slice
+    if (executionOptions.signal?.aborted) throw createAbortError();
+
     const now = performance.now();
+    const progress = step.value;
+    lastProgress = progress;
+    if (progress && (progress.scenarioIndex !== lastScenarioIndex || now - lastProgressUpdate >= 100)) {
+      executionOptions.onProgress?.(progress);
+      lastProgressUpdate = now;
+      lastScenarioIndex = progress.scenarioIndex;
+    }
+    if (executionOptions.signal?.aborted) throw createAbortError();
+
     if (now - sliceStart >= SLICE_TIME_MS) {
-      // Yield to the event loop
       await new Promise((resolve) => setTimeout(resolve, 0));
       sliceStart = performance.now();
+      if (executionOptions.signal?.aborted) throw createAbortError();
     }
+
+    step = gen.next();
   }
+  if (executionOptions.signal?.aborted) throw createAbortError();
+  if (lastProgress) executionOptions.onProgress?.(lastProgress);
   return step.value;
 }

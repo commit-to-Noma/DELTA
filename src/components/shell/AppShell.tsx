@@ -7,12 +7,9 @@ import {
   Ticket,
   ChevronLeft,
   ChevronRight,
-  Home,
   Menu,
   X,
-  User,
   LayoutList,
-  AlertOctagon,
   CloudRain,
   Lock,
   ChevronDown
@@ -28,7 +25,6 @@ import { InterventionsView } from './views/InterventionsView';
 const DecisionBriefingView = lazy(() => import('./views/DecisionBriefingView').then(module => ({ default: module.DecisionBriefingView })));
 import { OperationalTicketsView } from './views/OperationalTicketsView';
 import { IssuePanel } from '../jira/IssuePanel';
-import { LiveContextStatus } from './LiveContextStatus';
 const GovernanceSettings = lazy(() => import('./GovernanceSettings').then(module => ({ default: module.GovernanceSettings })));
 import { SiteReadinessCard } from './SiteReadinessCard';
 import { isDemoWorkOrder } from '../../simulation/phase2Ux';
@@ -58,11 +54,13 @@ const CatchmentSwitcher: React.FC = () => {
   const catchmentOptions = [
     {
       id: 'boston-longwood',
+      shortName: 'Boston Longwood',
       name: 'Boston Longwood Medical Area',
       description: 'USGS 3DEP LiDAR & OSM Reference'
     },
     {
       id: 'cedar-creek-demo',
+      shortName: 'Cedar Creek',
       name: 'Cedar Creek Demonstration Grid',
       description: 'Screening Preset - Simplified 8x8 catchment'
     }
@@ -80,11 +78,12 @@ const CatchmentSwitcher: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-sans text-storm-300 transition-all duration-200 ease-in-out truncate focus:outline-none focus:ring-2 focus:ring-safety-orange/30"
+        className="flex max-w-[190px] items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-sans text-storm-300 transition-all duration-200 ease-in-out truncate focus:outline-none focus:ring-2 focus:ring-safety-orange/30"
+        aria-label={`Active district: ${activeOption.name}. Change district`}
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-safety-orange flex-shrink-0 animate-pulse" />
-        <span className="text-storm-100 font-semibold uppercase truncate">
-          {activeOption.name}
+        <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-storm-400" />
+        <span className="text-storm-100 font-semibold truncate">
+          {activeOption.shortName}
         </span>
         <ChevronDown className={`w-3 h-3 transition-transform duration-200 ease-in-out ${isOpen ? 'rotate-180' : ''}`} />
       </button>
@@ -108,7 +107,7 @@ const CatchmentSwitcher: React.FC = () => {
                       : 'text-storm-200 hover:bg-onyx-850'
                   }`}
                 >
-                  <div className="font-medium">{option.name}</div>
+                  <div className="font-medium">{option.shortName}</div>
                   <div className="text-xs text-storm-400 mt-0.5">{option.description}</div>
                 </button>
               ))}
@@ -138,11 +137,8 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
     activeStage,
     setActiveStage,
     activeProfile,
-    activeDisruptions,
     activeScenarioHash,
-    workOrders,
-    canvasLayers,
-    toggleCanvasLayer
+    workOrders
   } = useIncidentWorkspace();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -153,13 +149,6 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
   const briefingDetailsRef = useRef<HTMLDetailsElement>(null);
   const realWorkOrderCount = workOrders.filter((workOrder) => !isDemoWorkOrder(workOrder)).length;
 
-  // Ensure Flow Vectors layer is ON by default in Step 1 (Simulate)
-  React.useEffect(() => {
-    if (activeStage === 'simulation' && !canvasLayers.vectors) {
-      toggleCanvasLayer('vectors');
-    }
-  }, [activeStage, canvasLayers.vectors, toggleCanvasLayer]);
-
   const openBriefingDetails = () => {
     setBriefingOpen(true);
     window.requestAnimationFrame(() => {
@@ -169,8 +158,8 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
 
   const profileShortLabel =
     activeProfile.id === 'reference-noaa-50yr'
-      ? 'NOAA 50-YR BENCHMARK (104.2mm)'
-      : `${activeProfile.totalRainfallMm.toFixed(1)}mm / ${activeProfile.durationHours}h SYNTHETIC`;
+      ? `NOAA 50-year · ${activeProfile.totalRainfallMm.toFixed(1)} mm`
+      : `${activeProfile.totalRainfallMm.toFixed(1)} mm · ${activeProfile.durationHours} h`;
 
   const currentStageInfo =
     PRIMARY_STAGES.find((s) => s.id === activeStage) ||
@@ -194,14 +183,14 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
-          <div className="cursor-pointer flex-shrink-0" onClick={onExitToLanding}>
+          <button type="button" className="flex-shrink-0 text-left" onClick={onExitToLanding} aria-label="DELTA home">
             <DeltaLogo size="sm" showLabel={true} />
-          </div>
+          </button>
 
           <div className="h-4 w-[1px] bg-onyx-800 hidden sm:block" />
 
           {/* Catchment Switcher Dropdown */}
-          <div className="hidden md:relative">
+          <div className="hidden md:block md:relative">
             <CatchmentSwitcher />
           </div>
 
@@ -210,72 +199,23 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             type="button"
             onClick={() => setActiveStage('simulation')}
             className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-sans text-storm-300 transition-colors"
-            title={activeProfile.name}
+            title={`Active storm: ${activeProfile.name}`}
+            aria-label={`Active storm: ${activeProfile.name}. Open simulation settings.`}
           >
             <CloudRain
               className={`w-3.5 h-3.5 flex-shrink-0 ${
                 activeProfile.type === 'REGIONAL_NOAA_BENCHMARK' ? 'text-cyan-400' : 'text-safety-orange'
               }`}
             />
-            <span className="truncate">{profileShortLabel}</span>
-          </button>
-
-          {/* Active Disruption State Indicator */}
-          <button
-            type="button"
-            onClick={() => setActiveStage('simulation')}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-sans transition-colors ${
-              activeDisruptions.length > 0
-                ? 'bg-safety-orange/15 border-safety-orange/40 text-safety-orange'
-                : 'bg-emerald-950/40 border-emerald-800/50 text-emerald-300'
-            }`}
-          >
-            <AlertOctagon className="w-3.5 h-3.5 flex-shrink-0" />
-            <span>
-              {activeDisruptions.length > 0
-                ? `${activeDisruptions.length} DISRUPTION${activeDisruptions.length > 1 ? 'S' : ''} ACTIVE`
-                : 'NOMINAL DRAINAGE'}
-            </span>
+            <span className="truncate">Storm · {profileShortLabel}</span>
           </button>
         </div>
 
-        {/* Right Controls & Governance Status */}
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <LiveContextStatus />
+        <div className="flex items-center gap-3 flex-shrink-0">
           <SiteReadinessCard compact onOpenSettings={() => setSettingsOpen(true)} />
-
-          {/* Contextual Jira Issue Panel Trigger */}
-          <button
-            type="button"
-            onClick={() => setActiveStage(activeStage === 'issue-panel' ? 'operations' : 'issue-panel')}
-            className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-sans transition-colors ${
-              activeStage === 'issue-panel'
-                ? 'bg-safety-orange/20 border-safety-orange text-safety-orange font-bold'
-                : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:text-white hover:border-onyx-700'
-            }`}
-            title="Inspect contextual Jira Issue Panel integration"
-          >
-            <LayoutList className="w-3.5 h-3.5" />
-            <span>Jira Panel</span>
-          </button>
-
-          <button type="button" onClick={() => setSettingsOpen(true)} className="hidden sm:flex items-center gap-1.5 font-sans text-[11px] text-storm-300 px-2.5 py-1 bg-onyx-950 rounded border border-onyx-800 hover:border-onyx-600" title="Governance settings and judge seed">
-            <User className="w-3.5 h-3.5 text-storm-400" />
-            <span className="text-storm-200 font-medium">Duty Incident Commander · Settings</span>
-          </button>
           <Suspense fallback={<div className="hidden">Loading settings...</div>}>
             <GovernanceSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
           </Suspense>
-
-          <button
-            type="button"
-            onClick={onExitToLanding}
-            className="flex items-center gap-1.5 text-[11px] font-sans text-storm-300 hover:text-storm-100 hover:bg-onyx-850 px-2.5 py-1 rounded border border-onyx-800 transition-colors"
-            title="Return to Public Landing Page"
-          >
-            <Home className="w-3.5 h-3.5 text-safety-orange" />
-            <span className="hidden sm:inline">LANDING</span>
-          </button>
         </div>
       </header>
 

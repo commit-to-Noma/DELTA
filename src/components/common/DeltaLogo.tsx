@@ -12,12 +12,12 @@ export const DeltaLogo: React.FC<DeltaLogoProps> = ({
   className = '',
 }) => {
   const sizeMap = {
-    sm: { icon: 'w-6 h-6', text: 'text-base', sub: 'text-[9px]' },
-    md: { icon: 'w-8 h-8', text: 'text-xl', sub: 'text-[10px]' },
-    lg: { icon: 'w-12 h-12', text: 'text-3xl', sub: 'text-xs' },
+    sm: { icon: 'w-6 h-6', text: 'text-base' },
+    md: { icon: 'w-8 h-8', text: 'text-xl' },
+    lg: { icon: 'w-12 h-12', text: 'text-3xl' },
   };
 
-  const { icon, text, sub } = sizeMap[size];
+  const { icon, text } = sizeMap[size];
 
   return (
     <div className={`flex items-center gap-3 ${className}`}>
@@ -31,17 +31,9 @@ export const DeltaLogo: React.FC<DeltaLogoProps> = ({
       />
 
       {showLabel && (
-        <div className="flex flex-col select-none">
-          <div className="flex items-center gap-2">
-            <span className={`font-display font-bold ${text} tracking-wider text-storm-50 leading-none`}>
-              DELTA
-            </span>
-            <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-onyx-800 text-storm-400 border border-onyx-700 tracking-widest uppercase">
-              V0.1.0-SPEC
-            </span>
-          </div>
-          <span className={`font-mono ${sub} text-storm-400 tracking-widest uppercase mt-0.5`}>
-            Terrain & Action Engine
+        <div className="flex select-none">
+          <span className={`font-display font-bold ${text} tracking-wider text-storm-50 leading-none`}>
+            DELTA
           </span>
         </div>
       )}

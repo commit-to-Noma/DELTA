@@ -10,7 +10,15 @@ import {
   gridToLatLon,
 } from '../../data/catchmentLoader';
 import type { OperationalWorkOrder } from '../../simulation/workOrderEngine';
-import { computeMapLayout, identityViewport, zoomAtPoint, screenToGrid, gridToScreen, viewCellSize, waterColorForDepth, flowArrowForGradient, type ViewportTransform } from '../../simulation/mapViewport';
+import { computeMapLayout, identityViewport, zoomAtPoint, screenToGrid, gridToScreen, viewCellSize, waterColorForDepth, flowArrowForGradient, placeMapLabels, type ViewportTransform } from '../../simulation/mapViewport';
+
+const FACILITY_MAP_LABELS: Record<string, string> = {
+  'FAC-01-BWH': "Brigham & Women's",
+  'FAC-02-BCH': "Boston Children's",
+  'FAC-03-BIDMC-W': 'BIDMC West',
+  'FAC-04-BIDMC-E': 'BIDMC East',
+  'FAC-05-DFCI': 'Dana-Farber'
+};
 
 export interface HospitalExposureInfo {
   facility: CriticalFacility;
@@ -704,6 +712,17 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
 
     // 8. Render 5 Critical Medical Facilities (Hospital Exposure Distinction)
     if (activeLayers.facilities) {
+      ctx.font = 'bold 9.5px monospace';
+      const facilityLabels: {
+        id: string;
+        label: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        status: HospitalExposureInfo['overallStatus'];
+      }[] = [];
+
       for (const fac of dataset.criticalFacilities) {
         const [r, c] = fac.gridCell;
         const px = originX + (c + 0.5) * cellSize;
@@ -756,19 +775,54 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.fillRect(px - 1, py - 4, 2, 8);
         ctx.fillRect(px - 4, py - 1, 8, 2);
 
-        // Facility Name Label with High-Contrast Background
-        ctx.font = 'bold 9.5px monospace';
-        const label = fac.name.replace('Beth Israel Deaconess Medical Center', 'BIDMC').replace(' Hospital', '');
-        const textWidth = ctx.measureText(label).width;
+        if (px >= 0 && px <= width && py >= 0 && py <= height) {
+          const label = FACILITY_MAP_LABELS[fac.facilityId] ?? fac.name.replace(' Hospital', '');
+          facilityLabels.push({
+            id: fac.facilityId,
+            label,
+            x: px,
+            y: py,
+            width: ctx.measureText(label).width + 6,
+            height: 14,
+            status: hospitalExp.overallStatus
+          });
+        }
+      }
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(px + 10, py - 6, textWidth + 6, 14);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+      const labelBounds = { left: 4, top: 4, right: width - 4, bottom: height - 4 };
+      const placements = placeMapLabels(
+        facilityLabels.map(({ id, x, y, width: labelWidth, height }) => ({
+          id,
+          x,
+          y,
+          width: labelWidth,
+          height
+        })),
+        labelBounds
+      );
+      const labelsById = new Map(facilityLabels.map((label) => [label.id, label]));
+
+      for (const placement of placements) {
+        const facility = labelsById.get(placement.id);
+        if (!facility || placement.width <= 6) continue;
+
+        const nearestX = Math.max(placement.x, Math.min(facility.x, placement.x + placement.width));
+        const nearestY = Math.max(placement.y, Math.min(facility.y, placement.y + placement.height));
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
         ctx.lineWidth = 0.8;
-        ctx.strokeRect(px + 10, py - 6, textWidth + 6, 14);
+        ctx.beginPath();
+        ctx.moveTo(facility.x, facility.y);
+        ctx.lineTo(nearestX, nearestY);
+        ctx.stroke();
 
-        ctx.fillStyle = hospitalExp.overallStatus === 'ACCESS_COMPROMISED_ISOLATED' ? '#fde047' : '#f8fafc';
-        ctx.fillText(label, px + 13, py + 4);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(placement.x, placement.y, placement.width, placement.height);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(placement.x, placement.y, placement.width, placement.height);
+
+        ctx.fillStyle = facility.status === 'ACCESS_COMPROMISED_ISOLATED' ? '#fde047' : '#f8fafc';
+        ctx.fillText(facility.label, placement.x + 3, placement.y + 10, placement.width - 6);
       }
     }
 

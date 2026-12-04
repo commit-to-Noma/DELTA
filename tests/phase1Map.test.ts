@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs'; import * as path from 'path';
-import { computeMapLayout, identityViewport, zoomAtPoint, panBy, screenToGrid, gridToScreen, waterColorForDepth, flowArrowForGradient, clampZoom } from '../src/simulation/mapViewport';
+import { computeMapLayout, identityViewport, zoomAtPoint, panBy, screenToGrid, gridToScreen, waterColorForDepth, flowArrowForGradient, clampZoom, placeMapLabels } from '../src/simulation/mapViewport';
+import { loadBostonCatchment } from '../src/data/catchmentLoader';
 const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 const L = computeMapLayout(800, 600, 64);
 
@@ -24,6 +25,77 @@ describe('Phase 1 map viewport inverse mapping', () => {
     expect(screenToGrid(s.x, s.y, L, v, 64, 64)).toMatchObject({ row: 17, col: 26 });
   });
 });
+describe('Map facility label layout', () => {
+  it('keeps all five Longwood facility labels inside the canvas without collisions', () => {
+    const dataset = loadBostonCatchment();
+    const { nx } = dataset.metadata.grid;
+    const layout = computeMapLayout(480, 380, nx);
+    const labels = dataset.criticalFacilities.map((facility) => {
+      const [row, col] = facility.gridCell;
+      const point = gridToScreen(row, col, layout, identityViewport());
+      const text = ({
+        'FAC-01-BWH': "Brigham & Women's",
+        'FAC-02-BCH': "Boston Children's",
+        'FAC-03-BIDMC-W': 'BIDMC West',
+        'FAC-04-BIDMC-E': 'BIDMC East',
+        'FAC-05-DFCI': 'Dana-Farber'
+      } as Record<string, string>)[facility.facilityId];
+      return { id: facility.facilityId, ...point, width: text.length * 6 + 6, height: 14 };
+    });
+    const bounds = { left: 4, top: 4, right: 476, bottom: 376 };
+    const placements = placeMapLabels(labels, bounds);
+
+    expect(placements).toHaveLength(5);
+    for (const placement of placements) {
+      expect(placement.x).toBeGreaterThanOrEqual(bounds.left);
+      expect(placement.y).toBeGreaterThanOrEqual(bounds.top);
+      expect(placement.x + placement.width).toBeLessThanOrEqual(bounds.right);
+      expect(placement.y + placement.height).toBeLessThanOrEqual(bounds.bottom);
+    }
+    for (let i = 0; i < placements.length; i++) {
+      for (let j = i + 1; j < placements.length; j++) {
+        const a = placements[i];
+        const b = placements[j];
+        expect(
+          a.x < b.x + b.width + 3 &&
+          a.x + a.width + 3 > b.x &&
+          a.y < b.y + b.height + 3 &&
+          a.y + a.height + 3 > b.y
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('clamps labels near the map edges and separates crowded placements', () => {
+    const bounds = { left: 4, top: 4, right: 296, bottom: 196 };
+    const placements = placeMapLabels([
+      { id: 'north-west', x: 1, y: 1, width: 110, height: 14 },
+      { id: 'north-east', x: 299, y: 1, width: 110, height: 14 },
+      { id: 'south-west', x: 1, y: 199, width: 110, height: 14 },
+      { id: 'south-east', x: 299, y: 199, width: 110, height: 14 },
+      { id: 'center', x: 150, y: 100, width: 110, height: 14 }
+    ], bounds);
+
+    for (const placement of placements) {
+      expect(placement.x).toBeGreaterThanOrEqual(bounds.left);
+      expect(placement.y).toBeGreaterThanOrEqual(bounds.top);
+      expect(placement.x + placement.width).toBeLessThanOrEqual(bounds.right);
+      expect(placement.y + placement.height).toBeLessThanOrEqual(bounds.bottom);
+    }
+    for (let i = 0; i < placements.length; i++) {
+      for (let j = i + 1; j < placements.length; j++) {
+        const a = placements[i];
+        const b = placements[j];
+        expect(
+          a.x < b.x + b.width + 3 &&
+          a.x + a.width + 3 > b.x &&
+          a.y < b.y + b.height + 3 &&
+          a.y + a.height + 3 > b.y
+        ).toBe(false);
+      }
+    }
+  });
+});
 describe('Phase 1 water + flow + source wiring', () => {
   it('soft depth ramp is translucent and monotonic in alpha', () => {
     expect(waterColorForDepth(0.01)[3]).toBe(0); expect(waterColorForDepth(0.05)[3]).toBeGreaterThan(0);
@@ -40,5 +112,11 @@ describe('Phase 1 water + flow + source wiring', () => {
     const src = read('src/components/shell/views/FloodSimulationView.tsx');
     expect(src).toContain('▶ Run Simulation'); expect(src).toContain('⏸ Pause'); expect(src).toContain('>1×<'); expect(src).toContain('>5×<'); expect(src).toContain('>20×<');
     expect(src.indexOf('▶ Run Simulation')).toBeLessThan(src.indexOf('<GeographicSimulationCanvas')); expect(src).toContain('hudRef'); expect(src).toContain('MapLegend');
+  });
+  it('Flow Vectors starts enabled without overriding a later user toggle', () => {
+    const context = read('src/context/IncidentWorkspaceContext.tsx');
+    const shell = read('src/components/shell/AppShell.tsx');
+    expect(context).toContain('vectors: true');
+    expect(shell).not.toContain("if (activeStage === 'simulation' && !canvasLayers.vectors)");
   });
 });

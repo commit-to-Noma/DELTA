@@ -6,6 +6,9 @@
  */
 export interface ViewportTransform { zoom: number; panX: number; panY: number }
 export interface MapLayout { width: number; height: number; originX: number; originY: number; displaySize: number; cellSize: number }
+export interface MapLabelRequest { id: string; x: number; y: number; width: number; height: number }
+export interface MapLabelBounds { left: number; top: number; right: number; bottom: number }
+export interface MapLabelPlacement extends MapLabelRequest {}
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 export const identityViewport = (): ViewportTransform => ({ zoom: 1, panX: 0, panY: 0 });
@@ -40,6 +43,86 @@ export function screenToGrid(clientX: number, clientY: number, layout: MapLayout
 export function gridToScreen(row: number, col: number, layout: MapLayout, v: ViewportTransform) {
   const o = viewOrigin(layout, v); const cs = viewCellSize(layout, v);
   return { x: o.x + (col + 0.5) * cs, y: o.y + (row + 0.5) * cs };
+}
+
+export function placeMapLabels(
+  requests: MapLabelRequest[],
+  bounds: MapLabelBounds,
+  gap = 3
+): MapLabelPlacement[] {
+  const directions = [
+    { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 },
+    { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }, { x: -1, y: -1 }
+  ];
+  const placed: MapLabelPlacement[] = [];
+  const boundsWidth = Math.max(0, bounds.right - bounds.left);
+  const boundsHeight = Math.max(0, bounds.bottom - bounds.top);
+
+  const clamp = (request: MapLabelRequest, x: number, y: number): MapLabelPlacement => {
+    const width = Math.min(request.width, boundsWidth);
+    const height = Math.min(request.height, boundsHeight);
+    return {
+      ...request,
+      width,
+      height,
+      x: Math.max(bounds.left, Math.min(x, bounds.right - width)),
+      y: Math.max(bounds.top, Math.min(y, bounds.bottom - height))
+    };
+  };
+  const overlaps = (a: MapLabelPlacement, b: MapLabelPlacement) =>
+    a.x < b.x + b.width + gap &&
+    a.x + a.width + gap > b.x &&
+    a.y < b.y + b.height + gap &&
+    a.y + a.height + gap > b.y;
+
+  for (const request of requests) {
+    const width = Math.min(request.width, boundsWidth);
+    const height = Math.min(request.height, boundsHeight);
+    let placement: MapLabelPlacement | null = null;
+    const maxRing = Math.max(1, Math.ceil(Math.max(boundsWidth, boundsHeight) / Math.max(height + gap, 1)));
+
+    for (let ring = 0; ring < maxRing && !placement; ring++) {
+      const offset = 8 + ring * (height + gap);
+      for (const direction of directions) {
+        const x = direction.x === 0
+          ? request.x - width / 2
+          : request.x + direction.x * offset - (direction.x < 0 ? width : 0);
+        const y = direction.y === 0
+          ? request.y - height / 2
+          : request.y + direction.y * offset - (direction.y < 0 ? height : 0);
+        const candidate = clamp(request, x, y);
+        if (placed.every((other) => !overlaps(candidate, other))) {
+          placement = candidate;
+          break;
+        }
+      }
+    }
+
+    if (!placement) {
+      const stepX = Math.max(width + gap, 1);
+      const stepY = Math.max(height + gap, 1);
+      for (let row = 0; row * stepY + height <= boundsHeight && !placement; row++) {
+        for (let col = 0; col * stepX + width <= boundsWidth; col++) {
+          const candidate = clamp(
+            request,
+            bounds.left + col * stepX,
+            bounds.top + row * stepY
+          );
+          if (placed.every((other) => !overlaps(candidate, other))) {
+            placement = candidate;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!placement) {
+      throw new Error(`Unable to place map label "${request.id}" within the available canvas bounds.`);
+    }
+    placed.push(placement);
+  }
+
+  return placed;
 }
 
 /** Soft translucent hydrological ramp: returns [r,g,b,a] (a 0-255), transparent below 2cm. */

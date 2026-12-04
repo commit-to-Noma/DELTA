@@ -28,11 +28,22 @@ describe('Phase 3: Multi-Scenario Intervention Planner Suite', () => {
 
   it('chunked async evaluation matches synchronous evaluation exactly', async () => {
     const sync = executeMultiScenarioEvaluation(dataset, 300, 30.0);
-    const asyncRes = await executeMultiScenarioEvaluationAsync(dataset, 300, 30.0);
+    const progress: { scenarioIndex: number; overallPercent: number }[] = [];
+    const asyncRes = await executeMultiScenarioEvaluationAsync(
+      dataset,
+      300,
+      30.0,
+      20,
+      ['disruption-brookline-culvert'],
+      undefined,
+      { onProgress: (event) => progress.push(event) }
+    );
     expect(asyncRes.baseline.maxWaterDepthM).toBe(sync.baseline.maxWaterDepthM);
     expect(asyncRes.planGamma.maxWaterDepthM).toBe(sync.planGamma.maxWaterDepthM);
     expect(asyncRes.ranking.recommendedPlanId).toBe(sync.ranking.recommendedPlanId);
     expect(Array.from(asyncRes.baseline.waterDepth)).toEqual(Array.from(sync.baseline.waterDepth));
+    expect(Array.from(new Set(progress.map((event) => event.scenarioIndex)))).toEqual([1, 2, 3, 4]);
+    expect(progress[progress.length - 1].overallPercent).toBe(100);
   });
 
   it('TEST-INTV-01: Verifies physical configurations and parameter definitions for all 3 plans', () => {

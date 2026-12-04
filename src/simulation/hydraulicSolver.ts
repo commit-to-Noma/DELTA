@@ -43,18 +43,53 @@ export interface SimulationState {
   lastMaxVelocity: number;
 }
 
+export interface HydraulicStepPreallocation {
+  h: Float64Array;
+  Qx: Float64Array;
+  Qy: Float64Array;
+  cellOutflowDemand: Float64Array;
+  alpha: Float64Array;
+  drainageCellIndices: Int32Array;
+  drainageCapacities: Float64Array;
+  drainageBlockageRatios: Float64Array;
+  drainageInletIds: (string | undefined)[];
+  openBoundaryIndices: Int32Array;
+  openBoundaryWidths: Float64Array;
+}
+
 export interface StepOptions {
   dtMacroSeconds: number; // Duration of macro step (e.g. 1.0 or 2.0 s)
   rainfallRateMmPerHour: number; // Uniform or spatially-averaged rainfall
   // Screening solves may relax the 0.5 s precision cap; CFL/diffusion limits still govern stability.
   maxSubStepSeconds?: number;
   // Optional pre-allocated arrays for performance optimization
-  prealloc?: {
-    h?: Float64Array;
-    Qx?: Float64Array;
-    Qy?: Float64Array;
-    cellOutflowDemand?: Float64Array;
-    alpha?: Float64Array;
+  prealloc?: Partial<HydraulicStepPreallocation>;
+}
+
+export function createHydraulicStepPreallocation(config: HydraulicGridConfig): HydraulicStepPreallocation {
+  const { nx, ny, dx } = config;
+  const dy = config.dy ?? dx;
+  const drainageByCell = new Map<number, DrainageInlet>();
+  for (const inlet of config.drainageInlets || []) drainageByCell.set(inlet.index, inlet);
+  const drainageInlets = Array.from(drainageByCell.values());
+  const openBoundaryIndices = Array.from(new Set(config.openBoundaryIndices || []));
+
+  return {
+    h: new Float64Array(nx * ny),
+    Qx: new Float64Array((nx - 1) * ny),
+    Qy: new Float64Array(nx * (ny - 1)),
+    cellOutflowDemand: new Float64Array(nx * ny),
+    alpha: new Float64Array(nx * ny),
+    drainageCellIndices: Int32Array.from(drainageInlets, (inlet) => inlet.index),
+    drainageCapacities: Float64Array.from(drainageInlets, (inlet) => inlet.capacityM3PerSec),
+    drainageBlockageRatios: Float64Array.from(drainageInlets, (inlet) => inlet.blockageRatio),
+    drainageInletIds: drainageInlets.map((inlet) => inlet.inletId),
+    openBoundaryIndices: Int32Array.from(openBoundaryIndices),
+    openBoundaryWidths: Float64Array.from(openBoundaryIndices, (cellIndex) => {
+      const row = Math.floor(cellIndex / nx);
+      const col = cellIndex % nx;
+      return row === 0 || row === ny - 1 ? dx : col === 0 || col === nx - 1 ? dy : dx;
+    })
   };
 }
 
@@ -138,6 +173,9 @@ export function stepHydraulics(
   const depthEpsilon = 1e-5; // minimum depth for flow conveyance (0.01 mm)
 
   const z = config.elevation;
+  const rainIntensityMPerSec = options.rainfallRateMmPerHour / 3.6e6;
+  const maxSubStepSeconds = options.maxSubStepSeconds ?? 0.5;
+  const infilRate = config.infiltrationRate;
 
   // Use pre-allocated arrays when provided for performance optimization
   const h = options.prealloc?.h ? options.prealloc.h : new Float64Array(waterDepth);
@@ -162,14 +200,28 @@ export function stepHydraulics(
   const cellOutflowDemand = options.prealloc?.cellOutflowDemand || new Float64Array(numCells);
   if (!options.prealloc?.cellOutflowDemand) cellOutflowDemand.fill(0);
 
-  // Set of open boundary indices for quick lookup (reused for performance)
-  const openBoundariesSet = new Set(config.openBoundaryIndices || []);
-
-  // Drainage inlet lookup (reused for performance)
-  const drainageMap = new Map<number, DrainageInlet>();
-  for (const d of config.drainageInlets || []) {
-    drainageMap.set(d.index, d);
-  }
+  const needsDrainageFallback = !options.prealloc?.drainageCellIndices ||
+    !options.prealloc?.drainageCapacities ||
+    !options.prealloc?.drainageBlockageRatios ||
+    !options.prealloc?.drainageInletIds;
+  const drainageFallback = needsDrainageFallback
+    ? Array.from(new Map((config.drainageInlets || []).map((inlet) => [inlet.index, inlet])).values())
+    : [];
+  const drainageCellIndices = options.prealloc?.drainageCellIndices ??
+    Int32Array.from(drainageFallback, (inlet) => inlet.index);
+  const drainageCapacities = options.prealloc?.drainageCapacities ??
+    Float64Array.from(drainageFallback, (inlet) => inlet.capacityM3PerSec);
+  const drainageBlockageRatios = options.prealloc?.drainageBlockageRatios ??
+    Float64Array.from(drainageFallback, (inlet) => inlet.blockageRatio);
+  const drainageInletIds = options.prealloc?.drainageInletIds ??
+    drainageFallback.map((inlet) => inlet.inletId);
+  const drainageCount = drainageCellIndices.length;
+  const boundaryIndices = options.prealloc?.openBoundaryIndices ?? Int32Array.from(new Set(config.openBoundaryIndices || []));
+  const boundaryWidths = options.prealloc?.openBoundaryWidths ?? Float64Array.from(boundaryIndices, (cellIndex) => {
+    const row = Math.floor(cellIndex / nx);
+    const col = cellIndex % nx;
+    return row === 0 || row === ny - 1 ? dx : col === 0 || col === nx - 1 ? dy : dx;
+  });
 
   // Scale factor alpha
   const alpha = options.prealloc?.alpha || new Float64Array(numCells);
@@ -192,6 +244,7 @@ export function stepHydraulics(
     for (let c = 0; c < numCells; c++) {
       const depth = h[c];
       if (depth > maxDepth) maxDepth = depth;
+      cellOutflowDemand[c] = 0;
     }
 
     // Estimate diffusion coefficient from max depth
@@ -206,7 +259,7 @@ export function stepHydraulics(
     const dtAdvective = (0.5 * Math.min(dx, dy)) / (waveSpeed + 1.0);
 
     // Limit maximum sub-step for precision; prevent sub-step from exceeding dtRemaining
-    let dtSub = Math.min(dtRemaining, options.maxSubStepSeconds ?? 0.5, dtDiffusive, dtAdvective);
+    let dtSub = Math.min(dtRemaining, maxSubStepSeconds, dtDiffusive, dtAdvective);
     if (dtSub < 0.01 && dtRemaining >= 0.01) {
       dtSub = 0.01; // Floor to prevent infinite stalls, but never exceed dtRemaining
     } else if (dtSub > dtRemaining) {
@@ -214,7 +267,6 @@ export function stepHydraulics(
     }
 
     // 2. Rainfall input (m3/s converted into cell addition)
-    const rainIntensityMPerSec = options.rainfallRateMmPerHour / (3.6e6);
     if (rainIntensityMPerSec > 0) {
       const rainVolPerCell = rainIntensityMPerSec * cellArea * dtSub;
       for (let c = 0; c < numCells; c++) {
@@ -223,85 +275,53 @@ export function stepHydraulics(
       cumRain += rainVolPerCell * numCells;
     }
 
-    // 3. Clear face fluxes and cell demands
-    Qx.fill(0);
-    Qy.fill(0);
-    cellOutflowDemand.fill(0);
-
-    // 4. Pass 1: Compute unconstrained fluxes across Horizontal X-Faces
+    // 4. Pass 1: Compute unconstrained face fluxes and donor-cell demands.
     for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx - 1; i++) {
+      for (let i = 0; i < nx; i++) {
         const c1 = j * nx + i;
-        const c2 = c1 + 1;
-        const faceIdx = j * (nx - 1) + i;
+        const eta1 = z[c1] + h[c1];
 
-        const h1 = h[c1];
-        const h2 = h[c2];
-        const eta1 = z[c1] + h1;
-        const eta2 = z[c2] + h2;
-
-        const deltaEta = eta1 - eta2;
-        if (Math.abs(deltaEta) > 1e-6) {
-          // Flow conveyed across the higher ground threshold
-          const flowThreshold = Math.max(z[c1], z[c2]);
-          const flowHead = Math.max(eta1, eta2);
-          const hFlow = Math.max(0, flowHead - flowThreshold);
-
-          if (hFlow > depthEpsilon) {
-            const slope = Math.abs(deltaEta) / dx;
-            const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
-            if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
-
-            // An x-face spans the cell height.
-            const qMagnitude = velocity * dy * hFlow;
-
-            if (deltaEta > 0) {
-              // Flow from c1 -> c2 (+x)
-              Qx[faceIdx] = qMagnitude;
-              cellOutflowDemand[c1] += qMagnitude * dtSub;
-            } else {
-              // Flow from c2 -> c1 (-x)
-              Qx[faceIdx] = -qMagnitude;
-              cellOutflowDemand[c2] += qMagnitude * dtSub;
+        if (i < nx - 1) {
+          const c2 = c1 + 1;
+          const faceIdx = j * (nx - 1) + i;
+          const deltaEta = eta1 - (z[c2] + h[c2]);
+          Qx[faceIdx] = 0;
+          if (Math.abs(deltaEta) > 1e-6) {
+            const hFlow = Math.max(0, Math.max(eta1, z[c2] + h[c2]) - Math.max(z[c1], z[c2]));
+            if (hFlow > depthEpsilon) {
+              const slope = Math.abs(deltaEta) / dx;
+              const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
+              if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
+              const qMagnitude = velocity * dy * hFlow;
+              if (deltaEta > 0) {
+                Qx[faceIdx] = qMagnitude;
+                cellOutflowDemand[c1] += qMagnitude * dtSub;
+              } else {
+                Qx[faceIdx] = -qMagnitude;
+                cellOutflowDemand[c2] += qMagnitude * dtSub;
+              }
             }
           }
         }
-      }
-    }
-
-    // 5. Pass 1: Compute unconstrained fluxes across Vertical Y-Faces
-    for (let j = 0; j < ny - 1; j++) {
-      for (let i = 0; i < nx; i++) {
-        const c1 = j * nx + i;
-        const c2 = c1 + nx;
-        const faceIdx = j * nx + i;
-
-        const h1 = h[c1];
-        const h2 = h[c2];
-        const eta1 = z[c1] + h1;
-        const eta2 = z[c2] + h2;
-
-        const deltaEta = eta1 - eta2;
-        if (Math.abs(deltaEta) > 1e-6) {
-          const flowThreshold = Math.max(z[c1], z[c2]);
-          const flowHead = Math.max(eta1, eta2);
-          const hFlow = Math.max(0, flowHead - flowThreshold);
-
-          if (hFlow > depthEpsilon) {
-            const slope = Math.abs(deltaEta) / dy;
-            const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
-            if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
-
-            const qMagnitude = velocity * dx * hFlow;
-
-            if (deltaEta > 0) {
-              // Flow from c1 -> c2 (+y)
-              Qy[faceIdx] = qMagnitude;
-              cellOutflowDemand[c1] += qMagnitude * dtSub;
-            } else {
-              // Flow from c2 -> c1 (-y)
-              Qy[faceIdx] = -qMagnitude;
-              cellOutflowDemand[c2] += qMagnitude * dtSub;
+        if (j < ny - 1) {
+          const c2 = c1 + nx;
+          const faceIdx = c1;
+          const deltaEta = eta1 - (z[c2] + h[c2]);
+          Qy[faceIdx] = 0;
+          if (Math.abs(deltaEta) > 1e-6) {
+            const hFlow = Math.max(0, Math.max(eta1, z[c2] + h[c2]) - Math.max(z[c1], z[c2]));
+            if (hFlow > depthEpsilon) {
+              const slope = Math.abs(deltaEta) / dy;
+              const velocity = (1 / manningN) * Math.pow(hFlow, 2 / 3) * Math.sqrt(slope);
+              if (velocity > maxObservedVelocity) maxObservedVelocity = velocity;
+              const qMagnitude = velocity * dx * hFlow;
+              if (deltaEta > 0) {
+                Qy[faceIdx] = qMagnitude;
+                cellOutflowDemand[c1] += qMagnitude * dtSub;
+              } else {
+                Qy[faceIdx] = -qMagnitude;
+                cellOutflowDemand[c2] += qMagnitude * dtSub;
+              }
             }
           }
         }
@@ -310,7 +330,6 @@ export function stepHydraulics(
 
     // 6. Pass 2: Calculate donor cell limiting factor (strictly guarantees h >= 0)
     // Scale factor alpha in [0, 1]
-    const alpha = new Float64Array(numCells);
     for (let c = 0; c < numCells; c++) {
       const availableVol = h[c] * cellArea;
       const demand = cellOutflowDemand[c];
@@ -362,27 +381,30 @@ export function stepHydraulics(
     }
 
     // 8. Drainage inlets removal
-    if (drainageMap.size > 0) {
-      for (const [cellIdx, inlet] of drainageMap.entries()) {
+    if (drainageCount > 0) {
+      for (let i = 0; i < drainageCount; i++) {
+        const cellIdx = drainageCellIndices[i];
+        const capacity = drainageCapacities[i];
+        const blockageRatio = drainageBlockageRatios[i];
+        const inletId = drainageInletIds[i];
         const cellVol = h[cellIdx] * cellArea;
-        if (cellVol > 0 && inlet.blockageRatio < 1.0) {
-          const effectiveCap = inlet.capacityM3PerSec * (1.0 - inlet.blockageRatio);
+        if (cellVol > 0 && blockageRatio < 1.0) {
+          const effectiveCap = capacity * (1.0 - blockageRatio);
           const maxDrainVol = effectiveCap * dtSub;
           const drainVol = Math.min(cellVol, maxDrainVol);
 
           h[cellIdx] -= drainVol / cellArea;
           cumDrain += drainVol;
 
-          const key = inlet.inletId || `inlet_${cellIdx}`;
+          const key = inletId || `inlet_${cellIdx}`;
           drainageByInletId[key] = (drainageByInletId[key] || 0) + drainVol;
         }
       }
     }
 
-    // 9. Infiltration removal
-    const infilRate = config.infiltrationRate;
-    if (infilRate) {
-      for (let c = 0; c < numCells; c++) {
+    // 9. Infiltration removal and non-negative depth guard.
+    for (let c = 0; c < numCells; c++) {
+      if (infilRate) {
         const rateMPerSec = infilRate[c];
         if (rateMPerSec > 0 && h[c] > 0) {
           const potentialVol = rateMPerSec * cellArea * dtSub;
@@ -393,39 +415,25 @@ export function stepHydraulics(
           cumInfil += infilVol;
         }
       }
-    }
-
-    // 10. Open Boundary discharges
-    if (openBoundariesSet.size > 0) {
-      for (const c of openBoundariesSet) {
-        if (h[c] > depthEpsilon) {
-          // Free weir-type discharge over boundary
-          const slopeOut = 0.01;
-          const vOut = (1 / manningN) * Math.pow(h[c], 2 / 3) * Math.sqrt(slopeOut);
-          const row = Math.floor(c / nx);
-          const col = c % nx;
-          const boundaryWidth = row === 0 || row === ny - 1
-            ? dx
-            : col === 0 || col === nx - 1
-              ? dy
-              : dx;
-          const qOut = vOut * boundaryWidth * h[c];
-          const maxOutVol = h[c] * cellArea;
-          const outVol = Math.min(maxOutVol, qOut * dtSub);
-
-          h[c] -= outVol / cellArea;
-          cumOutfall += outVol;
+      if (h[c] < 0) {
+        if (h[c] > -1e-12) {
+          h[c] = 0;
+        } else {
+          throw new Error(`Numerical error: Negative depth ${h[c]} at cell ${c}`);
         }
       }
     }
 
-    // Sanity assertion: Ensure no cell has negative depth
-    for (let c = 0; c < numCells; c++) {
-      if (h[c] < 0) {
-        if (h[c] > -1e-12) {
-          h[c] = 0; // Floating point rounding clean-up
-        } else {
-          throw new Error(`Numerical error: Negative depth ${h[c]} at cell ${c}`);
+    // 10. Open Boundary discharges
+    if (boundaryIndices.length > 0) {
+      for (let i = 0; i < boundaryIndices.length; i++) {
+        const c = boundaryIndices[i];
+        if (h[c] > depthEpsilon) {
+          const vOut = (1 / manningN) * Math.pow(h[c], 2 / 3) * Math.sqrt(0.01);
+          const qOut = vOut * boundaryWidths[i] * h[c];
+          const outVol = Math.min(h[c] * cellArea, qOut * dtSub);
+          h[c] -= outVol / cellArea;
+          cumOutfall += outVol;
         }
       }
     }
