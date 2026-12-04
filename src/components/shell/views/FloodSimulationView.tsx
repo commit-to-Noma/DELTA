@@ -59,7 +59,8 @@ import {
   CustomCatchmentPreset,
   CustomSandboxResult,
   executeCustomSandboxAsync,
-  parseCustomCatchmentPreset
+  parseCustomCatchmentPreset,
+  computeOptimalSandboxPlacements
 } from '../../../simulation/customSandbox';
 
 export const FloodSimulationView: React.FC = () => {
@@ -98,6 +99,7 @@ export const FloodSimulationView: React.FC = () => {
   const [customPresetError, setCustomPresetError] = useState<string | null>(null);
   const [customPresetResult, setCustomPresetResult] = useState<CustomSandboxResult | null>(null);
   const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
+  const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
 
   const { nx, ny } = dataset.metadata.grid;
   const planBeta = evaluationResult?.differentials?.['plan-beta'];
@@ -163,6 +165,42 @@ export const FloodSimulationView: React.FC = () => {
     setCustomPresetError(null);
     setSandboxEnabled(false);
     clearCustomActions();
+  };
+
+  const handleAutoSuggest = async () => {
+    if (isAutoSuggesting) return;
+    
+    setIsAutoSuggesting(true);
+    try {
+      // Get the current water depth based on the current simulation state
+      const currentWaterDepth = stageMode === 'disruption-analysis'
+        ? disruptionComparison?.disrupted.waterDepth ?? new Float64Array(nx * ny)
+        : simState.waterDepth;
+      
+      // Compute optimal placements
+      const optimalPlacements = computeOptimalSandboxPlacements(
+        dataset,
+        currentWaterDepth,
+        activeDisruptions
+      );
+      
+      // Clear existing custom actions
+      clearCustomActions();
+      
+      // Add the suggested placements
+      for (const placement of optimalPlacements) {
+        addCustomAction(placement);
+      }
+      
+      // Enable sandbox mode if not already enabled
+      if (!sandboxEnabled) {
+        setSandboxEnabled(true);
+      }
+    } catch (error) {
+      console.error('Auto-suggest failed:', error);
+    } finally {
+      setIsAutoSuggesting(false);
+    }
   };
 
   // Simulation sub-mode: spatial disruption analysis vs. live step-by-step progression
@@ -424,6 +462,20 @@ export const FloodSimulationView: React.FC = () => {
           >
             <Save className="w-3.5 h-3.5 text-storm-400" />
             <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAutoSuggest}
+            disabled={isAutoSuggesting}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors ${
+              isAutoSuggesting
+                ? 'bg-onyx-800 text-storm-500 cursor-not-allowed'
+                : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+            <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
           </button>
 
           <button

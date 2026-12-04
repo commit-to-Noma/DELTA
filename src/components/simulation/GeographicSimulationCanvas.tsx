@@ -85,7 +85,7 @@ export interface CanvasLayerVisibility {
   adversePonding?: boolean;
 }
 
-export interface GeographicSimulationCanvasProps {
+interface GeographicSimulationCanvasProps {
   className?: string;
   dataset: BostonCatchmentDataset;
   waterDepth: Float64Array; // length 4096
@@ -98,6 +98,8 @@ export interface GeographicSimulationCanvasProps {
   stagedWorkOrders?: OperationalWorkOrder[];
   customActions?: { id: string; row: number; col: number; type: string }[];
   activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | null;
+  // For pulse animations when placing custom actions
+  pulseAnimations?: { id: string; timestamp: number }[];
   selectedWorkOrderId?: string | null;
   onCellHover?: (info: CellHoverInfo | null) => void;
   onCellClick?: (info: CellHoverInfo) => void;
@@ -122,6 +124,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   stagedWorkOrders = [],
   customActions = [],
   activePlanId = null,
+  pulseAnimations = [],
   selectedWorkOrderId = null,
   onCellHover,
   onCellClick,
@@ -942,12 +945,132 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       }
     }
 
+    // Render Custom Actions with Vector Icons and Pulse Animations
     if (customActions.length > 0) {
+      const currentTime = Date.now();
+      
       for (const a of customActions) {
-        const px = originX + (a.col + 0.5) * cellSize; const py = originY + (a.row + 0.5) * cellSize;
+        const px = originX + (a.col + 0.5) * cellSize;
+        const py = originY + (a.row + 0.5) * cellSize;
+        
+        // Get color based on action type
         const color = a.type === 'PUMP' ? '#22d3ee' : a.type === 'BARRIER' ? '#f97316' : '#ef4444';
-        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, cellSize * 1.7, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = color; ctx.font = 'bold 8px monospace'; ctx.fillText(a.type, px - 14, py - cellSize * 1.9); ctx.restore();
+        
+        // Check if there's a pulse animation for this action
+        const pulseAnim = pulseAnimations?.find((p: { id: string }) => p.id === a.id);
+        
+        // Draw pulse rings if animation is active (within 1 second of placement)
+        if (pulseAnim) {
+          const elapsed = currentTime - pulseAnim.timestamp;
+          if (elapsed < 1000) {
+            // Calculate animation progress (0 to 1)
+            const progress = elapsed / 1000;
+            
+            // Draw up to 3 staggered pulse rings
+            for (let i = 0; i < 3; i++) {
+              const ringProgress = Math.max(0, Math.min(1, (progress - i * 0.1) / 0.3));
+              if (ringProgress > 0 && ringProgress <= 1) {
+                const radius = cellSize * 1.7 + ringProgress * cellSize * 2;
+                const alpha = 1 - ringProgress;
+                
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2 * (1 - ringProgress);
+                ctx.globalAlpha = alpha;
+                ctx.beginPath();
+                ctx.arc(px, py, radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          }
+        }
+        
+        // Draw vector icon based on action type
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2;
+        
+        if (a.type === 'PUMP') {
+          // Circular impeller / extraction ring mark
+          ctx.beginPath();
+          ctx.arc(px, py, cellSize * 0.8, 0, Math.PI * 2);
+          ctx.stroke();
+          
+          // Inner extraction symbol
+          ctx.beginPath();
+          ctx.arc(px, py, cellSize * 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+          
+          // Arrows indicating extraction
+          for (let i = 0; i < 4; i++) {
+            const angle = (i * Math.PI) / 2;
+            const startX = px + Math.cos(angle) * cellSize * 0.5;
+            const startY = py + Math.sin(angle) * cellSize * 0.5;
+            const endX = px + Math.cos(angle) * cellSize * 1.1;
+            const endY = py + Math.sin(angle) * cellSize * 1.1;
+            
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            
+            // Arrowhead
+            const arrowAngle = Math.atan2(endY - startY, endX - startX);
+            ctx.lineTo(
+              endX - Math.cos(arrowAngle - Math.PI / 6) * cellSize * 0.3,
+              endY - Math.sin(arrowAngle - Math.PI / 6) * cellSize * 0.3
+            );
+            ctx.moveTo(endX, endY);
+            ctx.lineTo(
+              endX - Math.cos(arrowAngle + Math.PI / 6) * cellSize * 0.3,
+              endY - Math.sin(arrowAngle + Math.PI / 6) * cellSize * 0.3
+            );
+            ctx.stroke();
+          }
+        } else if (a.type === 'BARRIER') {
+          // Stacked chevron/trapezoid barricade mark
+          const height = cellSize * 1.2;
+          const width = cellSize * 1.6;
+          
+          // Draw 3 stacked chevrons
+          for (let i = 0; i < 3; i++) {
+            const offsetY = (i - 1) * (height / 3);
+            
+            ctx.beginPath();
+            ctx.moveTo(px - width / 2, py - height / 2 + offsetY);
+            ctx.lineTo(px, py - height / 4 + offsetY);
+            ctx.lineTo(px + width / 2, py - height / 2 + offsetY);
+            ctx.lineTo(px + width / 2, py + height / 2 + offsetY);
+            ctx.lineTo(px, py + height / 4 + offsetY);
+            ctx.lineTo(px - width / 2, py + height / 2 + offsetY);
+            ctx.closePath();
+            ctx.stroke();
+          }
+        } else if (a.type === 'BLOCKAGE') {
+          // High-pressure directional clearance mark
+          const size = cellSize * 1.2;
+          
+          // Diamond shape
+          ctx.beginPath();
+          ctx.moveTo(px, py - size / 2);
+          ctx.lineTo(px + size / 2, py);
+          ctx.lineTo(px, py + size / 2);
+          ctx.lineTo(px - size / 2, py);
+          ctx.closePath();
+          ctx.stroke();
+          
+          // Inner directional arrows
+          ctx.beginPath();
+          ctx.moveTo(px - size / 3, py);
+          ctx.lineTo(px + size / 3, py);
+          ctx.moveTo(px + size / 3 - 3, py - 3);
+          ctx.lineTo(px + size / 3, py);
+          ctx.lineTo(px + size / 3 - 3, py + 3);
+          ctx.stroke();
+        }
+        
+        ctx.restore();
       }
     }
 
