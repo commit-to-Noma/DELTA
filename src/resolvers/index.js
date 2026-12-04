@@ -778,7 +778,7 @@ export async function handler(event, context, dependencies = {}) {
       if (scope.error) return scope.error;
       
       // Extract parameters from payload
-      const { rainfallScale = 1.0, blockagePercentage = 0 } = payload.parameters || {};
+      const { rainfallScale, blockagePercentage } = payload.parameters || payload;
       
       // Validate parameters
       if (typeof rainfallScale !== 'number' || rainfallScale < 0.1 || rainfallScale > 5.0) {

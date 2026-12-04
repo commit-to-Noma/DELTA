@@ -273,6 +273,20 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(result2.success).toBe(true);
     expect(result2.results.rainfallScale).toBe(1.5);
     expect(result2.results.blockagePercentage).toBe(25);
+
+    const rovoResult = await handler({
+      action: { key: 'simulate-what-if' },
+      projectKey: 'DEMO',
+      rainfallScale: 1.5,
+      blockagePercentage: 70
+    }, {}, {
+      asUserClient: { async requestJira() { return { ok: true, status: 200 }; } }
+    });
+
+    expect(rovoResult.success).toBe(true);
+    expect(rovoResult.parameters).toEqual({ rainfallScale: 1.5, blockagePercentage: 70 });
+    expect(rovoResult.results.rainfallScale).toBe(1.5);
+    expect(rovoResult.results.blockagePercentage).toBe(70);
   });
 
   it('TEST-ROVO-10: MCP skill documentation in mcp/SKILL.md defines Truth Gate and human approval boundaries', () => {
