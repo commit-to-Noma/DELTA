@@ -338,7 +338,7 @@ export const FloodSimulationView: React.FC = () => {
   const currentLiveRate = hud.rate;
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div className="flex flex-col gap-3 h-full font-sans">
       <StageIntro subtitle="Pick a storm and tick any blocked drains — the map shows where the water goes. Try the sandbox to test your own pumps and barriers." />
       <HydraulicPayoffCard
         planName="Plan Beta"

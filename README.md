@@ -11,7 +11,7 @@ Install on your site (production): [Install DELTA for Jira](https://developer.at
 
 **2. Test the Core Workflow:**
 1. Open **DELTA Engine** in any Jira project → **02 Simulation** → **▶ Run Simulation** → **Save Snapshot**. 
-2. **04 Decision** → **Approve Decision** (tick *Publish audit page to Confluence*, leave Space Key blank) → **05 Work Orders** → **DISPATCH LIVE JIRA ISSUE** and open the real ticket.
+2. **02 Decide** → **Approve Decision** (tick *Publish audit page to Confluence*, leave Space Key blank) → **03 Dispatch** → **DISPATCH LIVE JIRA ISSUE** and open the real ticket.
 3. In **Rovo Chat** ask *DELTA Hydraulic Advisor*: "What is the current flood simulation status?"
 
 **3. Enable Advanced Features:**

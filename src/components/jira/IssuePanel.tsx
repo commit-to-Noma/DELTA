@@ -236,21 +236,21 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
     : null;
 
   return (
-    <div className="bg-onyx-950 text-storm-100 border border-onyx-800 rounded-lg p-4 font-mono text-xs space-y-4 shadow-tactical">
+    <div className="bg-white text-gray-900 border border-gray-200 rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm">
       {/* Top Banner / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-onyx-800 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded bg-safety-muted text-safety-orange border border-safety-orange/40">
-            <Waves className="w-4 h-4 text-safety-orange" />
+          <div className="p-1.5 rounded bg-orange-50 text-orange-600 border border-orange-200">
+            <Waves className="w-4 h-4 text-orange-600" />
           </div>
           <div>
-            <div className="font-bold text-sm tracking-wide text-storm-100 flex items-center gap-2">
+            <div className="font-bold text-sm tracking-wide text-gray-900 flex items-center gap-2">
               <span>DELTA HYDRAULIC DECISION CONTEXT</span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-onyx-900 border border-onyx-700 text-storm-300">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
                 {issueKey}
               </span>
             </div>
-            <div className="text-[10px] text-storm-400 font-mono">
+            <div className="text-[10px] text-gray-500 font-sans">
               2D Diffusive-Wave Hydrodynamic Screening Ledger
             </div>
           </div>
@@ -260,7 +260,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           <button
             onClick={() => fetchLinkedDecision(issueKey)}
             disabled={isLoading}
-            className="px-2.5 py-1 rounded bg-onyx-900 hover:bg-onyx-850 text-storm-300 border border-onyx-700 flex items-center gap-1 transition-colors text-[11px]"
+            className="px-2.5 py-1 rounded bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1 transition-colors text-[11px]"
             title="Refresh decision context"
           >
             <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
@@ -270,7 +270,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           {onOpenFullApp && (
             <button
               onClick={onOpenFullApp}
-              className="px-2.5 py-1 rounded bg-onyx-900 hover:bg-onyx-850 text-safety-orange border border-safety-orange/40 flex items-center gap-1 transition-colors text-[11px] font-bold"
+              className="px-2.5 py-1 rounded bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 transition-colors text-[11px] font-bold"
             >
               <span>DELTA ENGINE</span>
               <ExternalLink className="w-3 h-3" />
@@ -281,7 +281,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
       {/* Status Messages */}
       {errorMessage && (
-        <div className="p-3 rounded bg-red-950/80 border border-red-800 text-red-300 flex items-start gap-2">
+        <div className="p-3 rounded bg-red-50 border border-red-200 text-red-700 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">OPERATION REJECTED:</div>
@@ -291,8 +291,8 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
       )}
 
       {successMessage && (
-        <div className="p-3 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+        <div className="p-3 rounded bg-green-50 border border-green-200 text-green-700 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-green-600" />
           <span>{successMessage}</span>
         </div>
       )}
@@ -309,119 +309,119 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           emptyMessage="This decision record does not contain a complete baseline and intervention comparison."
         />
       ) : (
-        <div className="rounded-lg border border-cyan-800/60 bg-onyx-900 p-3 text-[11px]" data-testid="flood-impact-snapshot">
-          <div className="mb-2 font-bold uppercase tracking-wider text-white">Live catchment risk summary</div>
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px]" data-testid="flood-impact-snapshot">
+          <div className="mb-2 font-bold uppercase tracking-wider text-gray-800">Live catchment risk summary</div>
           {snapshotRun ? (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <span>Baseline peak depth<br /><strong className="text-cyan-300">{snapshotRun.maxWaterDepthM ?? '—'} m</strong></span>
-              <span>Baseline storage<br /><strong className="text-cyan-300">{Math.round(snapshotRun.currentStorageM3 || 0).toLocaleString()} m³</strong></span>
-              <span>Plan Beta avoided volume<br /><strong className="text-emerald-300">
+              <span>Baseline peak depth<br /><strong className="text-blue-700">{snapshotRun.maxWaterDepthM ?? '—'} m</strong></span>
+              <span>Baseline storage<br /><strong className="text-blue-700">{Math.round(snapshotRun.currentStorageM3 || 0).toLocaleString()} m³</strong></span>
+              <span>Plan Beta avoided volume<br /><strong className="text-green-700">
                 {planBeta?.avoidedSurfaceVolumeM3 != null
                   ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
                   : 'No matching comparison'}
               </strong></span>
             </div>
           ) : (
-            <div className="text-storm-400">
+            <div className="text-gray-500">
               {snapshot?.simulation?.status === 'STALE_RUN'
                 ? 'The saved simulation is stale. Run a fresh Golden Journey to refresh this snapshot.'
                 : snapshotError || 'No stored simulation run yet. Open DELTA Engine and complete the Golden Journey.'}
             </div>
           )}
           {snapshotRun && !snapshotMatchesEvaluation && (
-            <p className="mt-1 text-[10px] text-storm-400">
+            <p className="mt-1 text-[10px] text-gray-500">
               Plan Beta metrics are hidden until the saved storm profile and disruption set match this simulation.
             </p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
-            <span className="text-storm-500">Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
-            {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className="text-safety-orange underline">Open Ops Center</button>}
+            <span className="text-gray-600">Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
+            {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className="text-orange-700 underline">Open Ops Center</button>}
           </div>
         </div>
       )}
 
-      {!issueKey ? <div className="p-3 rounded bg-onyx-900 border border-onyx-700 text-storm-300 text-[11px]">Open this panel from a real Jira issue to load its linked decision.</div> : isLoading ? (
-        <div className="p-6 text-center text-storm-400 space-y-2">
-          <RefreshCw className="w-5 h-5 animate-spin mx-auto text-safety-orange" />
+      {!issueKey ? <div className="p-3 rounded bg-gray-50 border border-gray-200 text-gray-600 text-[11px]">Open this panel from a real Jira issue to load its linked decision.</div> : isLoading ? (
+        <div className="p-6 text-center text-gray-500 space-y-2">
+          <RefreshCw className="w-5 h-5 animate-spin mx-auto text-orange-600" />
           <div>Querying Forge KVS for issue-linked decision records...</div>
         </div>
       ) : linkedDecision ? (
         /* State A: Decision Record Linked */
         <div className="space-y-3.5">
           {/* Card Summary Header */}
-          <div className="p-3 rounded-lg bg-onyx-900 border border-emerald-700/60 space-y-2">
+          <div className="p-3 rounded-lg bg-gray-50 border border-green-200 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-emerald-400 font-bold text-sm">{linkedDecision.decisionId}</span>
-                <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold">
+                <span className="text-green-700 font-bold text-sm">{linkedDecision.decisionId}</span>
+                <span className="px-2 py-0.5 rounded text-[10px] bg-green-100 text-green-700 border border-green-300 font-bold">
                   {linkedDecision.status}
                 </span>
                 {linkedDecision.schemaVersion && (
-                  <span className="px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px]">
+                  <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-300 text-[9px]">
                     v{linkedDecision.schemaVersion}
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-storm-400">
+              <div className="text-[11px] text-gray-500">
                 {linkedDecision.createdAt ? new Date(linkedDecision.createdAt).toLocaleString() : 'Timestamp Recorded'}
               </div>
             </div>
 
-            <div className="font-sans text-sm text-storm-100 font-bold pt-1">
+            <div className="font-sans text-sm text-gray-900 font-bold pt-1">
               {linkedDecision.chosenPlan?.name}
             </div>
 
             {/* Differential Outcomes Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-onyx-800 text-[11px]">
-              <div className="bg-onyx-950 p-2 rounded border border-onyx-800">
-                <span className="text-storm-400 block text-[9px] uppercase">AVOIDED FLOOD VOLUME</span>
-                <span className="text-emerald-400 font-bold">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-gray-200 text-[11px]">
+              <div className="bg-white p-2 rounded border border-gray-200">
+                <span className="text-gray-500 block text-[9px] uppercase">AVOIDED FLOOD VOLUME</span>
+                <span className="text-green-700 font-bold">
                   {avoidedVol !== undefined ? `+${avoidedVol.toLocaleString()} m³` : 'Evaluated'}
                 </span>
               </div>
 
-              <div className="bg-onyx-950 p-2 rounded border border-onyx-800">
-                <span className="text-storm-400 block text-[9px] uppercase">PEAK DEPTH DELTA</span>
-                <span className="text-emerald-400 font-bold">
+              <div className="bg-white p-2 rounded border border-gray-200">
+                <span className="text-gray-500 block text-[9px] uppercase">PEAK DEPTH DELTA</span>
+                <span className="text-green-700 font-bold">
                   {depthDelta !== undefined ? `-${depthDelta.toFixed(3)} m` : 'Evaluated'}
                 </span>
               </div>
 
-              <div className="bg-onyx-950 p-2 rounded border border-onyx-800 col-span-2 sm:col-span-1">
-                <span className="text-storm-400 block text-[9px] uppercase">RESTORED CORRIDORS</span>
-                <span className="text-storm-200 font-bold">
+              <div className="bg-white p-2 rounded border border-gray-200 col-span-2 sm:col-span-1">
+                <span className="text-gray-500 block text-[9px] uppercase">RESTORED CORRIDORS</span>
+                <span className="text-gray-800 font-bold">
                   {protectedRoads && protectedRoads.length > 0 ? `${protectedRoads.length} restored` : 'Maintained'}
                 </span>
               </div>
             </div>
 
             {protectedRoads && protectedRoads.length > 0 && (
-              <div className="text-[10px] text-storm-400 pt-1">
-                <span className="text-storm-500 font-bold">Passable corridors:</span> {protectedRoads.join(', ')}
+              <div className="text-[10px] text-gray-600 pt-1">
+                <span className="text-gray-700 font-bold">Passable corridors:</span> {protectedRoads.join(', ')}
               </div>
             )}
           </div>
 
           {/* Decision + Metrics + Confluence + Dispatch card (Phase 2) */}
           {panelSummary && (
-            <div className="p-3 rounded-lg bg-onyx-900 border border-cyan-800/70 space-y-2" data-testid="panel-dispatch-card" data-panel-state={panelState}>
+            <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 space-y-2" data-testid="panel-dispatch-card" data-panel-state={panelState}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-[11px] uppercase tracking-wider text-storm-100">Decision · {panelSummary.decisionId}</span>
-                <span className="text-[10px] text-storm-400">Signed: {panelSummary.approver}</span>
+                <span className="font-bold text-[11px] uppercase tracking-wider text-gray-800">Decision · {panelSummary.decisionId}</span>
+                <span className="text-[10px] text-gray-500">Signed: {panelSummary.approver}</span>
               </div>
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
                 {confluenceAuditUrl ? (
-                  <a href={confluenceAuditUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold">Confluence audit page</a>
+                  <a href={confluenceAuditUrl} target="_blank" rel="noreferrer" className="text-blue-700 underline font-bold">Confluence audit page</a>
                 ) : (
-                  <span className="text-storm-400">Confluence audit link appears after Publish in Step 2.</span>
+                  <span className="text-gray-500">Confluence audit link appears after Publish in Step 2.</span>
                 )}
                 {linkedWorkOrder ? (
-                  <span className="text-storm-200">Dispatch: <strong>{linkedWorkOrder.workOrderId}</strong> · {linkedWorkOrder.stage.replace(/_/g, ' ')}</span>
+                  <span className="text-gray-800">Dispatch: <strong>{linkedWorkOrder.workOrderId}</strong> · {linkedWorkOrder.stage.replace(/_/g, ' ')}</span>
                 ) : (
-                  <span className="text-storm-400">Dispatch: work order stages after approval.</span>
+                  <span className="text-gray-500">Dispatch: work order stages after approval.</span>
                 )}
                 {onOpenFullApp && (
-                  <button type="button" onClick={onOpenFullApp} className="text-safety-orange underline font-bold">Open Ops Center</button>
+                  <button type="button" onClick={onOpenFullApp} className="text-orange-700 underline font-bold">Open Ops Center</button>
                 )}
               </div>
             </div>
@@ -429,29 +429,29 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
           {/* Human Engineering Rationale Callout */}
           {rationale && (
-            <details className="rounded border border-onyx-800 bg-onyx-900 p-3">
-              <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-safety-orange">
+            <details className="rounded border border-gray-200 bg-gray-50 p-3">
+              <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-wider text-orange-700">
                 Commander rationale
               </summary>
-              <p className="mt-2 font-sans text-xs italic leading-relaxed text-storm-200">"{rationale}"</p>
+              <p className="mt-2 font-sans text-xs italic leading-relaxed text-gray-700">"{rationale}"</p>
             </details>
           )}
 
-          <details className="rounded border border-onyx-800 bg-onyx-900 px-2.5 py-2 text-[10px] text-storm-300">
+          <details className="rounded border border-gray-200 bg-gray-50 px-2.5 py-2 text-[10px] text-gray-700">
             <summary className="cursor-pointer">Approval and scenario provenance</summary>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div>
-                <span className="text-storm-500 block uppercase">Authorizing officer</span>
-                <span className="text-storm-200 font-bold">
+                <span className="text-gray-500 block uppercase">Authorizing officer</span>
+                <span className="text-gray-800 font-bold">
                   {linkedDecision.humanApprover?.displayName || 'Incident Commander'} [{linkedDecision.humanApprover?.role || 'Incident Commander'}]
                 </span>
-                <span className="text-storm-500 block pt-0.5">
+                <span className="text-gray-500 block pt-0.5">
                   Auth: {linkedDecision.humanApprover?.authorizationPolicy || 'Jira Project Role: Incident Commander'}
                 </span>
               </div>
               <div>
-                <span className="text-storm-500 block uppercase">Canonical scenario hash</span>
-                <code className="block break-all pt-0.5 text-purple-300">
+                <span className="text-gray-500 block uppercase">Canonical scenario hash</span>
+                <code className="block break-all pt-0.5 text-purple-700 font-mono">
                   {linkedDecision.scenarioHash || 'sha256:unspecified'}
                 </code>
               </div>
@@ -460,19 +460,19 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
           {/* Staged Operational Work Order (Workstream 4A) */}
           {linkedWorkOrder && (
-            <details className="rounded-lg border border-cyan-800/80 bg-onyx-900" data-testid="staged-work-order-details">
-              <summary className="flex cursor-pointer items-center justify-between border-b border-onyx-800 p-3.5 list-none">
+            <details className="rounded-lg border border-blue-200 bg-blue-50" data-testid="staged-work-order-details">
+              <summary className="flex cursor-pointer items-center justify-between border-b border-gray-200 p-3.5 list-none">
                 <div className="flex items-center gap-2">
-                  <Ticket className="w-4 h-4 text-cyan-400" />
-                  <span className="font-bold text-xs text-storm-100 uppercase tracking-wider">
+                  <Ticket className="w-4 h-4 text-blue-600" />
+                  <span className="font-bold text-xs text-gray-900 uppercase tracking-wider">
                     Work order {linkedWorkOrder.workOrderId}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="px-1.5 py-0.5 rounded bg-red-950/80 border border-red-800 text-red-300 text-[9px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded bg-red-100 border border-red-300 text-red-700 text-[9px] font-bold">
                     {linkedWorkOrder.urgency.replace(/_/g, ' ')}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 text-[9px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded bg-green-100 border border-green-300 text-green-700 text-[9px] font-bold">
                     {linkedWorkOrder.stage.replace(/_/g, ' ')}
                   </span>
                 </div>
@@ -480,32 +480,32 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               <div className="space-y-3 p-3.5">
 
               {/* Provenance Classification Pills */}
-              <div className="flex flex-wrap gap-1.5 text-[9px] font-mono">
-                <span className="px-1.5 py-0.5 rounded bg-purple-950 border border-purple-700 text-purple-300 font-bold">
+              <div className="flex flex-wrap gap-1.5 text-[9px] font-sans">
+                <span className="px-1.5 py-0.5 rounded bg-purple-100 border border-purple-300 text-purple-700 font-bold">
                   LOCATION: {linkedWorkOrder.targetLocation?.locationClassification?.replace(/_/g, ' ') || 'PLANNING ASSUMPTION'}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-amber-950 border border-amber-700 text-amber-300 font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-300 text-yellow-700 font-bold">
                   INGRESS: UNVERIFIED ROUTE
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-700 text-cyan-300 font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-blue-700 font-bold">
                   EVIDENCE: DERIVED (2D SOLVER)
                 </span>
               </div>
 
               {/* Target Site Coordinates */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
-                <div className="bg-onyx-950 p-2 rounded border border-onyx-800">
-                  <span className="text-storm-500 block uppercase">TARGET SITE &amp; RETICLE</span>
-                  <span className="text-storm-200 font-bold block truncate">{linkedWorkOrder.targetLocation.name}</span>
-                  <span className="text-cyan-400 font-mono block">Grid Cell: [{linkedWorkOrder.targetLocation.gridCell[0]}, {linkedWorkOrder.targetLocation.gridCell[1]}]</span>
+                <div className="bg-white p-2 rounded border border-gray-200">
+                  <span className="text-gray-500 block uppercase">TARGET SITE &amp; RETICLE</span>
+                  <span className="text-gray-800 font-bold block truncate">{linkedWorkOrder.targetLocation.name}</span>
+                  <span className="text-blue-600 font-mono block">Grid Cell: [{linkedWorkOrder.targetLocation.gridCell[0]}, {linkedWorkOrder.targetLocation.gridCell[1]}]</span>
                 </div>
 
-                <div className="bg-onyx-950 p-2 rounded border border-onyx-800">
-                  <span className="text-storm-500 block uppercase">GEODETIC / STATE PLANE</span>
-                  <span className="text-storm-200 font-mono block">
+                <div className="bg-white p-2 rounded border border-gray-200">
+                  <span className="text-gray-500 block uppercase">GEODETIC / STATE PLANE</span>
+                  <span className="text-gray-800 font-mono block">
                     {linkedWorkOrder.targetLocation.wgs84.lat.toFixed(5)}°N, {Math.abs(linkedWorkOrder.targetLocation.wgs84.lon).toFixed(5)}°W
                   </span>
-                  <span className="text-purple-300 font-mono block">
+                  <span className="text-purple-700 font-mono block">
                     EPSG:26986: ({linkedWorkOrder.targetLocation.projected.x.toFixed(1)}, {linkedWorkOrder.targetLocation.projected.y.toFixed(1)})
                   </span>
                 </div>
@@ -513,12 +513,12 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
               {/* Adverse Consequence Callout (Plan Alpha) */}
               {linkedWorkOrder.adverseConsequenceAnalysis?.hasAdverseImpact && (
-                <div className="bg-amber-950/40 p-2.5 rounded border border-amber-800/60 text-[10.5px] space-y-1">
-                  <div className="text-amber-300 font-bold uppercase text-[9.5px] flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                <div className="bg-yellow-50 p-2.5 rounded border border-yellow-200 text-[10.5px] space-y-1">
+                  <div className="text-yellow-700 font-bold uppercase text-[9.5px] flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-yellow-600" />
                     <span>LOCALIZED ADVERSE FLOODWATER DEFLECTION WARNING</span>
                   </div>
-                  <p className="text-storm-200 font-sans leading-relaxed">
+                  <p className="text-gray-700 font-sans leading-relaxed">
                     {linkedWorkOrder.adverseConsequenceAnalysis.description}
                   </p>
                 </div>
@@ -526,33 +526,33 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
               {/* Solver Abstraction Disclosure (Plan Gamma / Beta) */}
               {linkedWorkOrder.supportingSimulationEvidence?.solverAbstractionNotice && (
-                <div className="bg-onyx-950 p-2 rounded border border-cyan-900/50 flex items-start gap-1.5 text-[10px] text-cyan-200/90 font-mono">
-                  <Info className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0 mt-0.5" />
+                <div className="bg-gray-50 p-2 rounded border border-blue-200 flex items-start gap-1.5 text-[10px] text-blue-700 font-sans">
+                  <Info className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-cyan-300 uppercase">SOLVER NOTICE:</strong>{' '}
+                    <strong className="text-blue-700 uppercase">SOLVER NOTICE:</strong>{' '}
                     {linkedWorkOrder.supportingSimulationEvidence.solverAbstractionNotice}
                   </div>
                 </div>
               )}
 
               {/* Access Route & Equipment Considerations */}
-              <div className="bg-onyx-950 p-2 rounded border border-onyx-800 text-[10px] space-y-1">
+              <div className="bg-white p-2 rounded border border-gray-200 text-[10px] space-y-1">
                 <div>
-                  <span className="text-storm-500 font-bold uppercase">INGRESS ROUTE: </span>
-                  <span className="text-emerald-300 font-mono">{linkedWorkOrder.targetLocation.accessCorridor}</span>
+                  <span className="text-gray-500 font-bold uppercase">INGRESS ROUTE: </span>
+                  <span className="text-green-700 font-mono">{linkedWorkOrder.targetLocation.accessCorridor}</span>
                 </div>
                 <div>
-                  <span className="text-storm-500 font-bold uppercase">CREW SIZING ESTIMATE: </span>
-                  <span className="text-storm-200">{linkedWorkOrder.crewRequirement}</span>
+                  <span className="text-gray-500 font-bold uppercase">CREW SIZING ESTIMATE: </span>
+                  <span className="text-gray-800">{linkedWorkOrder.crewRequirement}</span>
                 </div>
                 <div className="pt-1 flex flex-wrap gap-1">
                   {linkedWorkOrder.tacticalEquipment.slice(0, 3).map((eq, i) => (
-                    <span key={i} className="px-1.5 py-0.5 bg-onyx-900 border border-onyx-700 rounded text-[9px] text-storm-300">
+                    <span key={i} className="px-1.5 py-0.5 bg-gray-100 border border-gray-200 rounded text-[9px] text-gray-700">
                       {eq}
                     </span>
                   ))}
                   {linkedWorkOrder.tacticalEquipment.length > 3 && (
-                    <span className="px-1.5 py-0.5 bg-onyx-900 border border-onyx-700 rounded text-[9px] text-storm-400">
+                    <span className="px-1.5 py-0.5 bg-gray-100 border border-gray-200 rounded text-[9px] text-gray-500">
                       +{linkedWorkOrder.tacticalEquipment.length - 3} more planning units
                     </span>
                   )}
@@ -561,29 +561,29 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
               {/* Protocol Checklist Summary */}
               <div className="space-y-1 text-[10px]">
-                <div className="flex items-center justify-between text-storm-400 font-bold uppercase">
+                <div className="flex items-center justify-between text-gray-500 font-bold uppercase">
                   <span>TACTICAL PLANNING PROTOCOL ({linkedWorkOrder.operationalTasks.filter(t => t.isCompleted).length}/{linkedWorkOrder.operationalTasks.length} REVIEWED):</span>
-                  <span className="text-amber-400 text-[9px]">PLANNING REVIEW ONLY</span>
+                  <span className="text-yellow-600 text-[9px]">PLANNING REVIEW ONLY</span>
                 </div>
                 <div className="space-y-1">
                   {linkedWorkOrder.operationalTasks.slice(0, 3).map((t) => (
-                    <div key={t.stepNumber} className="flex items-center gap-1.5 text-storm-300 bg-onyx-950 p-1.5 rounded border border-onyx-800">
-                      {t.isCompleted ? <CheckSquare className="w-3 h-3 text-emerald-400" /> : <Square className="w-3 h-3 text-storm-500" />}
-                      <span className="font-bold text-storm-400">Step {t.stepNumber}:</span>
+                    <div key={t.stepNumber} className="flex items-center gap-1.5 text-gray-700 bg-white p-1.5 rounded border border-gray-200">
+                      {t.isCompleted ? <CheckSquare className="w-3 h-3 text-green-600" /> : <Square className="w-3 h-3 text-gray-400" />}
+                      <span className="font-bold text-gray-500">Step {t.stepNumber}:</span>
                       <span className="truncate">{t.title}</span>
                     </div>
                   ))}
                 </div>
-                <div className="text-[9px] text-storm-500 italic pt-0.5">
+                <div className="text-[9px] text-gray-500 italic pt-0.5">
                   * Desk-side operational review checklist. Does NOT represent physical field execution.
                 </div>
               </div>
 
               {/* Live Dispatch Safety Boundary Callout */}
-              <div className="bg-onyx-950 p-2 rounded border border-amber-900/50 flex items-start gap-2 text-[10px] text-amber-300 font-mono">
-                <Lock className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="bg-gray-50 p-2 rounded border border-yellow-200 flex items-start gap-2 text-[10px] text-yellow-700 font-sans">
+                <Lock className="w-3.5 h-3.5 text-yellow-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-amber-200">LIVE_DISPATCH_LOCKED:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
+                  <strong className="text-yellow-700">LIVE_DISPATCH_LOCKED:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
                 </div>
               </div>
               </div>
@@ -592,12 +592,12 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
         </div>
       ) : (
         /* State B: No Decision Linked Yet */
-        <div className="p-4 rounded-lg bg-onyx-900 border border-amber-900/60 space-y-3.5">
+        <div className="p-4 rounded-lg bg-yellow-50 border border-yellow-200 space-y-3.5">
           <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
             <div>
-              <div className="font-bold text-amber-300 uppercase">NO DECISION RECORD LINKED</div>
-              <p className="text-storm-300 text-[11px] font-sans pt-0.5">
+              <div className="font-bold text-yellow-700 uppercase">NO DECISION RECORD LINKED</div>
+              <p className="text-gray-700 text-[11px] font-sans pt-0.5">
                 This Jira incident issue is not currently linked to an approved DELTA mitigation decision in Forge KVS.
                 Review the live catchment risk summary above, then link a decision or open the Ops Center to run the storm.
               </p>
@@ -605,27 +605,27 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           </div>
           <div className="flex flex-wrap gap-2" data-testid="unlinked-ctas">
             {availableDecisions.length > 0 && selectedDecisionId && (
-              <button type="button" onClick={handleLinkDecision} disabled={isLinking} className="px-3 py-1.5 rounded bg-safety-orange hover:bg-safety-hover disabled:opacity-50 text-white font-bold text-[11px]">
+              <button type="button" onClick={handleLinkDecision} disabled={isLinking} className="px-3 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-[11px]">
                 {isLinking ? 'Linking…' : 'Link Decision'}
               </button>
             )}
             {onOpenFullApp && (
-              <button type="button" onClick={onOpenFullApp} className="px-3 py-1.5 rounded bg-onyx-950 border border-safety-orange/50 text-safety-orange font-bold text-[11px]">
+              <button type="button" onClick={onOpenFullApp} className="px-3 py-1.5 rounded bg-gray-100 border border-orange-300 text-orange-700 font-bold text-[11px]">
                 Open Ops Center
               </button>
             )}
           </div>
 
           {availableDecisions.length > 0 ? (
-            <div className="pt-2 border-t border-onyx-800 space-y-2.5">
-              <div className="text-[11px] font-bold text-storm-200">
+            <div className="pt-2 border-t border-gray-200 space-y-2.5">
+              <div className="text-[11px] font-bold text-gray-800">
                 LINK AN AUTHORIZED DECISION RECORD:
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={selectedDecisionId}
                   onChange={(e) => setSelectedDecisionId(e.target.value)}
-                  className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-xs text-storm-100 flex-1 focus:outline-none focus:border-safety-orange"
+                  className="bg-white border border-gray-300 rounded px-2.5 py-1.5 text-xs text-gray-900 flex-1 focus:outline-none focus:border-orange-500"
                 >
                   {availableDecisions.map((d) => (
                     <option key={d.decisionId} value={d.decisionId}>
@@ -637,18 +637,18 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                 <button
                   onClick={handleLinkDecision}
                   disabled={isLinking || !selectedDecisionId}
-                  className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5 transition-colors shadow-tactical whitespace-nowrap"
+                  className="px-3.5 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
                 >
                   <LinkIcon className={`w-3.5 h-3.5 ${isLinking ? 'animate-spin' : ''}`} />
                   <span>{isLinking ? 'LINKING...' : 'LINK TO THIS ISSUE'}</span>
                 </button>
               </div>
-              <div className="text-[10px] text-storm-500 font-mono">
+              <div className="text-[10px] text-gray-500 font-sans">
                 * Requires Incident Commander authority. Binds issue-decision relationship in Forge KVS.
               </div>
             </div>
           ) : (
-            <div className="rounded border-t border-onyx-800 pt-3 text-[11px] text-storm-300" data-testid="decision-required-from-app">
+            <div className="rounded border-t border-gray-200 pt-3 text-[11px] text-gray-700" data-testid="decision-required-from-app">
               No approved server-validated decision is available to link. Complete the simulation and approval flow in DELTA Engine first.
             </div>
           )}
@@ -656,10 +656,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
       )}
 
       {/* Model Limitations Notice (Truth Gate) */}
-      <div className="p-2.5 rounded bg-onyx-900/60 border border-onyx-800 flex items-start gap-2 text-[10px] text-storm-400">
-        <Info className="w-3.5 h-3.5 text-storm-500 flex-shrink-0 mt-0.5" />
+      <div className="p-2.5 rounded bg-gray-50 border border-gray-200 flex items-start gap-2 text-[10px] text-gray-600">
+        <Info className="w-3.5 h-3.5 text-gray-500 flex-shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold text-storm-300">SCIENTIFIC SCREENING NOTICE:</span> 2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
+          <span className="font-bold text-gray-700">SCIENTIFIC SCREENING NOTICE:</span> 2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
         </div>
       </div>
     </div>

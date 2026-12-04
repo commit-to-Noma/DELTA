@@ -105,21 +105,21 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div className="flex flex-col gap-3 h-full font-sans">
       <StageIntro subtitle="Look at the map, pick a storm, then enter the simulation to see which hospital roads flood." />
       {showQuickstart && (
         <div className="bg-cyan-950/50 border border-cyan-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2" data-testid="quickstart-strip">
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-cyan-100">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-sans text-cyan-100">
             <span className="font-bold uppercase tracking-wider text-cyan-300">Quickstart</span>
             <span>1. Run Storm</span><span aria-hidden="true">→</span>
             <span>2. Approve &amp; Audit</span><span aria-hidden="true">→</span>
             <span>3. Dispatch &amp; Verify Gate</span>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={handleEnterSimulation} className="px-3 py-1 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-mono font-bold">
+            <button type="button" onClick={handleEnterSimulation} className="px-3 py-1 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-sans font-bold">
               Open Step 1: Simulate
             </button>
-            <button type="button" onClick={dismissQuickstart} aria-label="Dismiss quickstart" className="px-2 py-1 rounded bg-onyx-950 border border-onyx-700 text-storm-300 text-[11px] font-mono">
+            <button type="button" onClick={dismissQuickstart} aria-label="Dismiss quickstart" className="px-2 py-1 rounded bg-onyx-950 border border-onyx-700 text-storm-300 text-[11px] font-sans">
               Dismiss
             </button>
           </div>
@@ -131,10 +131,10 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
           <div className="flex items-center gap-2">
             <MapPin className="w-4 h-4 text-safety-orange flex-shrink-0" />
             <div>
-              <h1 className="text-sm font-bold text-white leading-tight">
+              <h1 className="text-sm font-bold text-white leading-tight font-sans">
                 {dataset.catchmentName}
               </h1>
-              <p className="text-[11px] text-storm-300">
+              <p className="text-[11px] text-storm-300 font-sans">
                 Five hospitals beside the Muddy River floodplain — one storm can cut their access roads.
               </p>
             </div>
@@ -142,7 +142,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
 
           <div className="hidden xl:block h-6 w-[1px] bg-onyx-800" />
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-sans">
             <span className="px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-cyan-300">
               {dataset.criticalFacilities.length} Medical Campuses
             </span>
@@ -158,7 +158,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
         <button
           type="button"
           onClick={handleEnterSimulation}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold tracking-wide transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-sans font-bold tracking-wide transition-colors"
         >
           <span>Enter Simulation &amp; Disruption</span>
           <ArrowRight className="w-3.5 h-3.5" />
@@ -177,7 +177,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               compact
             />
 
-            <div className="flex items-center gap-2 text-[10px] font-mono text-storm-400">
+            <div className="flex items-center gap-2 text-[10px] font-sans text-storm-400">
               {isComputingEvaluation ? (
                 <span className="flex items-center gap-1.5 text-cyan-300">
                   <RefreshCw className="w-3 h-3 animate-spin" />
@@ -216,7 +216,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
             />
 
             {/* Compact Floating Coordinate & Cell Telemetry Footer */}
-            <div className="absolute bottom-2 left-2 bg-onyx-950/90 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-mono text-storm-300 pointer-events-none max-w-[65%]">
+            <div className="absolute bottom-2 left-2 bg-onyx-950/90 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-sans text-storm-300 pointer-events-none max-w-[65%]">
               {activeInspectorCell ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   <span className="text-safety-orange font-bold">
@@ -258,12 +258,12 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
           {/* 1. Selected Simulation Scenario (Explicitly distinguished from live observed weather) */}
           <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
+              <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
                 <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
                 Selected Simulation Scenario
               </span>
               <span
-                className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase border ${
+                className={`px-1.5 py-0.5 rounded text-[9px] font-sans font-bold uppercase border ${
                   activeProfile.type === 'REGIONAL_NOAA_BENCHMARK'
                     ? 'bg-cyan-950/70 border-cyan-700/60 text-cyan-300'
                     : 'bg-safety-orange/15 border-safety-orange/40 text-safety-orange'
@@ -273,7 +273,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               </span>
             </div>
 
-            <div className="text-[10px] font-mono text-storm-400 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 flex items-start gap-1.5">
+            <div className="text-[10px] font-sans text-storm-400 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 flex items-start gap-1.5">
               <Info className="w-3.5 h-3.5 text-storm-400 flex-shrink-0 mt-0.5" />
               <span>
                 Configured planning scenario only — not a live weather alert, real-time gauge feed, or observed flood condition.
@@ -284,7 +284,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               aria-label="Selected rainfall profile"
               value={activeProfileId}
               onChange={(e) => setActiveProfileId(e.target.value)}
-              className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-xs font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
+              className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-xs font-sans text-storm-100 focus:outline-none focus:border-safety-orange"
             >
               {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -292,9 +292,9 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-cyan-200">{plainStormHint(activeProfile)}</p>
+            <p className="text-[11px] text-cyan-200 font-sans">{plainStormHint(activeProfile)}</p>
 
-            <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
+            <div className="grid grid-cols-3 gap-2 text-[11px] font-sans">
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                 <span className="text-[9px] text-storm-400 uppercase block">Total Depth</span>
                 <span className="text-white font-bold">{activeProfile.totalRainfallMm.toFixed(1)} mm</span>
@@ -311,7 +311,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               </div>
             </div>
 
-            <p className="text-[11px] text-storm-300 leading-relaxed">
+            <p className="text-[11px] text-storm-300 leading-relaxed font-sans">
               {activeProfile.provenance}
             </p>
           </div>
@@ -319,21 +319,21 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
           {/* 2. Active Disruption State */}
           <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
+              <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
                 <AlertOctagon className="w-3.5 h-3.5 text-safety-orange" />
                 Active Disruption State
               </span>
               <button
                 type="button"
                 onClick={handleEnterSimulation}
-                className="text-[10px] font-mono text-safety-orange hover:text-white underline"
+                className="text-[10px] font-sans text-safety-orange hover:text-white underline"
               >
                 Configure in Step 1
               </button>
             </div>
 
             {activeDisruptions.length === 0 ? (
-              <div className="text-xs font-mono text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded px-2.5 py-2">
+              <div className="text-xs font-sans text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded px-2.5 py-2">
                 Nominal Drainage — 0 active drainage disruptions configured.
               </div>
             ) : (
@@ -343,13 +343,13 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                     key={d.id}
                     className="bg-safety-orange/10 border border-safety-orange/40 rounded px-2.5 py-1.5 text-[11px]"
                   >
-                    <div className="flex items-center justify-between font-mono font-bold text-safety-orange">
+                    <div className="flex items-center justify-between font-sans font-bold text-safety-orange">
                       <span>{d.targetInletId}</span>
                       <span>{Math.round(d.blockageRatio * 100)}% Blocked</span>
                     </div>
-                    <div className="text-storm-300 mt-0.5">{d.name}</div>
-                    {d.plainConsequence && <div className="text-storm-200 mt-0.5">{d.plainConsequence}</div>}
-                    <div className="text-[10px] font-mono text-storm-400 mt-0.5">
+                    <div className="text-storm-300 mt-0.5 font-sans">{d.name}</div>
+                    {d.plainConsequence && <div className="text-storm-200 mt-0.5 font-sans">{d.plainConsequence}</div>}
+                    <div className="text-[10px] font-sans text-storm-400 mt-0.5">
                       Cell [{d.gridCell[0]}, {d.gridCell[1]}] · {d.nominalCapacityM3PerSec} → {d.effectiveCapacityM3PerSec} m³/s modelled sink
                     </div>
                   </div>
@@ -361,11 +361,11 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
           {/* 3. Packaged Critical Infrastructure Inventory */}
           <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
+              <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
                 <Hospital className="w-3.5 h-3.5 text-cyan-400" />
                 Packaged Medical Facilities ({dataset.criticalFacilities.length})
               </span>
-              <span className="text-[10px] font-mono text-storm-400">OSM Sourced</span>
+              <span className="text-[10px] font-sans text-storm-400">OSM Sourced</span>
             </div>
 
             <div className="space-y-1">
@@ -384,14 +384,14 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                     }`}
                   >
                     <div className="min-w-0">
-                      <div className="font-medium truncate">{fac.name}</div>
-                      <div className="text-[10px] font-mono text-storm-400">
+                      <div className="font-medium truncate font-sans">{fac.name}</div>
+                      <div className="text-[10px] font-sans text-storm-400">
                         Cell [{fac.gridCell[0]}, {fac.gridCell[1]}] · Elev {dataset.elevationMatrix[fac.gridCell[0]][fac.gridCell[1]].toFixed(1)}m
                       </div>
                     </div>
                     {baselineHosp && (
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold flex-shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-sans font-bold flex-shrink-0 ${
                           baselineHosp.status === 'ACCESSIBLE'
                             ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/60'
                             : baselineHosp.status === 'CAUTION_PERIMETER_PONDING'
@@ -414,26 +414,26 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
             {/* Road & Drainage Summary */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-onyx-800 text-[11px]">
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <div className="flex items-center gap-1 font-mono text-[10px] text-storm-400 uppercase">
+                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-400 uppercase">
                   <Route className="w-3 h-3 text-storm-300" />
                   Road Network
                 </div>
-                <div className="font-mono font-bold text-white mt-0.5">
+                <div className="font-sans font-bold text-white mt-0.5">
                   {dataset.criticalRoads.length} Segments
                 </div>
-                <div className="text-[10px] text-storm-400">
+                <div className="text-[10px] text-storm-400 font-sans">
                   {primaryArterialsCount} hospital-linked corridors
                 </div>
               </div>
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <div className="flex items-center gap-1 font-mono text-[10px] text-storm-400 uppercase">
+                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-400 uppercase">
                   <Droplets className="w-3 h-3 text-cyan-400" />
                   Drainage Nodes
                 </div>
-                <div className="font-mono font-bold text-white mt-0.5">
+                <div className="font-sans font-bold text-white mt-0.5">
                   {dataset.modelledDrainageInlets.length} Point Sinks
                 </div>
-                <div className="text-[10px] text-amber-300/90">
+                <div className="text-[10px] text-amber-300/90 font-sans">
                   Modelled assumptions
                 </div>
               </div>
@@ -452,7 +452,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               { label: 'Drainage Abstraction', value: 'CULVERT-01-BROOKLINE is modelled as an exploratory road-deck point sink on cell [17, 26] (12.5 m³/s screening heuristic), not a coupled 1D culvert barrel.' }
             ]}
           >
-            <div className="flex items-center gap-1.5 text-[10px] font-mono text-storm-400 pt-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-sans text-storm-400 pt-1">
               <Compass className="w-3 h-3" />
               <span>Screening outputs require field reconnaissance before any operational dispatch.</span>
             </div>

@@ -257,7 +257,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
   const allRecords = kvsRecords;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       {/* Notice */}
       <div className="bg-onyx-900 border-l-4 border-emerald-500 p-4 rounded-r border-y border-r border-onyx-800 flex items-start gap-3">
         <Lock className="w-5 h-5 text-emerald-500 flex-shrink-0 mt-0.5" />

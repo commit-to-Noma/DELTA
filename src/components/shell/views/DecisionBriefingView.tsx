@@ -151,7 +151,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div className="flex flex-col gap-3 h-full font-sans">
       <StageIntro subtitle="Review the approved plan, its screened impact, and the decision evidence." />
       <SiteReadinessCard />
       {/* Compact Top Briefing Header */}
