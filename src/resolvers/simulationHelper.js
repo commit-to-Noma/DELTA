@@ -3,36 +3,14 @@
  * Executes real 2D diffusive-wave hydraulic solver with user-supplied parameters
  */
 
-import fs from 'fs';
-import path from 'path';
+import bostonCatchmentData from '../data/bostonLongwoodCatchment.json' with { type: 'json' };
 import { createHydraulicState, stepHydraulics } from './hydraulicSolver.js';
 
 /**
- * Load catchment data from JSON file
+ * Return the bundled catchment data used by the Forge resolver.
  */
 function loadCatchmentData() {
-  // Try to load from the src/data directory
-  const dataPath = path.join(__dirname, '..', 'data', 'bostonLongwoodCatchment.json');
-  
-  if (fs.existsSync(dataPath)) {
-    return JSON.parse(fs.readFileSync(dataPath, 'utf8'));
-  }
-  
-  // If that doesn't exist, try alternative paths
-  const altPaths = [
-    path.join(__dirname, '..', 'src', 'data', 'bostonLongwoodCatchment.json'),
-    path.join(__dirname, '..', '..', 'data', 'bostonLongwoodCatchment.json'),
-    path.join(process.cwd(), 'src', 'data', 'bostonLongwoodCatchment.json'),
-    path.join(process.cwd(), 'data', 'bostonLongwoodCatchment.json')
-  ];
-  
-  for (const altPath of altPaths) {
-    if (fs.existsSync(altPath)) {
-      return JSON.parse(fs.readFileSync(altPath, 'utf8'));
-    }
-  }
-  
-  throw new Error(`Could not find bostonLongwoodCatchment.json in any expected location`);
+  return bostonCatchmentData;
 }
 
 /**
