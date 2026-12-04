@@ -236,7 +236,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
     : null;
 
   return (
-    <div className="bg-white text-gray-900 border border-gray-200 rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm">
+    <div className="bg-white text-gray-900 border border-gray-200 rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm overflow-x-hidden min-w-0 break-words">
       {/* Top Banner / Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
         <div className="flex items-center gap-2">

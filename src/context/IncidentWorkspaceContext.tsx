@@ -295,7 +295,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const [activeDisruptionIds, setActiveDisruptionIdsState] = useState<string[]>([
     'disruption-brookline-culvert'
   ]);
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('plan-gamma');
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('plan-beta');
 
   // 3. Strictly Keyed Solver Caches (prevents stale cross-scenario reads)
   const evaluationCacheRef = useRef<Map<string, CachedEvaluationEntry>>(new Map());

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getContextSafe } from './services/forgeBridge';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 const LandingPage = React.lazy(() =>
   import('./components/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
@@ -54,27 +55,29 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-onyx-950">
-      {currentMode === 'validator' ? (
-        <React.Suspense fallback={null}>
-          <ValidatorConfig context={validatorContext} />
-        </React.Suspense>
-      ) : currentMode === 'panel' ? (
-        <div className="p-4 max-w-4xl mx-auto">
+    <ErrorBoundary>
+      <div className="min-h-screen bg-onyx-950">
+        {currentMode === 'validator' ? (
           <React.Suspense fallback={null}>
-            <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
+            <ValidatorConfig context={validatorContext} />
           </React.Suspense>
-        </div>
-      ) : currentMode === 'landing' ? (
-        <React.Suspense fallback={null}>
-          <LandingPage onEnterApp={() => setCurrentMode('app')} />
-        </React.Suspense>
-      ) : (
-        <React.Suspense fallback={null}>
-          <AppShell onExitToLanding={() => setCurrentMode('landing')} />
-        </React.Suspense>
-      )}
-    </div>
+        ) : currentMode === 'panel' ? (
+          <div className="p-4 max-w-4xl mx-auto">
+            <React.Suspense fallback={null}>
+              <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />
+            </React.Suspense>
+          </div>
+        ) : currentMode === 'landing' ? (
+          <React.Suspense fallback={null}>
+            <LandingPage onEnterApp={() => setCurrentMode('app')} />
+          </React.Suspense>
+        ) : (
+          <React.Suspense fallback={null}>
+            <AppShell onExitToLanding={() => setCurrentMode('landing')} />
+          </React.Suspense>
+        )}
+      </div>
+    </ErrorBoundary>
   );
 };
 

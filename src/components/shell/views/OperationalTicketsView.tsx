@@ -292,12 +292,16 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage.replace('_', ' ')}
                     </span>
 
-                    {wo.jiraIntegration?.linkedIssueKey && (
+                    {wo.jiraIntegration?.linkedIssueKey ? (
                       <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-700 text-cyan-300 text-[10px] font-bold flex items-center gap-1">
                         <LinkIcon className="w-3 h-3 text-cyan-400" />
                         JIRA: {wo.jiraIntegration.linkedIssueKey}
                       </span>
-                    )}
+                    ) : isDemoWorkOrder(wo) ? (
+                      <span className="px-2 py-0.5 rounded bg-amber-950 border border-amber-700 text-amber-300 text-[10px] font-bold">
+                        EXAMPLE TEMPLATE (NOT A LIVE TICKET)
+                      </span>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center gap-3 text-storm-400 text-xs">

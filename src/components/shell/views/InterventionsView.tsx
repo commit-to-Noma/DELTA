@@ -391,7 +391,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-mono font-bold transition-colors disabled:opacity-50"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Approve Decision — {selectedPlanId.replace('plan-', 'Plan ').toUpperCase()}</span>
+            <span>
+              {evaluationResult?.ranking.recommendedPlanId === selectedPlanId
+                ? 'Approve Decision — RECOMMENDED'
+                : `Approve Decision — ${selectedPlanId.replace('plan-', 'Plan ').toUpperCase()}`}
+            </span>
           </button>
 
           <button
