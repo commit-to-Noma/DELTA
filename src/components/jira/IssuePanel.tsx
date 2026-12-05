@@ -601,6 +601,9 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
                 This Jira incident issue is not currently linked to an approved DELTA mitigation decision in Forge KVS.
                 Review the live catchment risk summary above, then link a decision or open the Ops Center to run the storm.
               </p>
+              <p className="text-gray-700 text-[11px] font-sans pt-1">
+                Open the DELTA project page, run a simulation, and click Save Snapshot to attach live flood metrics to this issue.
+              </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2" data-testid="unlinked-ctas">

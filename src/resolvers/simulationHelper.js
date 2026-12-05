@@ -120,6 +120,8 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
     // Run simulation for a faster 600-second (10-minute) peak-intensity screening burst
     // This is optimized for Forge Lambda performance while still capturing peak conditions
     const simulationDuration = 600; // seconds (reduced from 1800 to 600)
+    const windowLabel = "10-minute peak-intensity screening burst";
+    const scopeNote = "Note: Step 1 models up to 6 hours and Step 2 compares plans over a 30-minute peak burst";
     
     // Execute the simulation with optimized parameters for Forge performance
     const finalState = stepHydraulics(initialState, {
@@ -134,6 +136,8 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
       blockagePercentage: blockagePercentage,
       scaledRainfallRateMmPerHour: scaledRainfallRate,
       simulationDurationSeconds: simulationDuration,
+      windowLabel: windowLabel,
+      scopeNote: scopeNote,
       initialStorageM3: finalState.accounting.initialStorageM3,
       currentStorageM3: finalState.accounting.currentStorageM3,
       maxWaterDepthM: Math.max(...finalState.waterDepth),
