@@ -815,7 +815,7 @@ export const OperationalTicketsView: React.FC = () => {
                           <span>
                             {isDemoWorkOrder(wo)
                               ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET'
-                              : 'LIVE JIRA ISSUE BINDING'}: {wo.jiraIntegration?.linkedIssueKey}
+                              : `LIVE JIRA ISSUE BINDING: ${wo.jiraIntegration?.linkedIssueKey || ''}`}
                           </span>
                           {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-500" />}
                         </div>
