@@ -66,6 +66,7 @@ import {
 export const FloodSimulationView: React.FC = () => {
   const {
     dataset,
+    setActiveCatchmentId,
     setActiveStage,
     activeProfileId,
     activeProfile,
@@ -114,6 +115,7 @@ export const FloodSimulationView: React.FC = () => {
     try {
       if (file.size > 2 * 1024 * 1024) throw new Error('Invalid catchment preset: file exceeds the 2 MB import limit.');
       const preset = parseCustomCatchmentPreset(JSON.parse(await file.text()));
+      setActiveCatchmentId('cedar-creek-demo');
       setCustomPreset(preset);
       setCustomPresetResult(null);
       setCustomPresetError(null);
@@ -132,6 +134,7 @@ export const FloodSimulationView: React.FC = () => {
 
   const loadSamplePreset = () => {
     try {
+      setActiveCatchmentId('cedar-creek-demo');
       setCustomPreset(parseCustomCatchmentPreset(sampleCatchmentPreset));
       setCustomPresetResult(null);
       setCustomPresetError(null);
@@ -160,6 +163,7 @@ export const FloodSimulationView: React.FC = () => {
   };
 
   const resetCustomPreset = () => {
+    setActiveCatchmentId('boston-longwood');
     setCustomPreset(null);
     setCustomPresetResult(null);
     setCustomPresetError(null);
