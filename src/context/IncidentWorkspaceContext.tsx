@@ -388,6 +388,13 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     ? currentEvaluationEntry!.result
     : null;
 
+  // Auto-sync selectedPlanId to the #1 ranked / recommended plan when evaluationResult completes
+  useEffect(() => {
+    if (evaluationResult?.ranking?.recommendedPlanId && selectedPlanId !== evaluationResult.ranking.recommendedPlanId) {
+      setSelectedPlanId(evaluationResult.ranking.recommendedPlanId as PlanId);
+    }
+  }, [evaluationResult, selectedPlanId, setSelectedPlanId]);
+
   const activeScenarioHash = isEvaluationFreshForConfig(currentEvaluationEntry, scenarioConfigKey)
     ? currentEvaluationEntry!.scenarioHash
     : null;
@@ -590,8 +597,10 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
 
   // Reset governance records when catchment changes
   useEffect(() => {
+    // Clear active disruptions when catchment changes to prevent leaks between districts
+    setActiveDisruptionIdsState([]);
     refreshGovernanceRecords();
-  }, [activeCatchmentId, refreshGovernanceRecords]);
+  }, [activeCatchmentId, refreshGovernanceRecords, setActiveDisruptionIdsState]);
 
   const registerNewDecision = useCallback((decision: any) => {
     if (!decision) return;

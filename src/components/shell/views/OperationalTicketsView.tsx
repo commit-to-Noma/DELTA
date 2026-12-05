@@ -796,7 +796,7 @@ export const OperationalTicketsView: React.FC = () => {
                             type="text"
                             value={linkInputMap[wo.workOrderId] || ''}
                             onChange={(e) => setLinkInputMap({ ...linkInputMap, [wo.workOrderId]: e.target.value })}
-                            placeholder="Jira Issue Key (e.g. JSM-4902)"
+                            placeholder="Jira Issue Key (e.g. PROJ-123)"
                             className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-48 font-mono"
                           />
                           <button
@@ -812,8 +812,12 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage === 'JIRA_LINKED' && (
                         <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>ACTIVE JIRA BINDING: {wo.jiraIntegration?.linkedIssueKey}</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-storm-500" />
+                          <span>
+                            {isDemoWorkOrder(wo) 
+                              ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET' 
+                              : 'ACTIVE JIRA BINDING'}: {wo.jiraIntegration?.linkedIssueKey}
+                          </span>
+                          {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-500" />}
                         </div>
                       )}
                       {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
