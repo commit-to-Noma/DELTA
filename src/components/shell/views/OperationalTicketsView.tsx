@@ -347,7 +347,9 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage === 'JIRA_LINKED' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
                       {wo.stage === 'COMMANDER_STAGED' && <ShieldCheck className="w-3 h-3 text-amber-400" />}
                       {wo.stage === 'PREPARED_DRAFT' && <FileText className="w-3 h-3 text-slate-400" />}
-                      {wo.stage.replace('_', ' ')}
+                      {isDemoWorkOrder(wo)
+                        ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET'
+                        : wo.stage.replace('JIRA_LINKED', 'ISSUE LINKED').replace('_', ' ')}
                     </span>
 
                     {!isDemoWorkOrder(wo) && wo.jiraIntegration?.linkedIssueKey && (
