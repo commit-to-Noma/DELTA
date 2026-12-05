@@ -259,10 +259,10 @@ describe('Sprint C - Crew Roster Functionality', () => {
         ]
       };
       
-      mockRequestJira
+      mockJiraApi.requestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
+        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 2 }) })
+        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 1 }) });
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
       
