@@ -812,8 +812,12 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage === 'JIRA_LINKED' && (
                         <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>LIVE JIRA ISSUE BINDING: {wo.jiraIntegration?.linkedIssueKey}</span>
-                          <ExternalLink className="w-3.5 h-3.5 text-storm-500" />
+                          <span>
+                            {isDemoWorkOrder(wo)
+                              ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET'
+                              : 'LIVE JIRA ISSUE BINDING'}: {wo.jiraIntegration?.linkedIssueKey}
+                          </span>
+                          {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-500" />}
                         </div>
                       )}
                       {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (

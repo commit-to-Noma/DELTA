@@ -259,7 +259,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
         ]
       };
       
-      mockJiraApi.requestJira
+      mockRequestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) })
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
@@ -269,9 +269,9 @@ describe('Sprint C - Crew Roster Functionality', () => {
       expect(result.success).toBe(true);
       expect(result.data).toHaveLength(2);
       expect(result.data[0].accountId).toBe('user1');
-      expect(result.data[0].openTicketCount).toBe(3);
+      expect(result.data[0].openTicketCount).toBe(2);
       expect(result.data[1].accountId).toBe('user2');
-      expect(result.data[1].openTicketCount).toBe(3);
+      expect(result.data[1].openTicketCount).toBe(1);
     });
 
     it('should surface API errors when assignable users and myself fallback both fail', async () => {

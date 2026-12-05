@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { workflowRules } from '@forge/jira-bridge';
 import { parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../../shared/validatorConfig.js';
 
 type ValidatorConfigValue = {
@@ -30,8 +29,26 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
 
   useEffect(() => {
     if (readOnly) return;
-    workflowRules.onConfigure(() => JSON.stringify(validateWorkflowValidatorConfig(configRef.current)))
-      .catch((error) => console.error('[DELTA] Could not register workflow validator configuration', error));
+    
+    let isMounted = true;
+    
+    const registerWorkflowRules = async () => {
+      try {
+        const { workflowRules } = await import('@forge/jira-bridge');
+        if (isMounted) {
+          workflowRules.onConfigure(() => JSON.stringify(validateWorkflowValidatorConfig(configRef.current)))
+            .catch((error) => console.error('[DELTA] Could not register workflow validator configuration', error));
+        }
+      } catch (error) {
+        console.warn('[DELTA] Forge bridge not available outside Jira environment:', error);
+      }
+    };
+    
+    registerWorkflowRules();
+    
+    return () => {
+      isMounted = false;
+    };
   }, [readOnly]);
 
   const update = <K extends keyof ValidatorConfigValue>(key: K, value: ValidatorConfigValue[K]) => {

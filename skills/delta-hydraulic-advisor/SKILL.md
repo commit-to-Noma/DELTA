@@ -53,3 +53,7 @@ The action keys and MCP tool names match `manifest.yml`:
 - **Context:** call `query-teamwork-graph`, `query-facility-dependencies`, or
   `query-related-context` with authorized project scope for available Jira,
   Confluence, and active-catchment context.
+- **What-if simulations:** When calling `simulate-what-if`, explicitly state 
+  that results are from a 10-minute peak-intensity screening burst (not a full 
+  storm simulation) and note that Step 1 models up to 6 hours and Step 2 
+  compares plans over a 30-minute peak burst for proper context.

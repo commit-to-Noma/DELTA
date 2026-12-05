@@ -502,7 +502,7 @@ export function generateDecisionBriefing(
           : `${activeDisruptionIds.length} Active Drainage Disruption(s): ${activeDisruptionIds.join(', ')}`
     },
     baselineAssessment: {
-      totalSurfaceVolumeM3: evaluationResult.baseline.totalWaterVolumeM3,
+      totalSurfaceVolumeM3: evaluationResult.baseline.currentStorageM3,
       peakDepthM: evaluationResult.baseline.maxWaterDepthM,
       inundatedAreaM2,
       impassableRoadCount: impassableRoads.length,

@@ -841,23 +841,22 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   // Format the lead explanation based on key metrics
                   let leadExplanation = '';
                   if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
-                    leadExplanation = `Avoided ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of surface storage `;
                     if (recommendedDiff.peakDepthReductionM > 0.05) {
-                      leadExplanation += `and reduced peak flooding by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm.`;
+                      leadExplanation = `${recommendedPlan.name} removed ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of floodwater and reduced peak flooding by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm, helping keep critical roads passable.`;
                     } else {
-                      leadExplanation += 'through targeted drainage intervention.';
+                      leadExplanation = `${recommendedPlan.name} prevented ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of flood accumulation in the catchment.`;
                     }
                   } else if (recommendedDiff.protectedRoadCount > 0) {
-                    leadExplanation = `Kept ${recommendedDiff.protectedRoadCount} critical road${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} passable for emergency access.`;
+                    leadExplanation = `${recommendedPlan.name} kept ${recommendedDiff.protectedRoadCount} critical road${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} above the 30cm impassability threshold.`;
                   } else if (recommendedDiff.improvedHospitalCount > 0) {
-                    leadExplanation = `Improved access to ${recommendedDiff.improvedHospitalCount} hospital${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''} during the emergency.`;
+                    leadExplanation = `${recommendedPlan.name} improved access to ${recommendedDiff.improvedHospitalCount} hospital${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''} during the emergency.`;
                   } else {
-                    leadExplanation = 'it provided the most balanced outcome across all hydraulic performance measures.';
+                    leadExplanation = `${recommendedPlan.name} delivered the strongest overall hydraulic performance.`;
                   }
                   
                   return (
                     <div className="text-storm-100">
-                      <span className="text-white font-bold">{recommendedPlan.name}</span> leads because {leadExplanation}
+                      {leadExplanation}
                     </div>
                   );
                 })()}
@@ -874,13 +873,13 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   // Generate concise explanation for why this plan ranked lower
                   let reason = '';
                   if (diff.avoidedSurfaceVolumeM3 < 10) {
-                    reason = 'limited catchment-wide storage reduction';
+                    reason = 'provided minimal flood reduction';
                   } else if (diff.spatialDeflection?.adverseCellCount > 0) {
-                    reason = `caused adverse local ponding on ${diff.spatialDeflection.adverseCellCount} cell${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
+                    reason = `caused localized flooding in ${diff.spatialDeflection.adverseCellCount} area${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
                   } else if (diff.protectedRoadCount < 1) {
-                    reason = 'its screened result did not protect critical emergency corridors';
+                    reason = 'failed to protect emergency access routes';
                   } else {
-                    reason = 'had inferior performance on key hydraulic metrics';
+                    reason = 'underperformed on key hydraulic metrics';
                   }
                   
                   return (

@@ -20,6 +20,14 @@ const FACILITY_MAP_LABELS: Record<string, string> = {
   'FAC-05-DFCI': 'Dana-Farber'
 };
 
+const COMPACT_FACILITY_MAP_LABELS: Record<string, string> = {
+  'FAC-01-BWH': 'BWH',
+  'FAC-02-BCH': 'BCH',
+  'FAC-03-BIDMC-W': 'BIDMC-W',
+  'FAC-04-BIDMC-E': 'BIDMC-E',
+  'FAC-05-DFCI': 'DFCI'
+};
+
 export interface HospitalExposureInfo {
   facility: CriticalFacility;
   campusGroundElevationM: number;
@@ -779,7 +787,9 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.fillRect(px - 4, py - 1, 8, 2);
 
         if (px >= 0 && px <= width && py >= 0 && py <= height) {
-          const label = FACILITY_MAP_LABELS[fac.facilityId] ?? fac.name.replace(' Hospital', '');
+          const label = width < 960 
+            ? (COMPACT_FACILITY_MAP_LABELS[fac.facilityId] ?? fac.facilityId.replace(/^FAC-\d+-/, '').replace(/-/g, ' '))
+            : (FACILITY_MAP_LABELS[fac.facilityId] ?? fac.name.replace(' Hospital', ''));
           facilityLabels.push({
             id: fac.facilityId,
             label,

@@ -344,7 +344,7 @@ export const FloodSimulationView: React.FC = () => {
           massBalanceErrorM3: Math.round(simStateRef.current.accounting.massBalanceErrorM3 * 100) / 100
         })
       });
-      setSaveTelemetryStatus(res?.success ? 'Snapshot saved' : (res as any)?.error?.message || 'Snapshot save failed');
+      setSaveTelemetryStatus(res?.success ? 'Snapshot saved — now live for Rovo & Jira Issue Panels' : (res as any)?.error?.message || 'Snapshot save failed');
     } catch (err: any) {
       setSaveTelemetryStatus(err?.message || 'Snapshot save failed');
     }
@@ -795,7 +795,7 @@ export const FloodSimulationView: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Surface Storage Δ</span>
+                  <span className="text-[9px] text-storm-400 uppercase block">Surface Flood Volume Δ</span>
                   <span
                     className={`text-sm font-bold ${
                       disruptionComparison.delta.retainedWaterVolumeDeltaM3 > 0
@@ -876,7 +876,7 @@ export const FloodSimulationView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Surface Storage</span>
+                  <span className="text-[9px] text-storm-400 uppercase block">Surface Flood Volume (retained on grid)</span>
                   <span className="text-white font-bold">
                     {Math.round(hud.storage).toLocaleString()} m³
                   </span>
@@ -886,7 +886,7 @@ export const FloodSimulationView: React.FC = () => {
                   <span className="text-cyan-300 font-bold">{(livePeakDepthM * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Cumulative Rain</span>
+                  <span className="text-[9px] text-storm-400 uppercase block">Total Rainfall Input</span>
                   <span className="text-storm-200 font-bold">
                     {Math.round(hud.rain).toLocaleString()} m³
                   </span>
