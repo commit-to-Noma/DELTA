@@ -4,6 +4,7 @@ import {
   stepHydraulics, 
   type HydraulicGridConfig 
 } from '../src/simulation/hydraulicSolver';
+import { validateSimulationRunPayload } from '../src/resolvers/simulationValidation.js';
 
 describe('DELTA Hydraulic Simulation Engine — Mathematical Verification', () => {
   const defaultNx = 16;
@@ -23,6 +24,38 @@ describe('DELTA Hydraulic Simulation Engine — Mathematical Verification', () =
       manningN: 0.025,
     };
   }
+
+  it('passes Save Snapshot validation after a real 150-second solver run', () => {
+    let state = createHydraulicState(createFlatConfig(20));
+    for (let step = 0; step < 15; step++) {
+      state = stepHydraulics(state, { dtMacroSeconds: 10, rainfallRateMmPerHour: 9.9 });
+    }
+
+    const peakDepthM = state.waterDepth.reduce(
+      (peak, depth) => Math.max(peak, depth),
+      0
+    );
+    const accounting = state.accounting;
+    const snapshotPayload = {
+      sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+      stormId: '50-year',
+      stormLabel: '50-Year Storm',
+      elapsedSimulationSeconds: state.totalTimeSeconds,
+      totalWaterVolumeM3: Math.round(accounting.cumulativeRainfallM3),
+      totalDrainedM3: Math.round(accounting.cumulativeDrainageM3),
+      currentStorageM3: Math.round(accounting.currentStorageM3),
+      initialStorageM3: Math.round(accounting.initialStorageM3),
+      cumulativeInfiltrationM3: Math.round(accounting.cumulativeInfiltrationM3),
+      cumulativeBoundaryOutflowM3: Math.round(accounting.cumulativeBoundaryOutflowM3),
+      massBalanceErrorM3: Math.round(accounting.massBalanceErrorM3 * 100) / 100,
+      maxWaterDepthM: peakDepthM,
+      impassableRoadsCount: 0,
+      atRiskFacilities: []
+    };
+
+    expect(state.totalTimeSeconds).toBe(150);
+    expect(() => validateSimulationRunPayload(snapshotPayload)).not.toThrow();
+  });
 
   it('conserves water on an anisotropic grid and uses dx × dy for cell storage', () => {
     const nx = 6;

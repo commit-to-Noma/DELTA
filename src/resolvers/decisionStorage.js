@@ -867,7 +867,7 @@ export async function linkWorkOrderToIssue(payload, storageOverride = null, auth
 
   const issueKeyRegex = /^[A-Z0-9]+-\d+$/;
   if (!issueKeyRegex.test(issueKey.trim())) {
-    const err = new Error(`Invalid Jira issue key format: '${issueKey}'. Expected format like 'PROJ-123' or 'JSM-4902'.`);
+    const err = new Error(`Invalid Jira issue key format: '${issueKey}'. Expected format like 'PROJ-123'.`);
     err.code = 'INVALID_ISSUE_KEY_FORMAT';
     throw err;
   }

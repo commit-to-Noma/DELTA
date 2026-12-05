@@ -7,31 +7,32 @@ import {
   getMyDeploymentStatus
 } from '../src/resolvers/crewRoster';
 
-// Mock storage client
-const mockStorage = {
-  get: vi.fn(),
-  set: vi.fn()
-};
-
-// Mock Jira API
-const mockJiraApi = {
-  requestJira: vi.fn()
-};
+const { mockStorage, mockJiraApi } = vi.hoisted(() => ({
+  mockStorage: {
+    get: vi.fn(),
+    set: vi.fn()
+  },
+  mockJiraApi: {
+    requestJira: vi.fn()
+  }
+}));
 
 // Mock decisionStorage to return our mock storage client
 vi.mock('../src/resolvers/decisionStorage.js', () => ({
   getStorageClient: vi.fn().mockImplementation(() => mockStorage)
 }));
 
+vi.mock('@forge/api', () => ({
+  default: {
+    asUser: () => mockJiraApi
+  },
+  route: (strings: TemplateStringsArray, ...values: unknown[]) =>
+    strings.reduce((path, part, index) => `${path}${part}${values[index] ?? ''}`, '')
+}));
+
 describe('Sprint C - Crew Roster Functionality', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    
-    // Mock Forge bridge
-    vi.mock('@forge/bridge', () => ({
-      storage: mockStorage,
-      api: mockJiraApi
-    }));
   });
 
   describe('getCrewRoster', () => {
@@ -260,6 +261,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       mockJiraApi.requestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) })
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
@@ -272,7 +274,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       expect(result.data[1].openTicketCount).toBe(3);
     });
 
-    it('should handle API errors gracefully', async () => {
+    it('should surface API errors when assignable users and myself fallback both fail', async () => {
       mockJiraApi.requestJira.mockRejectedValue(new Error('API error'));
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });

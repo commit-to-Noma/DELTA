@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { getContextSafe } from './services/forgeBridge';
 import { AppShell } from './components/shell/AppShell';
 import { IssuePanel } from './components/jira/IssuePanel';
-import { ValidatorConfig } from './components/jira/ValidatorConfig';
 
 const LandingPage = React.lazy(() =>
   import('./components/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
+);
+const ValidatorConfig = React.lazy(() =>
+  import('./components/jira/ValidatorConfig').then(({ ValidatorConfig }) => ({ default: ValidatorConfig }))
 );
 
 export const App: React.FC = () => {
@@ -53,7 +55,9 @@ export const App: React.FC = () => {
   return (
     <div className={`${rootMinHeight} bg-onyx-950`}>
       {currentMode === 'validator' ? (
-        <ValidatorConfig context={validatorContext} />
+        <React.Suspense fallback={<div className="min-h-[360px] p-5 text-storm-400" role="status">Loading approval gate...</div>}>
+          <ValidatorConfig context={validatorContext} />
+        </React.Suspense>
       ) : currentMode === 'panel' ? (
         <div className="p-4 max-w-4xl mx-auto">
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={() => setCurrentMode('app')} />

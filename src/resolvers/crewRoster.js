@@ -391,11 +391,40 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
         error: 'Failed to fetch assignable users'
       };
     }
-    
-    // Get assignable users for the project
-    const usersResponse = await api.asUser().requestJira(route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=25`);
-    
-    const users = await usersResponse.json();
+
+    let users = [];
+    try {
+      const usersResponse = await api.asUser().requestJira(
+        route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=25`
+      );
+      users = await usersResponse.json();
+      if (!Array.isArray(users)) users = [];
+    } catch (error) {
+      console.warn('[DELTA] Assignable-user search failed; falling back to current Jira user:', error);
+    }
+
+    if (users.length === 0) {
+      try {
+        const myselfResponse = await api.asUser().requestJira(route`/rest/api/3/myself`);
+        const myself = await myselfResponse.json();
+        if (myself?.accountId) {
+          users = [{
+            accountId: myself.accountId,
+            displayName: myself.displayName || myself.name || myself.accountId,
+            emailAddress: myself.emailAddress || ''
+          }];
+        }
+      } catch (error) {
+        console.warn('[DELTA] Current Jira user fallback failed:', error);
+      }
+    }
+
+    if (users.length === 0) {
+      return {
+        success: false,
+        error: 'Failed to fetch assignable users'
+      };
+    }
     
     // For each user, get their open ticket count
     const usersWithWorkload = await Promise.all(users.map(async (user) => {

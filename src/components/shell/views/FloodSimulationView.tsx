@@ -340,7 +340,8 @@ export const FloodSimulationView: React.FC = () => {
         ...(stageMode === 'live-playback' && {
           initialStorageM3: Math.round(simStateRef.current.accounting.initialStorageM3),
           cumulativeInfiltrationM3: Math.round(simStateRef.current.accounting.cumulativeInfiltrationM3),
-          cumulativeBoundaryOutflowM3: Math.round(simStateRef.current.accounting.cumulativeBoundaryOutflowM3)
+          cumulativeBoundaryOutflowM3: Math.round(simStateRef.current.accounting.cumulativeBoundaryOutflowM3),
+          massBalanceErrorM3: Math.round(simStateRef.current.accounting.massBalanceErrorM3 * 100) / 100
         })
       });
       setSaveTelemetryStatus(res?.success ? 'Snapshot saved' : (res as any)?.error?.message || 'Snapshot save failed');

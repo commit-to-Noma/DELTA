@@ -852,7 +852,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   } else if (recommendedDiff.improvedHospitalCount > 0) {
                     leadExplanation = `Improved access to ${recommendedDiff.improvedHospitalCount} hospital${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''} during the emergency.`;
                   } else {
-                    leadExplanation = 'Provided the most balanced outcome across all hydraulic performance measures.';
+                    leadExplanation = 'it provided the most balanced outcome across all hydraulic performance measures.';
                   }
                   
                   return (
@@ -878,7 +878,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   } else if (diff.spatialDeflection?.adverseCellCount > 0) {
                     reason = `caused adverse local ponding on ${diff.spatialDeflection.adverseCellCount} cell${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
                   } else if (diff.protectedRoadCount < 1) {
-                    reason = 'did not protect critical emergency corridors';
+                    reason = 'its screened result did not protect critical emergency corridors';
                   } else {
                     reason = 'had inferior performance on key hydraulic metrics';
                   }

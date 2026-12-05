@@ -210,7 +210,7 @@ export interface IncidentWorkspaceContextValue {
 const IncidentWorkspaceContext = createContext<IncidentWorkspaceContextValue | null>(null);
 
 export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeCatchmentId, setActiveCatchmentId] = useState<string>('boston-longwood');
+  const [activeCatchmentId, setActiveCatchmentIdState] = useState<string>('boston-longwood');
   
   const dataset = useMemo(() => {
     if (activeCatchmentId === 'boston-longwood') {
@@ -345,6 +345,15 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const [isComputingSandbox, setIsComputingSandbox] = useState<boolean>(false);
   const sandboxKeyRef = useRef<string>('');
 
+  const setActiveCatchmentId = useCallback((catchmentId: string) => {
+    setActiveCatchmentIdState(catchmentId);
+    if (catchmentId !== 'boston-longwood') {
+      setActiveDisruptionIdsState([]);
+      setCustomActions([]);
+      setSandboxResult(null);
+    }
+  }, []);
+
   // Reset solver caches when catchment changes
   useEffect(() => {
     // Clear all caches when catchment changes
@@ -359,13 +368,24 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     // Reset custom actions
     setCustomActions([]);
     setSandboxResult(null);
+    if (activeCatchmentId !== 'boston-longwood') {
+      setActiveDisruptionIdsState([]);
+    }
   }, [activeCatchmentId]);
 
   const addCustomAction = useCallback((a: CustomAction) => { const v = validateCustomAction(a); setCustomActions(prev => [...prev.filter(x => x.id !== v.id), v].slice(-12)); }, []);
   const removeCustomAction = useCallback((id: string) => setCustomActions(prev => prev.filter(x => x.id !== id)), []);
   const undoCustomAction = useCallback(() => setCustomActions(prev => prev.slice(0, -1)), []);
   const clearCustomActions = useCallback(() => setCustomActions([]), []);
-  const resetGoldenJourney = useCallback(() => { setCustomActions([]); setSandboxRainfallScale(1); setActiveProfileIdState('reference-noaa-50yr'); setActiveDisruptionIdsState(['disruption-brookline-culvert']); setSelectedPlanId('plan-gamma'); }, []);
+  const resetGoldenJourney = useCallback(() => {
+    setCustomActions([]);
+    setSandboxRainfallScale(1);
+    setActiveProfileIdState('reference-noaa-50yr');
+    setActiveDisruptionIdsState(
+      activeCatchmentId === 'boston-longwood' ? ['disruption-brookline-culvert'] : []
+    );
+    setSelectedPlanId('plan-gamma');
+  }, [activeCatchmentId]);
 
   const activeProfile: StressProfile =
     AUTHORITATIVE_STRESS_PROFILES[activeProfileId] || AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr'];

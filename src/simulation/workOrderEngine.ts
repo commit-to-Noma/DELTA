@@ -677,7 +677,7 @@ export function getSeedWorkOrders(): OperationalWorkOrder[] {
       approvalTimestamp: '2026-11-25T14:30:00.000Z'
     },
     engineeringRationale: 'Plan Gamma addresses complete culvert blockage at Brookline Ave intake, modeling a 12.5 m³/s nominal capacity heuristic that avoids 22 m³ of surface floodwater along primary hospital access corridors under screening simulation.',
-    linkedIssueKey: 'JSM-4902',
+    linkedIssueKey: 'PLAT-4902',
     linkedAt: '2026-11-25T14:32:00.000Z'
   };
 

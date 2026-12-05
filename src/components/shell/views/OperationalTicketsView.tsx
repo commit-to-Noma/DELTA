@@ -796,7 +796,7 @@ export const OperationalTicketsView: React.FC = () => {
                             type="text"
                             value={linkInputMap[wo.workOrderId] || ''}
                             onChange={(e) => setLinkInputMap({ ...linkInputMap, [wo.workOrderId]: e.target.value })}
-                            placeholder="Jira Issue Key (e.g. JSM-4902)"
+                            placeholder="Jira Issue Key (e.g. PLAT-1234)"
                             className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-48 font-mono"
                           />
                           <button
@@ -812,13 +812,13 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage === 'JIRA_LINKED' && (
                         <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>ACTIVE JIRA BINDING: {wo.jiraIntegration?.linkedIssueKey}</span>
+                          <span>LIVE JIRA ISSUE BINDING: {wo.jiraIntegration?.linkedIssueKey}</span>
                           <ExternalLink className="w-3.5 h-3.5 text-storm-500" />
                         </div>
                       )}
                       {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
                         ['DEC-2026-079', 'DEC-2026-080', 'DEC-2026-081'].includes(wo.decisionId)
-                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold text-xs whitespace-nowrap">Demo example — approve in Step 2 to create a dispatchable work order</span>
+                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold text-xs whitespace-nowrap">EXAMPLE TEMPLATE — NOT A LIVE TICKET — approve in Step 2 to create a dispatchable work order</span>
                           : <button onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded font-bold text-xs whitespace-nowrap">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'DISPATCH LIVE JIRA ISSUE'}</button>
                       )}
                       {dispatchState[wo.workOrderId] && (
@@ -1141,7 +1141,7 @@ export const OperationalTicketsView: React.FC = () => {
                 : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
             }`}
           >
-            JIRA LINKED ({countLinked})
+            ISSUE LINKED ({countLinked})
           </button>
         </div>
 
@@ -1319,6 +1319,37 @@ export const OperationalTicketsView: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+
+                {crewRoster.length === 0 && assignableUsers.length > 0 && (
+                  <div className="p-3 border border-cyan-800 bg-cyan-950/20 rounded text-xs space-y-2">
+                    <div className="font-bold text-cyan-200">Assignable Jira users</div>
+                    {assignableUsers.map((user) => (
+                      <div key={user.accountId} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-storm-200">
+                          {user.displayName || user.accountId}
+                          <span className="ml-2 text-storm-500">{user.openTicketCount || 0} open tickets</span>
+                        </span>
+                        <button
+                          onClick={() => {
+                            if (crewRoster.some((member) => member.accountId === user.accountId)) return;
+                            setCrewRoster([
+                              ...crewRoster,
+                              {
+                                accountId: user.accountId,
+                                agency: '',
+                                specialty: '',
+                                onDuty: false
+                              }
+                            ]);
+                          }}
+                          className="px-3 py-1 rounded border border-cyan-700 bg-cyan-900/30 text-cyan-200 hover:bg-cyan-900/50"
+                        >
+                          Add to Roster
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 
                 {/* Add User Button */}
                 <div className="flex justify-end">

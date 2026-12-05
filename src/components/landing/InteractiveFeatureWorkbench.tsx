@@ -401,7 +401,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     <div className="flex justify-between text-storm-400">
                       <span>JSM DISPATCH TICKET:</span>
                       <span className="text-safety-orange font-bold flex items-center gap-1">
-                        JSM-4902 <ExternalLink className="w-3 h-3" />
+                        PLAT-4902 <ExternalLink className="w-3 h-3" />
                       </span>
                     </div>
                     <div className="flex justify-between text-storm-400">
