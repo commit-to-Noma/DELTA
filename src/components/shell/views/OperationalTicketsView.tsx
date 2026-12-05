@@ -350,10 +350,10 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.stage.replace('_', ' ')}
                     </span>
 
-                    {wo.jiraIntegration?.linkedIssueKey && (
+                    {!isDemoWorkOrder(wo) && wo.jiraIntegration?.linkedIssueKey && (
                       <span className="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-700 text-cyan-300 text-[10px] font-bold flex items-center gap-1">
                         <LinkIcon className="w-3 h-3 text-cyan-400" />
-                        JIRA: {wo.jiraIntegration.linkedIssueKey}
+                        ISSUE: {wo.jiraIntegration.linkedIssueKey}
                       </span>
                     )}
                   </div>
@@ -383,7 +383,7 @@ export const OperationalTicketsView: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid="work-order-compact-summary">
                     <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><MapPin className="w-3 h-3 inline mr-1 text-safety-orange" />Target Site: <strong>{wo.targetLocation.name}</strong></span>
                     <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><Wrench className="w-3 h-3 inline mr-1 text-cyan-400" />Equipment: {wo.tacticalEquipment.length} item{wo.tacticalEquipment.length === 1 ? '' : 's'}{wo.tacticalEquipment.length > 0 ? ` — ${wo.tacticalEquipment.slice(0, 2).join(', ')}` : ''}</span>
-                    {wo.jiraIntegration?.linkedIssueKey ? (
+                    {!isDemoWorkOrder(wo) && wo.jiraIntegration?.linkedIssueKey ? (
                       <button 
                         onClick={async () => {
                           try {
