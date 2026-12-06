@@ -15,6 +15,9 @@ const initialConfig: ValidatorConfigValue = {
   projectKey: ''
 };
 
+let onConfigureRegistered = false;
+let activeOnConfigureGetter: (() => string) | null = null;
+
 export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
   const savedConfig = parseWorkflowValidatorConfig(context?.extension?.validatorConfig);
   const [config, setConfig] = useState<ValidatorConfigValue>(savedConfig || initialConfig);
@@ -25,30 +28,28 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
 
   useEffect(() => {
     configRef.current = config;
+    activeOnConfigureGetter = () => JSON.stringify(validateWorkflowValidatorConfig(configRef.current));
   }, [config]);
 
   useEffect(() => {
-    if (readOnly) return;
-    
-    let isMounted = true;
-    
+    if (readOnly || onConfigureRegistered) return;
+    onConfigureRegistered = true;
+    activeOnConfigureGetter = () => JSON.stringify(validateWorkflowValidatorConfig(configRef.current));
+
     const registerWorkflowRules = async () => {
       try {
         const { workflowRules } = await import('@forge/jira-bridge');
-        if (isMounted) {
-          workflowRules.onConfigure(() => JSON.stringify(validateWorkflowValidatorConfig(configRef.current)))
-            .catch((error) => console.error('[DELTA] Could not register workflow validator configuration', error));
-        }
+        await workflowRules.onConfigure(() =>
+          activeOnConfigureGetter
+            ? activeOnConfigureGetter()
+            : JSON.stringify(validateWorkflowValidatorConfig(configRef.current))
+        );
       } catch (error) {
-        console.warn('[DELTA] Forge bridge not available outside Jira environment:', error);
+        console.error('[DELTA] Could not register workflow validator configuration', error);
       }
     };
-    
+
     registerWorkflowRules();
-    
-    return () => {
-      isMounted = false;
-    };
   }, [readOnly]);
 
   const update = <K extends keyof ValidatorConfigValue>(key: K, value: ValidatorConfigValue[K]) => {
@@ -56,22 +57,22 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
   };
 
   return (
-    <main className="min-h-[360px] bg-onyx-950 p-5 text-white">
-      <section className="mx-auto max-w-xl space-y-4 rounded-lg border border-onyx-700 bg-onyx-900 p-5">
+    <main className="min-h-[320px] max-h-[360px] overflow-y-auto bg-onyx-950 p-3 text-white">
+      <section className="mx-auto max-w-xl space-y-2.5 rounded-lg border border-onyx-700 bg-onyx-900 p-3">
         <header>
-          <h1 className="text-lg font-bold">DELTA approval gate</h1>
-          <p className="mt-1 text-sm text-storm-400">Configure the approver policy for this workflow transition.</p>
+          <h1 className="text-base font-bold leading-tight">DELTA approval gate</h1>
+          <p className="mt-0.5 text-xs text-storm-400">Configure the approver policy for this workflow transition.</p>
         </header>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-0.5 text-xs">
           <span>Required approver project role</span>
           <input
             value={config.commanderRole}
             onChange={(event) => update('commanderRole', event.target.value)}
             disabled={readOnly}
-            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-2.5 py-1.5 text-xs disabled:opacity-70"
           />
         </label>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-0.5 text-xs">
           <span>Limit this rule to a Jira project (optional)</span>
           <input
             value={config.projectKey}
@@ -80,14 +81,14 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
             maxLength={20}
             pattern="[A-Z][A-Z0-9_]{0,19}"
             placeholder="Blank applies to every project using this workflow"
-            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-2.5 py-1.5 text-xs disabled:opacity-70"
             aria-label="Target Jira project key"
           />
-          <p className="text-xs text-storm-400">
+          <p className="text-[11px] leading-snug text-storm-400">
             Set a project key when this workflow is shared; issues in other projects will bypass this DELTA gate.
           </p>
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-xs">
           <input
             type="checkbox"
             checked={config.allowAdminFallback}
@@ -96,19 +97,19 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
           />
           Allow Jira Administrators as an approver fallback
         </label>
-        <label className="block space-y-1 text-sm">
+        <label className="block space-y-0.5 text-xs">
           <span>Strictness policy</span>
           <select
             value={config.strictnessPolicy}
             onChange={(event) => update('strictnessPolicy', event.target.value as ValidatorConfigValue['strictnessPolicy'])}
             disabled={readOnly}
-            className="w-full rounded border border-onyx-700 bg-onyx-950 px-3 py-2 disabled:opacity-70"
+            className="w-full rounded border border-onyx-700 bg-onyx-950 px-2.5 py-1.5 text-xs disabled:opacity-70"
           >
             <option value="standard">Standard — approved or dispatched decisions with a signed approver</option>
             <option value="strict">Strict — approved decisions with approver account ID and timestamp</option>
           </select>
         </label>
-        {!readOnly && <p className="text-xs text-storm-400">Jira saves these settings when you select Add or Update.</p>}
+        {!readOnly && <p className="text-[11px] text-storm-400">Jira saves these settings when you select Add or Update.</p>}
       </section>
     </main>
   );
