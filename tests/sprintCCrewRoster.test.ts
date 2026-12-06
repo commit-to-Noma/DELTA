@@ -251,7 +251,6 @@ describe('Sprint C - Crew Roster Functionality', () => {
       ];
       
       const mockSearchResults = {
-        total: 3,
         issues: [
           { key: 'JSM-1', fields: { assignee: { accountId: 'user1' } } },
           { key: 'JSM-2', fields: { assignee: { accountId: 'user1' } } },
@@ -261,8 +260,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       mockJiraApi.requestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 2 }) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 1 }) });
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
       

@@ -1,5 +1,6 @@
 import ResolverModule from '@forge/resolver';
 import { assertProjectBinding, normalizeProjectKey, projectKeyFromIssueKey, resolveReadProjectScope, verifyProjectReadAccess, resolveTrustedProject } from './projectContext.js';
+import { verifyIncidentCommanderAuthorization } from './authPolicy.js';
 import {
   recordDecision,
   getDecision,
@@ -478,8 +479,12 @@ resolver.define('getDecision', async (req) => {
   return await getDecision(decisionId);
 });
 
-resolver.define('listDecisions', async () => {
-  return await listDecisions();
+resolver.define('listDecisions', async (req) => {
+  const result = await listDecisions();
+  const projectKey = resolveTrustedProject(req?.context).projectKey;
+  if (!projectKey) return result;
+  const records = result.data.filter((decision) => decisionMatchesProjectScope(decision, projectKey));
+  return { ...result, data: records, count: records.length };
 });
 
 resolver.define('getDecisionForIssue', async (req) => {
@@ -524,8 +529,25 @@ resolver.define('getWorkOrder', async (req) => {
   return await getWorkOrder(workOrderId);
 });
 
-resolver.define('listWorkOrders', async () => {
-  return await listWorkOrders();
+function workOrderMatchesProjectScope(workOrder, projectKey) {
+  if (!projectKey) return true;
+  const issueKey = workOrder?.jiraIntegration?.linkedIssueKey || workOrder?.linkedIssueKey || workOrder?.dispatchedIssueKey;
+  const recordProjectKey = normalizeProjectKey(workOrder?.projectKey || workOrder?.jiraIntegration?.projectKey) ||
+    projectKeyFromIssueKey(issueKey);
+  if (!recordProjectKey) return false;
+  return !assertProjectBinding({
+    trustedProjectKey: projectKey,
+    candidateProjectKey: workOrder?.projectKey || workOrder?.jiraIntegration?.projectKey,
+    candidateIssueKey: issueKey
+  });
+}
+
+resolver.define('listWorkOrders', async (req) => {
+  const result = await listWorkOrders();
+  const projectKey = resolveTrustedProject(req?.context).projectKey;
+  if (!projectKey) return result;
+  const records = result.data.filter((workOrder) => workOrderMatchesProjectScope(workOrder, projectKey));
+  return { ...result, data: records, count: records.length };
 });
 
 resolver.define('getWorkOrderForIssue', async (req) => {
@@ -582,21 +604,28 @@ resolver.define('publishAuditToConfluence', async (req) => {
   return result;
 });
 
-// Add missing resolver definitions
-resolver.define('kv:set', async (req) => {
-  // Mock implementation for testing - in a real implementation this would interact with Forge KVS
-  console.info('[DELTA] kv:set mock called', req?.payload || req);
-  return { success: true, data: req?.payload || req };
-});
-
-resolver.define('confluence:create-page', async (req) => {
-  // Mock implementation for testing - in a real implementation this would create a Confluence page
-  console.info('[DELTA] confluence:create-page mock called', req?.payload || req);
-  return { success: true, data: { pageId: 'mock-page-id', url: 'https://example.atlassian.net/wiki/spaces/OPS/pages/mock-page-id' } };
-});
-
 resolver.define('getGovernanceSettings', async () => await getGovernanceSettings());
-resolver.define('saveGovernanceSettings', async (req) => await saveGovernanceSettings(req?.payload || req));
+resolver.define('saveGovernanceSettings', async (req) => {
+  const authContext = req?.context || null;
+  const accountId = authContext?.accountId || authContext?.principal?.accountId || null;
+  const trusted = resolveTrustedProject(authContext);
+  const auth = await verifyIncidentCommanderAuthorization({
+    accountId,
+    projectKey: trusted.projectKey,
+    projectId: trusted.projectId,
+    context: authContext
+  });
+  if (!auth.isAuthorized) {
+    return {
+      success: false,
+      error: {
+        code: 'UNAUTHORIZED_INCIDENT_COMMANDER',
+        message: auth.reason || 'Incident Commander or Administrator authorization is required to update governance settings.'
+      }
+    };
+  }
+  return await saveGovernanceSettings(req?.payload || req);
+});
 resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
 resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
 resolver.define('getSimulationSnapshotForPanel', async (req) => { const projectKey = resolveTrustedProject(req?.context).projectKey; const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey); const e = await evaluateInterventions(null, projectKey); return { success: true, simulation: s, evaluation: e }; });

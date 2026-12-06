@@ -97,6 +97,20 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
     }
     
     // Prepare the hydraulic configuration
+    const numCells = nx * ny;
+    const defaultInfilMmPerHour = modifiedCatchment.metadata?.infiltrationRateMmPerHour ?? 2.0;
+    const infiltrationRate = new Float64Array(numCells);
+    infiltrationRate.fill((defaultInfilMmPerHour / 1000) / 3600);
+
+    const drainageInlets = (modifiedCatchment.modelledDrainageInlets || []).map((inlet) => ({
+      index: inlet.gridIndex ?? inlet.index,
+      capacityM3PerSec: inlet.designCapacityM3PerSec ?? inlet.capacityM3PerSec ?? 0,
+      blockageRatio: inlet.inletId === 'CULVERT-01-BROOKLINE'
+        ? blockagePercentage / 100.0
+        : (inlet.blockageRatio ?? inlet.defaultBlockageRatio ?? 0),
+      inletId: inlet.inletId
+    }));
+
     const config = {
       nx: nx,
       ny: ny,
@@ -104,8 +118,8 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
       dy: dy,
       elevation: elevationArray,
       manningN: modifiedCatchment.metadata?.manningN || 0.025,
-      infiltrationRate: null, // Not available in this dataset
-      drainageInlets: modifiedCatchment.modelledDrainageInlets || [],
+      infiltrationRate,
+      drainageInlets,
       openBoundaryIndices: [] // Not available in this dataset
     };
     

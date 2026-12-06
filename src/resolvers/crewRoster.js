@@ -426,8 +426,17 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
       };
     }
     
-    // For each user, get their open ticket count
-    const usersWithWorkload = await Promise.all(users.map(async (user) => {
+    // Fetch open issue counts across all assignable users in a single JQL call
+    // (/rest/api/3/search/jql does not return `total`, so we count issues per assignee in JS).
+    const openCountByAccountId = new Map();
+    let workloadFailed = false;
+    const quotedAccountIds = users
+      .map((u) => u?.accountId)
+      .filter(Boolean)
+      .map((id) => `"${String(id).replace(/"/g, '\\"')}"`)
+      .join(', ');
+
+    if (quotedAccountIds) {
       try {
         const searchResponse = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
           method: 'POST',
@@ -435,27 +444,38 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            jql: `assignee = "${user.accountId}" AND status != Done AND status != Cancelled ORDER BY created DESC`,
-            maxResults: 0 // We only need the count
+            jql: `project = "${projectKey}" AND assignee in (${quotedAccountIds}) AND statusCategory != Done`,
+            fields: ['assignee'],
+            maxResults: 100
           })
         });
-        
+
         const searchResult = await searchResponse.json();
-        const openTicketCount = searchResult.total || 0;
-        
-        return {
-          ...user,
-          openTicketCount
-        };
+        const issues = Array.isArray(searchResult?.issues) ? searchResult.issues : [];
+        for (const issue of issues) {
+          const assigneeId = issue?.fields?.assignee?.accountId;
+          if (assigneeId) {
+            openCountByAccountId.set(assigneeId, (openCountByAccountId.get(assigneeId) || 0) + 1);
+          }
+        }
       } catch (error) {
-        console.warn(`Failed to fetch workload for user ${user.accountId}:`, error);
-        return {
-          ...user,
-          openTicketCount: null,
-          workloadStatus: 'UNAVAILABLE'
-        };
+        workloadFailed = true;
+        console.warn('[DELTA] Failed to fetch project workload via JQL:', error);
       }
-    }));
+    }
+
+    const usersWithWorkload = users.map((user) => (
+      workloadFailed
+        ? {
+            ...user,
+            openTicketCount: null,
+            workloadStatus: 'UNAVAILABLE'
+          }
+        : {
+            ...user,
+            openTicketCount: openCountByAccountId.get(user.accountId) || 0
+          }
+    ));
     
     return {
       success: true,
