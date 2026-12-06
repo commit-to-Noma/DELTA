@@ -25,7 +25,7 @@ screening results for the active catchment, preloaded with Boston Longwood.
    match a Forge KVS evaluation snapshot with the same scenario hash. DELTA does
    not re-run the PDE solver server-side and this is not a cryptographic ledger.
 5. **Project authorization.** Every read action verifies project access as the
-   calling Jira user. A headless client may supply either `projectKey` or `issueKey` on any of the 7 read actions.
+   calling Jira user. A headless client may supply either `projectKey` or `issueKey` on any of the 8 read actions.
 
 ## Tool names and inputs
 

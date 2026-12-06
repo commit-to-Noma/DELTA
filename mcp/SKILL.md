@@ -27,11 +27,11 @@ plainly; do not infer missing measurements.
 ## Authorization
 
 - Every read action requires project read authorization as the calling Jira
-  user. A headless client may supply either `projectKey` or `issueKey` on any of the 7 read actions.
+  user. A headless client may supply either `projectKey` or `issueKey` on any of the 8 read actions.
 
 ## Available tools and inputs
 
-These are the seven Forge Rovo action keys and matching MCP tool names. Each
+These are the eight Forge Rovo action keys and matching MCP tool names. Each
 `projectKey` is optional when Forge can derive the scope from Jira UI context.
 
 | Tool/action key | Inputs |

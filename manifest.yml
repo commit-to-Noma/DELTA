@@ -50,6 +50,7 @@ modules:
           - get-simulation-status
           - evaluate-interventions
           - get-decision-record
+          - simulate-what-if
           - list-decision-records
           - query-teamwork-graph
           - query-facility-dependencies

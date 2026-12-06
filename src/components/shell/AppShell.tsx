@@ -48,7 +48,7 @@ const PRIMARY_STAGES: {
 ];
 
 const CatchmentSwitcher: React.FC = () => {
-  const { activeCatchmentId, setActiveCatchmentId } = useIncidentWorkspace();
+  const { activeCatchmentId, setActiveCatchmentId, setActiveStage } = useIncidentWorkspace();
   const [isOpen, setIsOpen] = useState(false);
 
   const catchmentOptions = [
@@ -117,8 +117,11 @@ const CatchmentSwitcher: React.FC = () => {
                   type="button"
                   className="w-full text-left px-3 py-2.5 text-sm text-storm-300 hover:bg-onyx-850 hover:text-storm-100 transition-colors duration-150 ease-in-out flex items-center gap-2"
                   onClick={() => {
-                    // TODO: Implement custom catchment import
                     setIsOpen(false);
+                    setActiveStage('simulation');
+                    window.setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent('delta:open-custom-catchment-import'));
+                    }, 50);
                   }}
                 >
                   <MapPin className="w-4 h-4 flex-shrink-0" />

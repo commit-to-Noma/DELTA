@@ -101,6 +101,17 @@ export const FloodSimulationView: React.FC = () => {
   const [customPresetResult, setCustomPresetResult] = useState<CustomSandboxResult | null>(null);
   const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
   const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
+  const customPresetInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOpenImport = () => {
+      customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      customPresetInputRef.current?.focus();
+      customPresetInputRef.current?.click();
+    };
+    window.addEventListener('delta:open-custom-catchment-import', handleOpenImport);
+    return () => window.removeEventListener('delta:open-custom-catchment-import', handleOpenImport);
+  }, []);
 
   const { nx, ny } = dataset.metadata.grid;
   const planBeta = evaluationResult?.differentials?.['plan-beta'];
@@ -666,7 +677,7 @@ export const FloodSimulationView: React.FC = () => {
               <div className="text-[10px] font-mono font-bold uppercase text-cyan-200">Custom catchment grid preset</div>
               <label className="block text-[10px] text-storm-300">
                 Import JSON or GeoJSON
-                <input type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
+                <input ref={customPresetInputRef} type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={loadSamplePreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Load non-Boston sample</button>
