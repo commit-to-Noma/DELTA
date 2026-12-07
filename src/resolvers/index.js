@@ -447,10 +447,27 @@ export async function evaluateInterventions(storageOverride = null, projectKey =
 }
 
 // Register for Custom UI bridge calls (camelCase and kebab-case)
-resolver.define('getSimulationStatus', async (req) => await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, resolveTrustedProject(req?.context).projectKey));
-resolver.define('get-simulation-status', async (req) => await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, resolveTrustedProject(req?.context).projectKey));
-resolver.define('evaluateInterventions', async (req) => await evaluateInterventions(null, resolveTrustedProject(req?.context).projectKey));
-resolver.define('evaluate-interventions', async (req) => await evaluateInterventions(null, resolveTrustedProject(req?.context).projectKey));
+function resolveTrustedCustomUiScope(req) {
+  const projectKey = resolveTrustedProject(req?.context).projectKey;
+  return { projectKey, trustLevel: projectKey ? 'trusted' : 'unknown' };
+}
+
+resolver.define('getSimulationStatus', async (req) => {
+  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  return await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey, trustLevel);
+});
+resolver.define('get-simulation-status', async (req) => {
+  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  return await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey, trustLevel);
+});
+resolver.define('evaluateInterventions', async (req) => {
+  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  return await evaluateInterventions(null, projectKey, trustLevel);
+});
+resolver.define('evaluate-interventions', async (req) => {
+  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  return await evaluateInterventions(null, projectKey, trustLevel);
+});
 resolver.define('saveSimulationRun', async (req) => await saveSimulationRun(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
 resolver.define('saveSimulationSnapshot', async (req) => await saveSimulationSnapshot(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
 resolver.define('saveInterventionsEvaluation', async (req) => await saveInterventionsEvaluation(req?.payload || req, null, req?.context, resolveTrustedProject(req?.context).projectKey));
@@ -628,7 +645,12 @@ resolver.define('saveGovernanceSettings', async (req) => {
 });
 resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
 resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
-resolver.define('getSimulationSnapshotForPanel', async (req) => { const projectKey = resolveTrustedProject(req?.context).projectKey; const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey); const e = await evaluateInterventions(null, projectKey); return { success: true, simulation: s, evaluation: e }; });
+resolver.define('getSimulationSnapshotForPanel', async (req) => {
+  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey, trustLevel);
+  const e = await evaluateInterventions(null, projectKey, trustLevel);
+  return { success: true, simulation: s, evaluation: e };
+});
 resolver.define('getCrewRoster', async (req) => await getCrewRoster(resolveTrustedProject(req?.context).projectKey, null, req?.context));
 resolver.define('saveCrewRoster', async (req) => await saveCrewRoster(req?.payload || req, resolveTrustedProject(req?.context).projectKey, null, req?.context));
 resolver.define('getAssignableUsersWithWorkload', async (req) => await getAssignableUsersWithWorkload(resolveTrustedProject(req?.context).projectKey, req?.context));

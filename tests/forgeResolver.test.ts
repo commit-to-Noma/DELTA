@@ -289,4 +289,133 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     expect(listRes.success).toBe(true);
     expect(listRes.count).toBe(1);
   });
+
+  it('TEST-RES-07: Custom UI bridge reads project-scoped snapshot and evaluation for Issue Panel without cross-project leakage', async () => {
+    const platProjectContext = {
+      accountId: 'acc-plat',
+      extension: { project: { key: 'PLAT' } }
+    };
+    const platIssueContext = {
+      accountId: 'acc-plat',
+      extension: { issue: { key: 'PLAT-33511' } }
+    };
+    const otherIssueContext = {
+      accountId: 'acc-other',
+      extension: { issue: { key: 'OTHER-1' } }
+    };
+
+    const snapshotPayload = {
+      profileId: '50-year',
+      elapsedSeconds: 150,
+      currentStorageM3: 12000,
+      cumulativeDrainageM3: 4000,
+      peakDepthM: 0.42,
+      impassableRoadsCount: 2,
+      atRiskFacilities: ["Brigham and Women's Hospital"],
+      activeDisruptionIds: []
+    };
+
+    const saveSnapRes = await handler({
+      call: { functionKey: 'saveSimulationSnapshot', payload: snapshotPayload },
+      context: platProjectContext
+    }, platProjectContext);
+    expect(saveSnapRes.success).toBe(true);
+    expect(saveSnapRes.data.projectKey).toBe('PLAT');
+
+    const evaluationPayload = {
+      canonicalScenario: {
+        stormId: '50-year',
+        stormDepthMm: 100,
+        durationHours: 6,
+        activeDisruptionIds: []
+      },
+      baseline: {
+        totalWaterVolumeM3: 16000,
+        totalDrainedM3: 4000,
+        currentStorageM3: 12000,
+        maxWaterDepthM: 0.42,
+        impassableRoadsCount: 2
+      },
+      planAlpha: {
+        totalWaterVolumeM3: 16000,
+        totalDrainedM3: 5000,
+        currentStorageM3: 11000,
+        maxWaterDepthM: 0.35,
+        impassableRoadsCount: 1
+      },
+      planBeta: {
+        totalWaterVolumeM3: 16000,
+        totalDrainedM3: 7000,
+        currentStorageM3: 9000,
+        maxWaterDepthM: 0.25,
+        impassableRoadsCount: 0
+      },
+      planGamma: {
+        totalWaterVolumeM3: 16000,
+        totalDrainedM3: 5500,
+        currentStorageM3: 10500,
+        maxWaterDepthM: 0.3,
+        impassableRoadsCount: 1
+      },
+      differentials: {
+        'plan-alpha': {
+          avoidedSurfaceVolumeM3: 1000,
+          peakDepthReductionM: 0.07,
+          protectedRoadCount: 1,
+          protectedRoadNames: ['Francis St']
+        },
+        'plan-beta': {
+          avoidedSurfaceVolumeM3: 3000,
+          peakDepthReductionM: 0.17,
+          protectedRoadCount: 2,
+          protectedRoadNames: ['Francis St', 'Brookline Ave']
+        },
+        'plan-gamma': {
+          avoidedSurfaceVolumeM3: 1500,
+          peakDepthReductionM: 0.12,
+          protectedRoadCount: 1,
+          protectedRoadNames: ['Francis St']
+        }
+      }
+    };
+
+    const saveEvalRes = await handler({
+      call: { functionKey: 'saveInterventionsEvaluation', payload: evaluationPayload },
+      context: platProjectContext
+    }, platProjectContext);
+    expect(saveEvalRes.success).toBe(true);
+    expect(saveEvalRes.data.projectKey).toBe('PLAT');
+
+    const panelRes = await handler({
+      call: { functionKey: 'getSimulationSnapshotForPanel', payload: {} },
+      context: platIssueContext
+    }, platIssueContext);
+    expect(panelRes.success).toBe(true);
+    expect(panelRes.simulation.status).toBe('COMPLETED_RUN');
+    expect(panelRes.simulation.data.projectKey).toBe('PLAT');
+    expect(panelRes.evaluation.status).toBe('COMPLETED_EVALUATION');
+    expect(panelRes.evaluation.data.projectKey).toBe('PLAT');
+
+    const statusRes = await handler({
+      call: { functionKey: 'getSimulationStatus', payload: {} },
+      context: platIssueContext
+    }, platIssueContext);
+    expect(statusRes.status).toBe('COMPLETED_RUN');
+    expect(statusRes.data.projectKey).toBe('PLAT');
+
+    const evalRes = await handler({
+      call: { functionKey: 'evaluateInterventions', payload: {} },
+      context: platIssueContext
+    }, platIssueContext);
+    expect(evalRes.status).toBe('COMPLETED_EVALUATION');
+    expect(evalRes.data.projectKey).toBe('PLAT');
+
+    const otherPanelRes = await handler({
+      call: { functionKey: 'getSimulationSnapshotForPanel', payload: {} },
+      context: otherIssueContext
+    }, otherIssueContext);
+    expect(otherPanelRes.success).toBe(true);
+    expect(otherPanelRes.simulation.status).toBe('NO_RUN');
+    expect(otherPanelRes.evaluation.status).toBe('NO_RUN');
+  });
 });
