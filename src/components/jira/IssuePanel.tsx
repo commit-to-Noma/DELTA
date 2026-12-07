@@ -66,18 +66,23 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
   const [issueKey, setIssueKey] = useState<string>(initialIssueKey || '');
   const [snapshot, setSnapshot] = useState<any>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+
+  const fetchSnapshot = async (isMounted?: () => boolean) => {
+    setSnapshotError(null);
+    try {
+      const result: any = await invokeSafe('getSimulationSnapshotForPanel');
+      if (isMounted && !isMounted()) return;
+      if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
+      setSnapshot(result);
+    } catch (error) {
+      if (isMounted && !isMounted()) return;
+      setSnapshotError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   useEffect(() => {
     let active = true;
-    invokeSafe('getSimulationSnapshotForPanel')
-      .then((result: any) => {
-        if (!active) return;
-        if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
-        setSnapshot(result);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setSnapshotError(error instanceof Error ? error.message : String(error));
-      });
+    fetchSnapshot(() => active);
     return () => { active = false; };
   }, []);
   const [linkedDecision, setLinkedDecision] = useState<LinkedDecision | null>(null);
@@ -258,7 +263,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => fetchLinkedDecision(issueKey)}
+            onClick={() => {
+              fetchLinkedDecision(issueKey);
+              fetchSnapshot();
+            }}
             disabled={isLoading}
             className="px-2.5 py-1 rounded bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1 transition-colors text-[11px]"
             title="Refresh decision context"

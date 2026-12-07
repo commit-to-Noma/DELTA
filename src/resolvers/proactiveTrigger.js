@@ -1,6 +1,6 @@
 import api, { route } from '@forge/api';
 import { getStorageClient } from './decisionStorage.js';
-{}
+import { projectKeyFromIssueKey } from './projectContext.js';
 
 const FLOOD_TERMS = ['flood', 'drainage', 'culvert', 'stormwater', 'pump', 'sewer surcharge', 'muddy river', 'brookline'];
 export function isFloodIncidentText(text = '') { const t = String(text).toLowerCase(); return FLOOD_TERMS.some(term => t.includes(term)); }
@@ -23,7 +23,20 @@ export async function handleIssueCreatedTrigger(event, options = {}) {
   const dedupKey = `proactive-trigger:${issueKey}`;
   if (await client.get(dedupKey)) return { success: true, status: 'ALREADY_COMMENTED', issueKey };
   let status = options.simulationStatus;
-  if (!status) { try { const mod = await import('./index.js'); status = await mod.getSimulationStatus(options.storageOverride || null); } catch { status = { status: 'NO_RUN' }; } }
+  if (!status) {
+    try {
+      const mod = await import('./index.js');
+      const projectKey = projectKeyFromIssueKey(issueKey);
+      status = await mod.getSimulationStatus(
+        options.storageOverride || null,
+        undefined,
+        projectKey,
+        projectKey ? 'trusted' : 'unknown'
+      );
+    } catch {
+      status = { status: 'NO_RUN' };
+    }
+  }
   const adf = buildProactiveComment(status);
   if (options.customJiraClient?.requestJira) {
     await options.customJiraClient.requestJira(`/rest/api/3/issue/${issueKey}/comment`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ body: adf }) });
