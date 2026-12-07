@@ -3,8 +3,8 @@ import { CheckCircle2, XCircle } from 'lucide-react';
 
 export const ProblemSolutionSection: React.FC = () => {
   return (
-    <section id="problem" className="py-20 bg-onyx-950 border-b border-onyx-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="problem" className="scroll-mt-16 py-20 bg-onyx-950 border-b border-onyx-800/80">
+      <div data-reveal className="delta-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div>

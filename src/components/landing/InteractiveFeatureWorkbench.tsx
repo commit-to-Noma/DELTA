@@ -30,8 +30,8 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
   };
 
   return (
-    <section id="features" className="py-20 bg-onyx-950 border-b border-onyx-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="features" className="scroll-mt-16 py-20 bg-onyx-950 border-b border-onyx-800/80">
+      <div data-reveal className="delta-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div>
@@ -64,7 +64,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveModuleId(tab.id)}
-                className={`p-3.5 text-left rounded transition-all duration-150 border flex flex-col justify-between ${
+                className={`p-3.5 text-left rounded transition-all duration-200 border flex flex-col justify-between hover:-translate-y-0.5 ${
                   isActive
                     ? 'bg-onyx-850 border-safety-orange text-storm-50 shadow-safety'
                     : 'bg-onyx-900 border-onyx-800 text-storm-400 hover:bg-onyx-850 hover:text-storm-200'
@@ -101,7 +101,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
             </div>
           </div>
 
-          <div className="p-6 sm:p-8">
+          <div key={activeModuleId} className="delta-panel-enter p-6 sm:p-8">
             {/* MODULE 1: Terrain & Infrastructure Grid */}
             {activeModuleId === 'district' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">

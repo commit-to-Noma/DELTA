@@ -65,7 +65,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
 
         {/* Live Operational Spec HUD Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-16 max-w-4xl">
-          <div className="bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 shadow-tactical">
+          <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center justify-between text-storm-400 mb-1">
               <span className="font-mono text-[10px] uppercase">ZERO-EGRESS FORGE</span>
               <ShieldCheck className="w-3.5 h-3.5 text-hydro-500" />
@@ -74,7 +74,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             <div className="font-mono text-[10px] text-storm-400 mt-0.5">2D Physics Inside Your Tenant</div>
           </div>
 
-          <div className="bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 shadow-tactical">
+          <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '120ms' }}>
             <div className="flex items-center justify-between text-storm-400 mb-1">
               <span className="font-mono text-[10px] uppercase">GOVERNED WORKFLOW</span>
               <Lock className="w-3.5 h-3.5 text-safety-orange" />
@@ -83,7 +83,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             <div className="font-mono text-[10px] text-storm-400 mt-0.5">SHA-256 Verified KVS Record</div>
           </div>
 
-          <div className="bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 shadow-tactical">
+          <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '180ms' }}>
             <div className="flex items-center justify-between text-storm-400 mb-1">
               <span className="font-mono text-[10px] uppercase">GROUNDED AI &amp; MCP</span>
               <Sparkles className="w-3.5 h-3.5 text-purple-400" />
@@ -92,7 +92,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             <div className="font-mono text-[10px] text-storm-400 mt-0.5">8 Read-Only Tools • Human Decides</div>
           </div>
 
-          <div className="bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 shadow-tactical">
+          <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '240ms' }}>
             <div className="flex items-center justify-between text-storm-400 mb-1">
               <span className="font-mono text-[10px] uppercase">FIELD EXECUTION</span>
               <Ticket className="w-3.5 h-3.5 text-emerald-400" />
