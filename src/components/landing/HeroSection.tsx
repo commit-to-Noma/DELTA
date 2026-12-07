@@ -10,13 +10,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
   return (
     <section className="relative min-h-[88vh] flex flex-col justify-center border-b border-onyx-800/80 bg-onyx-950 overflow-hidden">
       {/* Background Interactive Topographic Visualizer */}
-      <div className="absolute inset-0 z-0 opacity-65">
+      <div className="absolute inset-0 z-0 opacity-80">
         <TerrainContourCanvas className="w-full h-full" showCoordinates={true} />
       </div>
 
       {/* Subtle Dark Vignette Gradients */}
       <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-onyx-950 via-transparent to-onyx-950/75" />
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-onyx-950/95 via-onyx-950/55 to-transparent" />
+      <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-onyx-950/90 via-onyx-950/40 to-transparent" />
 
       {/* Main Content Container */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
@@ -40,7 +40,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
           </div>
 
           <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
-            When flash floods hit, a single wrong drain decision can cut off hospital access. <strong className="text-storm-100 font-semibold">DELTA</strong> models your terrain in seconds, proves which intervention works best before crews roll, and turns human-approved plans into governed Jira work orders.
+            Urban flash floods threaten entire districts—overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> pairs a deterministic 2D diffusive-wave terrain solver with Atlassian Rovo and Jira governance: simulate storm runoff across your catchment, compare competing engineering interventions side-by-side, replan live as conditions shift, and turn human-approved decisions into crewed, auditable Jira work orders.
           </p>
 
           {/* Primary CTA and Spec Buttons */}
@@ -67,7 +67,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-16 max-w-4xl">
           <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center justify-between text-storm-400 mb-1">
-              <span className="font-mono text-[10px] uppercase">ZERO-EGRESS FORGE</span>
+              <span className="font-mono text-[10px] uppercase">FORGE TENANT RUNTIME</span>
               <ShieldCheck className="w-3.5 h-3.5 text-hydro-500" />
             </div>
             <div className="font-display font-semibold text-lg text-storm-100">Runs on Atlassian</div>

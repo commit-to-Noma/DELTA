@@ -82,7 +82,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
       // 1. Draw Technical Coordinate Grid
       const gridSize = 48;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
       ctx.lineWidth = 1;
 
       ctx.beginPath();
@@ -145,7 +145,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           }
         }
 
-        const pulse = 0.2 + 0.06 * Math.sin(time * 2.5);
+        const pulse = 0.28 + 0.08 * Math.sin(time * 2.5);
         ctx.strokeStyle = `rgba(148, 163, 184, ${pulse.toFixed(3)})`;
         ctx.stroke();
       }
@@ -301,7 +301,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-storm-300">
               <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
-              <span>TERRAIN DATUM: WGS84 / UTM-31N</span>
+              <span>REFERENCE CRS: EPSG:26986 (Boston Longwood)</span>
             </span>
             <span className="hidden sm:inline text-onyx-700">|</span>
             <span className="hidden sm:inline">
@@ -315,7 +315,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
               <span className="text-safety-orange font-semibold">{coords.elevation.toFixed(1)}m</span>
             </span>
             <span className="text-onyx-700">|</span>
-            <span className="text-storm-400">RESOLUTION: 1.0m DEM</span>
+            <span className="text-storm-400">SOLVER GRID: 25.2m × 34.0m (64×64)</span>
           </div>
         </div>
       )}

@@ -884,7 +884,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   
                   return (
                     <div key={planId} className="text-storm-400 pl-2 border-l border-onyx-700">
-                      <span className="text-storm-300">{plan.name}</span> ranked lower due to {reason}.
+                      <span className="text-storm-300">{plan.name}</span> ranked lower because it {reason}.
                     </div>
                   );
                 })}

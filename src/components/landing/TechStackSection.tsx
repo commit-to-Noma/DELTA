@@ -10,7 +10,7 @@ export const TechStackSection: React.FC = () => {
       icon: Layers,
       accent: 'border-blue-500/40 text-blue-400 bg-blue-950/20',
       what: 'Runs Node.js 22 resolvers, Forge KVS storage, and Custom UI modules directly inside the customer’s Atlassian tenant.',
-      why: 'Enforces zero data egress, tenant isolation, and native Jira SSO permissions.',
+      why: 'Keeps simulation telemetry inside your Atlassian tenant with native Jira SSO and project-scoped permissions.',
     },
     {
       name: 'Atlassian Rovo',
@@ -46,7 +46,7 @@ export const TechStackSection: React.FC = () => {
       icon: Binary,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
       what: 'Executes a mass-conserving 2D overland flow solver on 64×64 USGS 3DEP and custom catchment grids.',
-      why: 'Physics-based computation cannot hallucinate and yields reproducible comparisons.',
+      why: 'Deterministic physics-based computation yields reproducible, mass-balanced comparisons across identical storms.',
     },
     {
       name: 'Modern Web & Canvas Stack',
@@ -55,7 +55,7 @@ export const TechStackSection: React.FC = () => {
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
       what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, and the Before/After Swipe Slider.',
-      why: 'Delivers sub-millisecond interactive rendering with strict type safety.',
+      why: 'Delivers smooth 60fps interactive Canvas rendering with strict TypeScript type safety.',
     },
   ];
 
