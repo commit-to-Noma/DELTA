@@ -60,17 +60,17 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
     // Initialize hydrological particle streams tracing downward gradients
     const particles: Particle[] = [];
-    const maxParticles = 65;
+    const maxParticles = 90;
 
     for (let i = 0; i < maxParticles; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        speed: 0.6 + Math.random() * 1.2,
+        speed: 0.7 + Math.random() * 1.3,
         life: Math.random() * 200,
         maxLife: 150 + Math.random() * 120,
-        length: 8 + Math.random() * 16,
-        alpha: 0.15 + Math.random() * 0.45,
+        length: 10 + Math.random() * 18,
+        alpha: 0.3 + Math.random() * 0.55,
       });
     }
 
@@ -82,7 +82,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
       // 1. Draw Technical Coordinate Grid
       const gridSize = 48;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.lineWidth = 1;
 
       ctx.beginPath();
@@ -145,7 +145,8 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           }
         }
 
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+        const pulse = 0.2 + 0.06 * Math.sin(time * 2.5);
+        ctx.strokeStyle = `rgba(148, 163, 184, ${pulse.toFixed(3)})`;
         ctx.stroke();
       }
 
@@ -185,14 +186,14 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           // Draw streamlined water flow vector
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - dirX * (p.length * 0.8), p.y - dirY * (p.length * 0.8));
-          ctx.strokeStyle = `rgba(2, 132, 199, ${p.alpha * 0.8})`;
-          ctx.lineWidth = 1.2;
+          ctx.lineTo(p.x - dirX * (p.length * 0.9), p.y - dirY * (p.length * 0.9));
+          ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.95, p.alpha * 0.95)})`;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
 
           // Particle leading head
-          ctx.fillStyle = 'rgba(255, 94, 30, 0.6)';
-          ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+          ctx.fillStyle = 'rgba(255, 94, 30, 0.85)';
+          ctx.fillRect(p.x - 1, p.y - 1, 2.5, 2.5);
         }
       }
 

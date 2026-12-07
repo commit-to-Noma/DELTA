@@ -43,16 +43,11 @@ export const LandingHeader: React.FC<LandingHeaderProps> = ({ onEnterApp }) => {
 
         {/* Action Controls */}
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded bg-onyx-900 border border-onyx-800 text-[11px] font-mono text-storm-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>FORGE READY</span>
-          </div>
-
           <button
             onClick={onEnterApp}
             className="flex items-center gap-2 bg-safety-orange hover:bg-safety-hover text-white text-xs font-mono font-semibold px-4 py-2 rounded shadow-tactical transition-all duration-150 border border-safety-dark active:scale-95"
           >
-            <span>LAUNCH APP SHELL</span>
+            <span>Open Command Center</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

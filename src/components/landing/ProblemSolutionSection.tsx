@@ -43,25 +43,25 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <XCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Localized Tunnel Vision:</strong> Crews clear Drain A without knowing whether redirected runoff inundates the lower-elevation ICU ambulance feeder road.
+                  <strong className="text-storm-100">Blind Downstream Impact:</strong> Diverting runoff without terrain modeling risks flooding lower-elevation hospital ambulance corridors.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <XCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Incomparable Outcomes:</strong> Interventions are guessed sequentially under changing storm conditions, making it impossible to measure if a fix helped or hurt.
+                  <strong className="text-storm-100">No Side-by-Side Proof:</strong> Fixes are tried sequentially as the storm intensifies with no baseline comparison.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <XCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Static Runbooks:</strong> When a new drain clogs mid-storm, static checklists break down; dispatchers have no way to compute cascading ripple effects.
+                  <strong className="text-storm-100">Static Plans Break Mid-Storm:</strong> Paper runbooks and offline planning models cannot recalculate in seconds when culverts clog mid-storm.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <XCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Zero Audit Trail:</strong> Decisions are made via radios and WhatsApp. Post-disaster inquiries find no record of who authorized which diversion or why.
+                  <strong className="text-storm-100">Decisions Lost in Radio Chatter:</strong> Radio calls and group messages leave zero defensible record of who authorized what or why.
                 </div>
               </li>
             </ul>
@@ -92,25 +92,25 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Normalized Baseline Testing:</strong> Every candidate intervention (clearing culverts, deploying sandbags) is simulated against the identical rainfall hydrograph to measure net improvement.
+                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, and Culvert Jetting against the same storm in ~2–3 seconds.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-safety-orange flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">In-Flight Dynamic Replanning:</strong> Block Drain B live during the storm, and DELTA recalculates water depth across the terrain and adapts its recommendation (first run for a new setup can take about a minute; results are then cached).
+                  <strong className="text-storm-100">Live Replanning &amp; Auto-Placement:</strong> Toggle blocked drains or run deterministic Auto-Suggest Placement and recompute terrain depths immediately.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Rovo Accountable AI:</strong> Atlassian Rovo explains the hydraulic cause-and-effect: <em>"Prioritizing Culvert 4 saves Hospital Access Route 12 by shedding 4,200 m³ runoff into Retention Basin C."</em>
+                  <strong className="text-storm-100">Rovo Accountable Briefings:</strong> Atlassian Rovo explains trade-offs and runs 10-minute what-if screening bursts grounded in live KVS &amp; Teamwork Graph data.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Decision Record & JSM Dispatch:</strong> A human commander authorizes the plan. Its record is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. A field ticket is dispatched directly to Jira Service Management.
+                  <strong className="text-storm-100">Governed Jira Dispatch &amp; Workflow Gate:</strong> Human Incident Commander approves, records a SHA-256 verified decision in Forge KVS, dispatches crewed Jira work orders with optional Confluence audit, and enforces Jira&apos;s Done workflow gate.
                 </div>
               </li>
             </ul>

@@ -11,15 +11,23 @@ const ValidatorConfig = React.lazy(() =>
 );
 
 export const App: React.FC = () => {
-  // Check URL parameter: default to operational application shell for Forge integration,
-  // allow ?view=landing for inspecting the landing page, and ?view=panel for Jira issue panel
-  const initialMode = typeof window !== 'undefined'
-    ? window.location.search.includes('view=landing')
-      ? 'landing'
-      : window.location.search.includes('view=panel')
-      ? 'panel'
-      : 'app'
-    : 'app';
+  // Default to the landing page for Project Page entry; allow ?view=panel, ?view=app,
+  // or a one-shot sessionStorage flag (from Issue Panel deep-linking) to enter directly.
+  const initialMode = (() => {
+    if (typeof window === 'undefined') return 'landing' as const;
+    const search = window.location.search;
+    if (search.includes('view=panel')) return 'panel' as const;
+    if (search.includes('view=app')) return 'app' as const;
+    try {
+      if (window.sessionStorage.getItem('delta:openCommandCenter') === '1') {
+        window.sessionStorage.removeItem('delta:openCommandCenter');
+        return 'app' as const;
+      }
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
+    return 'landing' as const;
+  })();
 
   const [currentMode, setCurrentMode] = useState<'landing' | 'app' | 'panel' | 'validator'>(initialMode);
   const [activeIssueKey, setActiveIssueKey] = useState<string>('');
@@ -63,8 +71,13 @@ export const App: React.FC = () => {
   const handleOpenFullApp = async () => {
     const projectKey = activeProjectKey || (activeIssueKey ? activeIssueKey.split('-')[0] : '');
     const targetPath = projectKey
-      ? `/jira/software/projects/${projectKey}/apps/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12/${activeEnvId || '2c4069ce-940e-4b66-a3a8-cc9841d69d60'}`
+      ? `/jira/software/projects/${projectKey}/apps/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12/${activeEnvId || '2c4069ce-940e-4b66-a3a8-cc9841d69d60'}?view=app`
       : '/jira/your-work';
+    try {
+      window.sessionStorage.setItem('delta:openCommandCenter', '1');
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
     try {
       const bridge = await import('@forge/bridge');
       if (bridge?.router?.navigate) {

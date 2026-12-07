@@ -6,50 +6,56 @@ export const TechStackSection: React.FC = () => {
     {
       name: 'Atlassian Forge',
       role: 'Serverless Platform & UI Runtime',
+      badge: 'ATLASSIAN NATIVE',
       icon: Layers,
       accent: 'border-blue-500/40 text-blue-400 bg-blue-950/20',
-      what: 'Executes secure serverless resolvers and isolated UI Kit / Custom UI components directly inside the customer’s Atlassian tenant.',
-      why: 'Guarantees municipal security compliance, zero unauthorized data egress, and seamless single-sign-on integration.',
+      what: 'Runs Node.js 22 resolvers, Forge KVS storage, and Custom UI modules directly inside the customer’s Atlassian tenant.',
+      why: 'Enforces zero data egress, tenant isolation, and native Jira SSO permissions.',
     },
     {
       name: 'Atlassian Rovo',
-      role: 'Contextual AI Agent & Tools (rovo:agent)',
+      role: 'Contextual AI Agent & MCP (8 Tools)',
+      badge: 'ATLASSIAN NATIVE',
       icon: Sparkles,
       accent: 'border-purple-500/40 text-purple-400 bg-purple-950/20',
-      what: 'Translates high-dimensional hydraulic simulation grids into clear, plain-language tactical trade-off briefs.',
-      why: 'Enables commanders to understand why an intervention was recommended in seconds without reading raw sensor rasters.',
+      what: 'Exposes 8 read-only tools grounded in Forge KVS to explain intervention trade-offs and run 10-minute what-if bursts.',
+      why: 'Translates hydraulic rasters into clear commander briefings without autonomous write access.',
     },
     {
       name: 'Teamwork Graph (TWG)',
       role: 'Organizational & Asset Context Mapping',
+      badge: 'ATLASSIAN NATIVE',
       icon: Network,
       accent: 'border-amber-500/40 text-amber-400 bg-amber-950/20',
-      what: 'Traverses organizational nodes connecting municipal facilities, pump stations, maintenance contractors, and on-call teams.',
-      why: 'Eliminates phone trees during a storm by automatically identifying the verified owner of a blocked drainage culvert.',
+      what: 'Connects live Jira issues with drainage nodes, pump stations, and hospital facilities across the active catchment.',
+      why: 'Eliminates manual lookups by surfacing facility dependencies and active dispatches in context.',
     },
     {
-      name: 'Jira Service Management',
-      role: 'Field Dispatch & Operational Execution',
+      name: 'Jira & Confluence Governance',
+      role: 'Crewed Dispatch, Gate & Audit',
+      badge: 'ATLASSIAN NATIVE',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-      what: 'Uses append-only, application-level KVS records with SHA-256 scenario integrity — not a cryptographic ledger — and creates field dispatch tickets assigned to utility crews with geolocated coordinates.',
-      why: 'Ensures simulations generate real, trackable field work with SLA timers and escalation paths, not ephemeral dashboards.',
+      what: 'Binds SHA-256 verified KVS decisions to Jira work orders, enforces the Done workflow gate, and publishes opt-in Confluence audits.',
+      why: 'Turns simulation results into tracked, auditable field execution with SLA accountability.',
     },
     {
       name: 'Deterministic Hydrology Engine',
-      role: 'Mass-Conserving Water Simulation',
+      role: '2D Diffusive-Wave Overland Solver',
+      badge: 'DETERMINISTIC CORE',
       icon: Binary,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
-      what: 'A calibrated 2D overland flow solver maintaining strict mass-conservation (water in = water retained + water discharged).',
-      why: 'A physics engine cannot hallucinate. Testing against the same storm yields fair, reproducible, and verifiable results.',
+      what: 'Executes a mass-conserving 2D overland flow solver on 64×64 USGS 3DEP and custom catchment grids.',
+      why: 'Physics-based computation cannot hallucinate and yields reproducible comparisons.',
     },
     {
       name: 'Modern Web & Canvas Stack',
       role: 'Topographic Visualization & UI Shell',
+      badge: 'GEOSPATIAL UI',
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
-      what: 'React, TypeScript, Tailwind CSS, and high-performance HTML5 Canvas rendering elevation contours and hydraulic vectors.',
-      why: 'Sub-millisecond frame rendering and strict type safety across complex geospatial data structures.',
+      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, and the Before/After Swipe Slider.',
+      why: 'Delivers sub-millisecond interactive rendering with strict type safety.',
     },
   ];
 
@@ -114,7 +120,7 @@ export const TechStackSection: React.FC = () => {
                 </div>
 
                 <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-500">
-                  <span>ATLASSIAN NATIVE</span>
+                  <span>{tech.badge}</span>
                   <span className="text-emerald-400">VERIFIED SPEC</span>
                 </div>
               </div>
