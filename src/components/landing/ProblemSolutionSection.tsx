@@ -16,7 +16,7 @@ export const ProblemSolutionSection: React.FC = () => {
               Instinct vs. Measured Causal Simulation
             </h2>
           </div>
-          <p className="text-sm font-mono text-storm-400 mt-4 md:mt-0 max-w-md">
+          <p className="text-sm font-mono text-storm-300 mt-4 md:mt-0 max-w-md">
             Emergency infrastructure requires mathematical accountability. A single wrong culvert decision traps ambulance routes.
           </p>
         </div>
@@ -66,7 +66,7 @@ export const ProblemSolutionSection: React.FC = () => {
               </li>
             </ul>
 
-            <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-400 flex items-center justify-between">
+            <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>OUTCOME:</span>
               <span className="text-red-400 font-semibold uppercase">Hospital Arteries Cut Off</span>
             </div>
@@ -115,7 +115,7 @@ export const ProblemSolutionSection: React.FC = () => {
               </li>
             </ul>
 
-            <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-400 flex items-center justify-between">
+            <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>RESULT:</span>
               <span className="text-emerald-400 font-semibold uppercase">Verified Hospital Arteries Open</span>
             </div>

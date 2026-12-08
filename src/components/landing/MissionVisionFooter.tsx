@@ -23,7 +23,7 @@ export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnte
             <p className="text-sm text-storm-300 font-sans leading-relaxed">
               Replace emergency guesswork with deterministic hydraulic comparison, accountable Rovo briefings, and governed Jira execution—all inside your Atlassian tenant.
             </p>
-            <div className="pt-1 flex flex-wrap gap-3 font-mono text-xs text-storm-400">
+            <div className="pt-1 flex flex-wrap gap-3 font-mono text-xs text-storm-300">
               <div className="flex items-center gap-1.5 bg-onyx-950 px-3 py-1.5 rounded border border-onyx-800">
                 <MapPin className="w-3.5 h-3.5 text-safety-orange" />
                 <span>Municipal Emergency Ops</span>
@@ -51,7 +51,7 @@ export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnte
         </div>
 
         {/* Single-line Footer */}
-        <div className="pt-6 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-500">
+        <div className="pt-6 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-300">
           <DeltaLogo size="sm" />
           <div className="text-center sm:text-right">
             DELTA · Decision Engine for Local Terrain &amp; Action · Simulate. Decide. Dispatch.

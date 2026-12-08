@@ -46,7 +46,7 @@ export const WorkflowSection: React.FC = () => {
               From Terrain Elevation to Real Work in Jira
             </h2>
           </div>
-          <p className="text-sm font-mono text-storm-400 mt-4 md:mt-0 max-w-md">
+          <p className="text-sm font-mono text-storm-300 mt-4 md:mt-0 max-w-md">
             A continuous closed loop ensuring mathematical rigor, explainability, human command, and operational execution.
           </p>
         </div>
@@ -71,7 +71,7 @@ export const WorkflowSection: React.FC = () => {
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="font-mono text-[10px] text-storm-400 block tracking-wider uppercase">
+                      <span className="font-mono text-[10px] text-storm-300 block tracking-wider uppercase">
                         STAGE {step.num}
                       </span>
                       <h3 className="font-display font-bold text-lg text-storm-100 tracking-tight">
@@ -86,7 +86,7 @@ export const WorkflowSection: React.FC = () => {
                 </div>
 
                 <div className="pt-4 border-t border-onyx-800/80 flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-storm-400">{step.actor}</span>
+                  <span className="text-storm-300">{step.actor}</span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-300">
                     {step.badge}
                   </span>

@@ -43,7 +43,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               Interactive Feature Workbench
             </h2>
           </div>
-          <div className="mt-4 md:mt-0 flex items-center gap-2 text-xs font-mono text-storm-400 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">
+          <div className="mt-4 md:mt-0 flex items-center gap-2 text-xs font-mono text-storm-300 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">
             <Info className="w-3.5 h-3.5 text-safety-orange" />
             <span>SELECT SUBSYSTEM TO INSPECT ARCHITECTURE</span>
           </div>
@@ -67,14 +67,14 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 className={`p-3.5 text-left rounded transition-all duration-200 border flex flex-col justify-between hover:-translate-y-0.5 ${
                   isActive
                     ? 'bg-onyx-850 border-safety-orange text-storm-50 shadow-safety'
-                    : 'bg-onyx-900 border-onyx-800 text-storm-400 hover:bg-onyx-850 hover:text-storm-200'
+                    : 'bg-onyx-900 border-onyx-800 text-storm-200 hover:bg-onyx-850 hover:text-storm-50'
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <span className={`font-mono text-[10px] ${isActive ? 'text-safety-orange font-bold' : 'text-storm-500'}`}>
+                  <span className={`font-mono text-[10px] ${isActive ? 'text-safety-orange font-bold' : 'text-storm-300'}`}>
                     {tab.code}
                   </span>
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-safety-orange' : 'text-storm-400'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-safety-orange' : 'text-storm-300'}`} />
                 </div>
                 <div className="font-display font-semibold text-xs tracking-tight">
                   {tab.label}
@@ -94,9 +94,9 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 SUBSYSTEM: {activeModuleId.toUpperCase()}
               </span>
               <span className="text-onyx-700">|</span>
-              <span className="text-storm-400">SPECIFICATION PREVIEW (ILLUSTRATIVE DEMO STATE)</span>
+              <span className="text-storm-300">SPECIFICATION PREVIEW (ILLUSTRATIVE DEMO STATE)</span>
             </div>
-            <div className="text-[11px] text-storm-500 hidden sm:block">
+            <div className="text-[11px] text-storm-300 hidden sm:block">
               INTEGRITY LEVEL: NOMINAL
             </div>
           </div>
@@ -117,18 +117,18 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   </p>
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
-                      <div className="font-mono text-[10px] text-storm-400">RESOLUTION</div>
+                      <div className="font-mono text-[10px] text-storm-300">RESOLUTION</div>
                       <div className="font-mono text-sm text-storm-100 font-bold">25.2m × 34.0m Grid (64×64)</div>
                     </div>
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
-                      <div className="font-mono text-[10px] text-storm-400">CATCHMENT SUPPORT</div>
+                      <div className="font-mono text-[10px] text-storm-300">CATCHMENT SUPPORT</div>
                       <div className="font-mono text-sm text-emerald-400 font-bold">Preset + Custom JSON</div>
                     </div>
                   </div>
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs">
-                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 mb-4 text-storm-400">
+                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 mb-4 text-storm-300">
                     <span>SECTOR: DELTA-CENTRAL-01</span>
                     <span>COORDINATES: 42.3415° N, 71.1080° W (EPSG:26986)</span>
                   </div>
@@ -147,7 +147,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                               ? 'bg-purple-950/60 border-purple-500/80 text-purple-200'
                               : isCulvert
                               ? 'bg-blue-950/60 border-blue-500/80 text-blue-200'
-                              : 'bg-onyx-900 border-onyx-800 text-storm-400'
+                              : 'bg-onyx-900 border-onyx-800 text-storm-300'
                           }`}
                         >
                           <span className="text-[9px] opacity-70">
@@ -159,7 +159,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-storm-400 pt-2 border-t border-onyx-800">
+                  <div className="flex items-center justify-between text-[11px] text-storm-300 pt-2 border-t border-onyx-800">
                     <span className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-purple-500" /> Hospital Core Zone
                     </span>
@@ -194,7 +194,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                       disabled={simulatedBlockage}
                       className={`font-mono text-xs px-4 py-2.5 rounded font-semibold transition-all border flex items-center gap-2 ${
                         simulatedBlockage
-                          ? 'bg-onyx-800 text-storm-500 border-onyx-700 cursor-not-allowed'
+                          ? 'bg-onyx-800 text-storm-300 opacity-75 border-onyx-700 cursor-not-allowed'
                           : 'bg-safety-orange hover:bg-safety-hover text-white border-safety-dark shadow-tactical active:scale-95'
                       }`}
                     >
@@ -215,7 +215,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-400">
+                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span>STATE: {simulatedBlockage ? 'DISRUPTION INJECTED' : 'NOMINAL BASELINE'}</span>
                     <span className={simulatedBlockage ? 'text-safety-orange animate-pulse' : 'text-emerald-400'}>
                       {simulatedBlockage ? 'RECALCULATING HYDRAULICS' : 'ENGINE SYNCED'}
@@ -231,12 +231,12 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     }`}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-storm-300 font-bold">INITIAL PLAN // INTERVENTION #01</span>
-                        <span className="text-[10px] text-storm-400">CONFIDENCE: 94.2%</span>
+                        <span className="text-[10px] text-storm-300">CONFIDENCE: 94.2%</span>
                       </div>
                       <div className="text-storm-100 font-sans text-sm">
                         Deploy Sandbag Barriers &amp; Clear Brookline Culvert
                       </div>
-                      <div className="text-storm-400 text-[11px] mt-1 font-mono">
+                      <div className="text-storm-300 text-[11px] mt-1 font-mono">
                         Protected: 2,400m road network | Hospital Access Delay: +1.2m
                       </div>
                     </div>
@@ -286,7 +286,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs space-y-3">
-                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-400">
+                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span>EMERGENCY CORRIDOR AUDIT</span>
                     <span>THRESHOLD: &gt; 25CM IMPASSABLE</span>
                   </div>
@@ -328,13 +328,13 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
                     DELTA exposes 8 read-only Rovo &amp; MCP tools grounded in live Forge KVS and Teamwork Graph data—including 10-minute what-if screening bursts and facility dependency queries—while reserving all approvals for human commanders.
                   </p>
-                  <div className="font-mono text-xs text-storm-400 bg-onyx-950 p-3 rounded border border-onyx-800">
+                  <div className="font-mono text-xs text-storm-300 bg-onyx-950 p-3 rounded border border-onyx-800">
                     Rovo will never automatically approve a plan or create tasks without an explicit human command.
                   </div>
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs space-y-3">
-                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-400">
+                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span className="flex items-center gap-1.5 text-purple-400 font-bold">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>ATLASSIAN ROVO VIRTUAL AGENT</span>
@@ -381,7 +381,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs space-y-3">
-                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-400">
+                  <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span className="flex items-center gap-1.5 text-storm-200 font-bold">
                       <Lock className="w-3.5 h-3.5 text-emerald-400" />
                       <span>APPEND-ONLY FORGE KVS // DECISION #DEC-2026-081</span>
@@ -390,21 +390,21 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   </div>
 
                   <div className="bg-onyx-900 p-4 rounded border border-onyx-800 space-y-2">
-                    <div className="flex justify-between text-storm-400">
+                    <div className="flex justify-between text-storm-300">
                       <span>TIMESTAMP:</span>
                       <span className="text-storm-200">2026-11-24T07:18:22Z</span>
                     </div>
-                    <div className="flex justify-between text-storm-400">
+                    <div className="flex justify-between text-storm-300">
                       <span>DECISION AUTHOR:</span>
                       <span className="text-storm-200">Commander J. Vance (Incident Commander)</span>
                     </div>
-                    <div className="flex justify-between text-storm-400">
+                    <div className="flex justify-between text-storm-300">
                       <span>JIRA WORK ORDER:</span>
                       <span className="text-safety-orange font-bold flex items-center gap-1">
                         PLAT-104 (illustrative preview) <ExternalLink className="w-3 h-3" />
                       </span>
                     </div>
-                    <div className="flex justify-between text-storm-400">
+                    <div className="flex justify-between text-storm-300">
                       <span>WATER BALANCE DELTA:</span>
                       <span className="text-emerald-400 font-bold">-48,200 m³ peak discharge</span>
                     </div>

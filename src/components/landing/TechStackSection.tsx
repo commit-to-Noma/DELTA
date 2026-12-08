@@ -73,7 +73,7 @@ export const TechStackSection: React.FC = () => {
               Technologies & Architectural Rationale
             </h2>
           </div>
-          <p className="text-sm font-mono text-storm-400 mt-4 md:mt-0 max-w-md">
+          <p className="text-sm font-mono text-storm-300 mt-4 md:mt-0 max-w-md">
             Purpose-built integrations leveraging the full power of the Atlassian Forge ecosystem.
           </p>
         </div>
@@ -96,7 +96,7 @@ export const TechStackSection: React.FC = () => {
                       <h3 className="font-display font-bold text-base text-storm-100">
                         {tech.name}
                       </h3>
-                      <span className="font-mono text-[10px] text-storm-400 block">
+                      <span className="font-mono text-[10px] text-storm-300 block">
                         {tech.role}
                       </span>
                     </div>
@@ -104,7 +104,7 @@ export const TechStackSection: React.FC = () => {
 
                   <div className="space-y-3 text-xs leading-relaxed font-sans">
                     <div>
-                      <span className="font-mono text-[10px] text-storm-400 block uppercase mb-0.5">
+                      <span className="font-mono text-[10px] text-storm-300 block uppercase mb-0.5">
                         WHAT IT DOES
                       </span>
                       <p className="text-storm-200">{tech.what}</p>
@@ -119,7 +119,7 @@ export const TechStackSection: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-500">
+                <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-300">
                   <span>{tech.badge}</span>
                   <span className="text-emerald-400">VERIFIED SPEC</span>
                 </div>

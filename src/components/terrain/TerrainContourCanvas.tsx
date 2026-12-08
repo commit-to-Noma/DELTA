@@ -276,7 +276,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           className={`flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
             flowActive
               ? 'bg-hydro-500/20 text-blue-300 border border-hydro-500/40'
-              : 'text-storm-400 hover:text-storm-200'
+              : 'text-storm-200 hover:text-storm-50'
           }`}
           title="Toggle Hydrological Surface Flow Vectors"
         >
@@ -288,7 +288,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
         <button
           onClick={() => setContourDensity(contourDensity === 'standard' ? 'high' : 'standard')}
-          className="px-2 py-1 rounded text-storm-400 hover:text-storm-200 hover:bg-onyx-800 transition-colors"
+          className="px-2 py-1 rounded text-storm-200 hover:text-storm-50 hover:bg-onyx-800 transition-colors"
           title="Toggle Topographic Contour Interval"
         >
           CONTOURS: {contourDensity.toUpperCase()}
