@@ -267,8 +267,33 @@ describe('Workstream 4A: Operational Work Orders & Provenance Architecture', () 
       'Brookline Avenue',
       'Longwood Avenue'
     ]);
+    expect(woGamma.supportingSimulationEvidence.protectedRoadCount).toBe(3);
     expect(woGamma.supportingSimulationEvidence.scenarioHash).toBe(MOCK_GAMMA_DECISION.scenarioHash);
     expect(woGamma.supportingSimulationEvidence.solverAbstractionNotice).toContain('lumped conduit / point sink');
+  });
+
+  it('TEST-WO-06A: zero protected corridors overrides stale names and missing names are never fabricated', () => {
+    const zeroCorridors = prepareWorkOrderFromDecision({
+      ...MOCK_BETA_DECISION,
+      differentialMetrics: {
+        ...MOCK_BETA_DECISION.differentialMetrics,
+        protectedRoadCount: 0,
+        protectedRoadNames: ['Brookline Avenue']
+      }
+    });
+    expect(zeroCorridors.supportingSimulationEvidence.protectedRoadCount).toBe(0);
+    expect(zeroCorridors.supportingSimulationEvidence.protectedRoads).toEqual([]);
+
+    const namesUnavailable = prepareWorkOrderFromDecision({
+      ...MOCK_BETA_DECISION,
+      differentialMetrics: {
+        ...MOCK_BETA_DECISION.differentialMetrics,
+        protectedRoadCount: 2,
+        protectedRoadNames: undefined
+      }
+    });
+    expect(namesUnavailable.supportingSimulationEvidence.protectedRoadCount).toBe(2);
+    expect(namesUnavailable.supportingSimulationEvidence.protectedRoads).toEqual([]);
   });
 
   it('TEST-WO-07: Staged execution transitions (PREPARED_DRAFT -> COMMANDER_STAGED -> JIRA_LINKED)', () => {

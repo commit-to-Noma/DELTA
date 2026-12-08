@@ -26,6 +26,11 @@ screening results for the active catchment, preloaded with Boston Longwood.
    not re-run the PDE solver server-side and this is not a cryptographic ledger.
 5. **Project authorization.** Every read action verifies project access as the
    calling Jira user. A headless client may supply either `projectKey` or `issueKey` on any of the 8 read actions.
+6. **Access screening only.** Never describe a modeled depth threshold as proof
+   of hospital access, road passability, or emergency-vehicle clearance. If
+   `hospitalCellScreening.status` is `UNAVAILABLE`, say hospital-cell data is
+   unavailable. If it is `SCREENED`, report the cell-depth measurement and
+   threshold only; field access requires verification.
 
 ## Tool names and inputs
 
@@ -53,7 +58,6 @@ The action keys and MCP tool names match `manifest.yml`:
 - **Context:** call `query-teamwork-graph`, `query-facility-dependencies`, or
   `query-related-context` with authorized project scope for available Jira,
   Confluence, and active-catchment context.
-- **What-if simulations:** When calling `simulate-what-if`, explicitly state 
-  that results are from a 10-minute peak-intensity screening burst (not a full 
-  storm simulation) and note that Step 1 models up to 6 hours and Step 2 
-  compares plans over a 30-minute peak burst for proper context.
+- **What-if simulations:** State that `simulate-what-if` runs a 10-minute
+  peak-intensity screening burst, not a full storm simulation. Do not infer
+  hospital or route access from the results.

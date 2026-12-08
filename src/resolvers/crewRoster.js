@@ -403,6 +403,8 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
         users = rawUsers.filter((u) => {
           if (!u?.accountId || seenIds.has(u.accountId)) return false;
           if (u.accountType && u.accountType !== 'atlassian') return false;
+          const displayName = typeof u.displayName === 'string' ? u.displayName : '';
+          if (/\bbot\b|bitbucket|service[\s_-]*account|\bautomation\b/i.test(displayName)) return false;
           seenIds.add(u.accountId);
           return true;
         });

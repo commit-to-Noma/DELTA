@@ -277,4 +277,10 @@ describe('Phase 6: Jira Issue Panel & Linkage Verification Suite', () => {
     expect(rawYaml).toContain('resource: main-ui');
     expect(rawYaml).toContain('function: rovo-action-handler');
   });
+
+  it('TEST-PANEL-13: initial document gives the Forge iframe a measurable height before React mounts', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../src/index.css'), 'utf8');
+
+    expect(css).toMatch(/html,\s*body,\s*#root\s*\{\s*min-height:\s*360px;/);
+  });
 });

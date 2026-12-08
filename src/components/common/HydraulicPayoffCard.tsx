@@ -48,7 +48,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-storm-100">
           Flood impact at a glance
         </h2>
-        <span className="text-[10px] text-storm-400">
+        <span className="text-[10px] text-storm-300">
           Screening-model output · not observed field protection
         </span>
       </div>
@@ -57,7 +57,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-lg border-l-4 border-red-500 bg-onyx-950 p-3 shadow-sm transition-all duration-200 hover:shadow-cyan-900/10">
-              <span className="block text-[9px] font-mono uppercase text-storm-400 tracking-wider">Baseline inundation</span>
+              <span className="block text-[9px] font-mono uppercase text-storm-300 tracking-wider">Baseline inundation</span>
               <strong className="mt-1.5 block text-2xl font-bold font-mono text-red-300 tracking-tight">
                 {isMetric(baselineVolumeM3) ? Math.round(baselineVolumeM3).toLocaleString() : '—'} m³
               </strong>
@@ -67,7 +67,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
             </div>
 
             <div className="rounded-lg border-l-4 border-emerald-500 bg-onyx-950 p-3 shadow-sm transition-all duration-200 hover:shadow-cyan-900/10">
-              <span className="block text-[9px] font-mono uppercase text-storm-400 tracking-wider">
+              <span className="block text-[9px] font-mono uppercase text-storm-300 tracking-wider">
                 {planLabel}: {planName || 'Intervention'}
               </span>
               <strong className="mt-1.5 block text-2xl font-bold font-mono text-emerald-300 tracking-tight">
@@ -95,7 +95,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
           </div>
 
           {protectedRoadNames && protectedRoadNames.length > 0 && (
-            <p className="mt-1 text-[10px] text-storm-400">
+            <p className="mt-1 text-[10px] text-storm-300">
               Screened corridors: {protectedRoadNames.join(', ')}
             </p>
           )}

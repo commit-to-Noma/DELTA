@@ -272,30 +272,30 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-5 space-y-4">
                   <div className="font-mono text-xs text-purple-400 font-semibold tracking-wider">
-                    BEFORE / AFTER SWIPE SLIDER &amp; CORRIDOR AUDIT
+                    BEFORE / AFTER COMPARISON &amp; ACCESS SCREENING
                   </div>
                   <h3 className="text-2xl font-display font-bold text-storm-100">
-                    Hospital Arteries &amp; Casualty Evacuation Corridors
+                    Hospital Sites &amp; Access Screening
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Compare Baseline vs. Intervention side-by-side with the interactive Before/After Swipe Slider. DELTA scores flood depth as <strong className="text-storm-100">Emergency Route Viability</strong> across hospital corridors (depths over 25cm render vehicles impassable).
+                    Compare baseline and intervention screening with the swipe slider. DELTA reports modeled water-depth tiers; these are not verified route conditions or vehicle passability.
                   </p>
                   <div className="p-3 bg-onyx-950 rounded border border-onyx-800 text-xs font-mono text-storm-300">
-                    <span className="text-purple-400 font-bold">PRIMARY CRITERIA:</span> Zero hospital isolation throughout the entire 100-year storm hydrograph duration.
+                    <span className="text-purple-400 font-bold">SCREENING SCOPE:</span> Modeled cell depths only; route access and field conditions require verification.
                   </div>
                 </div>
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs space-y-3">
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
-                    <span>EMERGENCY CORRIDOR AUDIT</span>
-                    <span>THRESHOLD: &gt; 25CM IMPASSABLE</span>
+                    <span>ILLUSTRATIVE DEPTH SCREENING TIERS</span>
+                    <span>FIELD ACCESS UNVERIFIED</span>
                   </div>
 
                   <div className="space-y-2">
                     {[
-                      { route: 'Corridor 01 (St. Jude North Arterial)', depth: '12 cm', status: 'PASSABLE', color: 'text-emerald-400', bar: 'w-1/4 bg-emerald-500' },
-                      { route: 'Corridor 02 (Valley Underpass Route 9)', depth: '38 cm', status: 'INUNDATED / CLOSED', color: 'text-red-400', bar: 'w-4/5 bg-red-500' },
-                      { route: 'Corridor 03 (Civic Center Parkway)', depth: '22 cm', status: 'AT RISK (CRITICAL)', color: 'text-amber-400', bar: 'w-1/2 bg-amber-500' },
+                      { route: 'Shallow surface water', depth: '<15 cm', status: 'SCREENING TIER', color: 'text-cyan-300', bar: 'w-1/4 bg-cyan-500' },
+                      { route: 'Moderate ponding', depth: '15–30 cm', status: 'SCREENING TIER', color: 'text-amber-300', bar: 'w-1/2 bg-amber-500' },
+                      { route: 'Substantial inundation', depth: '≥30 cm', status: 'HIGH-DEPTH SCREEN', color: 'text-red-300', bar: 'w-4/5 bg-red-500' },
                     ].map((c, idx) => (
                       <div key={idx} className="p-3 bg-onyx-900 rounded border border-onyx-800">
                         <div className="flex items-center justify-between mb-1.5">

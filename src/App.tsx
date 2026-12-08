@@ -106,7 +106,7 @@ export const App: React.FC = () => {
           Loading DELTA context...
         </div>
       ) : currentMode === 'validator' ? (
-        <React.Suspense fallback={<div className="min-h-[360px] p-5 text-storm-400" role="status">Loading approval gate...</div>}>
+        <React.Suspense fallback={<div className="min-h-[360px] p-5 text-storm-300" role="status">Loading approval gate...</div>}>
           <ValidatorConfig context={validatorContext} />
         </React.Suspense>
       ) : currentMode === 'panel' ? (

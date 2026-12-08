@@ -141,12 +141,33 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(gamma!.recommended).toBe(true);
     expect(gamma!.avoidedVolumeM3).toBe(11420);
     expect(gamma!.tradeOffSummary).toContain('12.5 m³/s');
+    expect(gamma!.tradeOffSummary).toContain('6 road corridors moved below');
+    expect(gamma!.tradeOffSummary).not.toContain('protecting all critical hospital corridors');
+    expect(explanation.executiveSummary).not.toContain('eliminating ambulance access');
 
     const alpha = explanation.planBreakdown.find(p => p.planId === 'plan-alpha');
     expect(alpha).toBeDefined();
     expect(alpha!.recommended).toBe(false);
     expect(alpha!.avoidedVolumeM3).toBe(0);
     expect(alpha!.tradeOffSummary).toContain('Francis St');
+    expect(alpha!.tradeOffSummary).toContain('1 road corridor moved below');
+  });
+
+  it('does not substitute zero for missing hydraulic or road-screening metrics', () => {
+    const explanation = buildRovoEngineeringExplanation({
+      differentials: {
+        'plan-alpha': {},
+        'plan-beta': {},
+        'plan-gamma': {}
+      },
+      ranking: { recommendedPlanId: 'plan-gamma' }
+    });
+    const gamma = explanation.planBreakdown.find(p => p.planId === 'plan-gamma');
+
+    expect(gamma?.avoidedVolumeM3).toBeNull();
+    expect(gamma?.protectedRoads).toBeNull();
+    expect(gamma?.tradeOffSummary).toContain('not reported');
+    expect(explanation.headline).toContain('not reported');
   });
 
   it('TEST-ROVO-06: Rovo action handler executes evaluate-interventions and returns structured telemetry', async () => {
@@ -266,7 +287,11 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(typeof result.results.cumulativeDrainageM3).toBe('number');
     expect(typeof result.results.massBalanceErrorM3).toBe('number');
     expect(typeof result.results.relativeMassBalanceError).toBe('number');
-    expect(typeof result.results.hospitalCorridorPassability).toBe('boolean');
+    expect(result.results.hospitalCellScreening).toEqual({
+      status: 'UNAVAILABLE',
+      reason: 'Catchment data does not provide hospital cell locations.'
+    });
+    expect(result.results).not.toHaveProperty('hospitalCorridorPassability');
     
     // Test with increased rainfall
     const result2 = executeWhatIfSimulation(1.5, 25); // 50% more rainfall, 25% blockage

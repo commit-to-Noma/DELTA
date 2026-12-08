@@ -277,6 +277,10 @@ describe('Sprint C - Crew Roster Functionality', () => {
         { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
         { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
         { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
+        { accountId: 'bot-2', accountType: 'atlassian', displayName: 'config-fy26-bot' },
+        { accountId: 'bot-3', accountType: 'atlassian', displayName: 'OneAtlassian Bitbucket' },
+        { accountId: 'bot-4', accountType: 'atlassian', displayName: 'OneAtlassian Bitbucket0' },
+        { accountId: 'bot-5', accountType: 'atlassian', displayName: 'field-demo-bot' },
         { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
         { accountId: 'user2', displayName: 'Bob Smith' }
       ];

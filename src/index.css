@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  html,
+  body,
+  #root {
+    min-height: 360px;
+  }
+
   :root {
     --color-bg-base: #0A0D12;
     --color-bg-panel: #10151C;

@@ -61,7 +61,7 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
       <section className="mx-auto max-w-xl space-y-2.5 rounded-lg border border-onyx-700 bg-onyx-900 p-3">
         <header>
           <h1 className="text-base font-bold leading-tight">DELTA approval gate</h1>
-          <p className="mt-0.5 text-xs text-storm-400">Configure the approver policy for this workflow transition.</p>
+          <p className="mt-0.5 text-xs text-storm-300">Configure the approver policy for this workflow transition.</p>
         </header>
         <label className="block space-y-0.5 text-xs">
           <span>Required approver project role</span>
@@ -84,7 +84,7 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
             className="w-full rounded border border-onyx-700 bg-onyx-950 px-2.5 py-1.5 text-xs disabled:opacity-70"
             aria-label="Target Jira project key"
           />
-          <p className="text-[11px] leading-snug text-storm-400">
+          <p className="text-[11px] leading-snug text-storm-300">
             Set a project key when this workflow is shared; issues in other projects will bypass this DELTA gate.
           </p>
         </label>
@@ -109,7 +109,7 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
             <option value="strict">Strict — approved decisions with approver account ID and timestamp</option>
           </select>
         </label>
-        {!readOnly && <p className="text-[11px] text-storm-400">Jira saves these settings when you select Add or Update.</p>}
+        {!readOnly && <p className="text-[11px] text-storm-300">Jira saves these settings when you select Add or Update.</p>}
       </section>
     </main>
   );

@@ -9,6 +9,6 @@ export const MapLegend: React.FC<{ viewMode?: 'standard' | 'delta' }> = ({ viewM
     <span className="font-bold text-safety-orange">{viewMode === 'delta' ? 'DELTA: AVOIDED FLOOD' : 'DELTA SCREENING DEPTHS'}</span>
     {(viewMode === 'delta' ? DELTA : BANDS).map((b) => (
       <span key={b.label} className="inline-flex items-center gap-1.5 text-storm-200"><span className="inline-block w-2.5 h-2 rounded-sm" style={{ background: b.color }} />{b.label}</span>))}
-    {viewMode !== 'delta' && <><span className="text-storm-400">ROADS: <span className="text-emerald-400">■&lt;15cm</span> <span className="text-amber-400">■15-30cm</span> <span className="text-red-400">■≥30cm</span></span><span className="text-sky-300">✚ Hospital: Campus Monitored</span><span className="text-storm-500">* Model screening tiers. Field access unverified.</span></>}
-    {viewMode === 'delta' && <span className="text-storm-500">Shows depth reduction vs baseline</span>}
+    {viewMode !== 'delta' && <><span className="text-storm-300">ROADS: <span className="text-emerald-400">■&lt;15cm</span> <span className="text-amber-400">■15-30cm</span> <span className="text-red-400">■≥30cm</span></span><span className="text-sky-300">✚ Hospital: Campus Monitored</span><span className="text-storm-200">* Model screening tiers. Field access unverified.</span></>}
+    {viewMode === 'delta' && <span className="text-storm-200">Shows depth reduction vs baseline</span>}
   </div>);

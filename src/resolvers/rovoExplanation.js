@@ -26,10 +26,21 @@ export function buildRovoEngineeringExplanation(evalData) {
   const betaDiff = evalData.differentials['plan-beta'] || evalData.differentials.planBeta;
   const gammaDiff = evalData.differentials['plan-gamma'] || evalData.differentials.planGamma;
 
-  const baselineStorage = Math.round(evalData.baseline?.currentStorageM3 || 0);
-  const gammaAvoided = Math.round(gammaDiff?.avoidedSurfaceVolumeM3 || 0);
-  const betaAvoided = Math.round(betaDiff?.avoidedSurfaceVolumeM3 || 0);
-  const alphaAvoided = Math.round(alphaDiff?.avoidedSurfaceVolumeM3 || 0);
+  const metricM3 = value => Number.isFinite(value) ? Math.round(value) : null;
+  const formatM3 = value => value === null ? 'not reported' : `${value.toLocaleString()} m³`;
+  const roadScreeningSummary = diff => {
+    if (!Number.isFinite(diff?.protectedRoadCount)) return 'road-corridor screening changes were not reported';
+    const count = diff.protectedRoadCount;
+    return `${count} road corridor${count === 1 ? '' : 's'} moved below DELTA's 30 cm screening threshold`;
+  };
+  const roadScreeningCount = diff =>
+    Number.isFinite(diff?.protectedRoadCount) ? diff.protectedRoadCount : null;
+
+  const baselineStorage = metricM3(evalData.baseline?.currentStorageM3);
+  const gammaAvoided = metricM3(gammaDiff?.avoidedSurfaceVolumeM3);
+  const betaAvoided = metricM3(betaDiff?.avoidedSurfaceVolumeM3);
+  const alphaAvoided = metricM3(alphaDiff?.avoidedSurfaceVolumeM3);
+  const stormContext = evalData.stormLabel || 'the reported storm scenario';
 
   // Determine which plan is recommended based on evalData
   // First check comparison, then fall back to ranking
@@ -48,25 +59,25 @@ export function buildRovoEngineeringExplanation(evalData) {
     {
       planId: 'plan-alpha',
       name: 'Plan Alpha (Rapid Sandbag Barrier along Francis St)',
-      tradeOffSummary: `Deflects overland flow along Francis St away from the Brigham & Women's ambulance bay, but avoids 0 m³ of catchment-wide storage and does not alleviate downstream ponding.`,
+      tradeOffSummary: `Plan Alpha places a rapid sandbag barrier along Francis St. The evaluation reports ${formatM3(alphaAvoided)} of avoided storage and ${roadScreeningSummary(alphaDiff)}; field access is not verified.`,
       avoidedVolumeM3: alphaAvoided,
-      protectedRoads: alphaDiff?.protectedRoadCount || 0,
+      protectedRoads: roadScreeningCount(alphaDiff),
       recommended: recommendedPlanId === 'plan-alpha'
     },
     {
       planId: 'plan-beta',
       name: 'Plan Beta (Mobile High-Capacity Pump #1)',
-      tradeOffSummary: `Active 2.0 m³/s mechanical suction removes ${betaAvoided.toLocaleString()} m³ from the Muddy River low basin, but is capacity-constrained relative to natural culvert gravity flow.`,
+      tradeOffSummary: `Plan Beta models a 2.0 m³/s mechanical suction. The evaluation reports ${formatM3(betaAvoided)} of avoided storage and ${roadScreeningSummary(betaDiff)}; field performance is not verified.`,
       avoidedVolumeM3: betaAvoided,
-      protectedRoads: betaDiff?.protectedRoadCount || 0,
+      protectedRoads: roadScreeningCount(betaDiff),
       recommended: recommendedPlanId === 'plan-beta'
     },
     {
       planId: 'plan-gamma',
       name: 'Plan Gamma (Emergency Culvert Hydro-Jetting)',
-      tradeOffSummary: `Restores nominal 12.5 m³/s gravitational outflow at CULVERT-01-BROOKLINE, avoiding ${gammaAvoided.toLocaleString()} m³ of domain storage and protecting all critical hospital corridors.`,
+      tradeOffSummary: `Plan Gamma is designed to restore nominal 12.5 m³/s outflow at CULVERT-01-BROOKLINE. The evaluation reports ${formatM3(gammaAvoided)} of avoided storage and ${roadScreeningSummary(gammaDiff)}; hospital or field-route access is not established.`,
       avoidedVolumeM3: gammaAvoided,
-      protectedRoads: gammaDiff?.protectedRoadCount || 0,
+      protectedRoads: roadScreeningCount(gammaDiff),
       recommended: recommendedPlanId === 'plan-gamma'
     }
   ];
@@ -75,24 +86,21 @@ export function buildRovoEngineeringExplanation(evalData) {
   let headline, executiveSummary;
   
   if (recommendedPlanId === 'plan-beta') {
-    headline = `DELTA Hydraulic Assessment: Plan Beta (Mobile Pump) provides effective flood mitigation with mechanical discharge.`;
+    headline = `DELTA Hydraulic Assessment: Plan Beta screening reports ${formatM3(betaAvoided)} of avoided surface storage.`;
     executiveSummary = 
-      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
-      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
-      `Comparative 2D diffusive-wave simulation confirms that Plan Beta provides effective mechanical mitigation, ` +
-      `removing ${betaAvoided.toLocaleString()} m³ of flood volume through active pumping.`;
+      `Under ${stormContext}, baseline surface storage is ${formatM3(baselineStorage)}. ` +
+      `The comparative 2D screening reports ${formatM3(betaAvoided)} of avoided storage for Plan Beta. ` +
+      `This does not verify field pump performance or route access.`;
   } else if (recommendedPlanId === 'plan-gamma') {
-    headline = `DELTA Hydraulic Assessment: Plan Gamma (Culvert Jetting) avoids ${gammaAvoided.toLocaleString()} m³ of flood storage and restores hospital access.`;
+    headline = `DELTA Hydraulic Assessment: Plan Gamma screening reports ${formatM3(gammaAvoided)} of avoided surface storage.`;
     executiveSummary = 
-      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
-      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
-      `Comparative 2D diffusive-wave simulation confirms that Plan Gamma provides the highest physical mitigation efficacy, ` +
-      `restoring gravitational discharge and eliminating ambulance access choke points.`;
+      `Under ${stormContext}, baseline surface storage is ${formatM3(baselineStorage)}. ` +
+      `The comparative 2D screening reports ${formatM3(gammaAvoided)} of avoided storage and ` +
+      `${roadScreeningSummary(gammaDiff)}. Hospital and emergency-route access still require field verification.`;
   } else {
     headline = `DELTA Hydraulic Assessment: No plan currently recommended.`;
     executiveSummary = 
-      `Under the invariant ${evalData.stormLabel || '50-year design storm'} with a 100% choked Brookline culvert, ` +
-      `unmitigated surface flood storage reaches ${baselineStorage.toLocaleString()} m³ across Longwood. ` +
+      `Under ${stormContext}, baseline surface storage is ${formatM3(baselineStorage)}. ` +
       `No plan is currently recommended based on the evaluation criteria.`;
   }
 
@@ -100,13 +108,10 @@ export function buildRovoEngineeringExplanation(evalData) {
   let recommendationReasoning;
   if (recommendedPlanId === 'plan-beta') {
     recommendationReasoning = 
-      `Plan Beta is recommended because mechanical pumping provides reliable discharge capacity, ` +
-      `removing ${betaAvoided.toLocaleString()} m³ of flood volume from the domain.`;
+      `Plan Beta is recommended by the stored evaluation. Its screening result reports ${formatM3(betaAvoided)} of avoided storage; field performance and access are not verified.`;
   } else if (recommendedPlanId === 'plan-gamma') {
     recommendationReasoning = 
-      `Plan Gamma is objectively ranked first because gravitational culvert clearance restores 12.5 m³/s of conveyance, ` +
-      `which exceeds mechanical pump capacity by over 600%. It reduces headwater depth rise at the Brookline Ave choke point ` +
-      `and re-opens emergency access for all 5 hospital complexes.`;
+      `Plan Gamma is ranked first by the stored evaluation. Its screening result reports ${formatM3(gammaAvoided)} of avoided storage and ${roadScreeningSummary(gammaDiff)}; this does not establish hospital or emergency-route access.`;
   } else {
     recommendationReasoning = 'No specific recommendation available.';
   }

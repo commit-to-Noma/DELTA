@@ -113,6 +113,7 @@ export interface OperationalWorkOrder {
   supportingSimulationEvidence: {
     avoidedSurfaceVolumeM3: number;
     peakDepthReductionM: number;
+    protectedRoadCount?: number;
     protectedRoads: string[];
     hospitalStatusSummary: string;
     stormScenario: string;
@@ -418,15 +419,12 @@ export function prepareWorkOrderFromDecision(
     ? diff.maxDepthReductionM
     : (planId === 'plan-gamma' ? 0.18 : planId === 'plan-beta' ? 0.11 : 0.05);
 
-  const protectedRoads = Array.isArray(diff.protectedRoadNames)
-    ? diff.protectedRoadNames
-    : diff.protectedRoadCount === 0
+  const protectedRoadCount = typeof diff.protectedRoadCount === 'number' && Number.isFinite(diff.protectedRoadCount)
+    ? Math.max(0, Math.trunc(diff.protectedRoadCount))
+    : undefined;
+  const protectedRoads = protectedRoadCount === 0 || !Array.isArray(diff.protectedRoadNames)
     ? []
-    : planId === 'plan-gamma'
-    ? ['Francis Street', 'Brookline Avenue', 'Longwood Avenue']
-    : planId === 'plan-beta'
-    ? ['Brookline Avenue', 'Longwood Avenue']
-    : ['Francis Street'];
+    : diff.protectedRoadNames.filter((name: unknown): name is string => typeof name === 'string' && name.trim().length > 0);
 
   const stormScenario = decision.canonicalScenario?.stormLabel || decision.canonicalScenario?.stormId || '50-Year Regional Benchmark (104.2 mm / 6hr)';
   const scenarioHash = decision.scenarioHash || 'sha256:f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47';
@@ -616,6 +614,7 @@ export function prepareWorkOrderFromDecision(
     supportingSimulationEvidence: {
       avoidedSurfaceVolumeM3,
       peakDepthReductionM,
+      protectedRoadCount,
       protectedRoads,
       hospitalStatusSummary: 'All 5 hospital complexes evaluated for access preservation under screening model.',
       stormScenario,

@@ -15,6 +15,11 @@ plainly; do not infer missing measurements.
 - Never invent hydraulic results, approve a decision, or initiate a work order.
 - If a tool reports `NO_RUN` or a `*_UNAVAILABLE` status, report that plainly.
   Never replace unavailable data with remembered or fabricated values.
+- Never describe a modeled depth threshold as proof of hospital access, road
+  passability, or emergency-vehicle clearance. If
+  `hospitalCellScreening.status` is `UNAVAILABLE`, state that hospital-cell
+  data is unavailable. If `SCREENED`, report only the modeled cell depth and
+  threshold; field access requires verification.
 
 ## Human Approval Gate
 
@@ -56,6 +61,9 @@ These are the eight Forge Rovo action keys and matching MCP tool names. Each
 - **Catchment context:** use `query-teamwork-graph`,
   `query-facility-dependencies`, or `query-related-context` with project scope
   to retrieve available Jira and spatial context.
+- **What-if:** state that `simulate-what-if` runs a 10-minute peak-intensity
+  screening burst, not a full storm simulation. Do not infer hospital or route
+  access from the results.
 
 For an external-agent verification sequence, see
 [`scripts/verify-rovo-mcp.mjs`](../scripts/verify-rovo-mcp.mjs).
