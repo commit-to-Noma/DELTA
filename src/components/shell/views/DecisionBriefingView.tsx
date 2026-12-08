@@ -36,6 +36,7 @@ import {
 import { AUTHORITATIVE_STRESS_PROFILES, plainStormHint, plainStormLabel } from '../../../simulation/interventionEngine';
 import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { StageIntro } from '../../common/StageIntro';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 import {
   generateDecisionBriefing,
   getOrComputeCrossProfileMatrix,
@@ -549,7 +550,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                         <div>
                           <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
                           <span className="text-white font-bold">
-                            -{(plan.peakDepthReductionM * 100).toFixed(1)} cm
+                            {formatPeakDepthDeltaCm(plan.peakDepthReductionM)}
                           </span>
                         </div>
                       </div>

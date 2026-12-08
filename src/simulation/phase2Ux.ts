@@ -129,6 +129,12 @@ export function simulationMatchesEvaluation(
   return JSON.stringify(sortIds(runDisruptions)) === JSON.stringify(sortIds(evaluationDisruptions));
 }
 
+export function formatPeakDepthDeltaCm(value: number): string {
+  const cm = Math.abs(value) * 100;
+  if (cm < 0.05) return '0.0 cm';
+  return `${value > 0 ? '−' : '+'}${cm.toFixed(1)} cm`;
+}
+
 export interface PanelDecisionSummary {
   decisionId: string;
   planName: string;

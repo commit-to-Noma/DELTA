@@ -21,6 +21,7 @@ import {
   saveStoredWorkOrder, 
   OperationalWorkOrder 
 } from '../../../simulation/workOrderEngine';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 
 interface StoredDecisionRecord {
   decisionId: string;
@@ -109,9 +110,9 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
             ? `+${r.differentialMetrics.avoidedSurfaceVolumeM3.toLocaleString()} m³`
             : r.physicalMetrics?.inundationReduction;
           const depthDelta = r.differentialMetrics?.peakDepthReductionM !== undefined
-            ? `-${(r.differentialMetrics.peakDepthReductionM * 100).toFixed(1)} cm`
+            ? formatPeakDepthDeltaCm(r.differentialMetrics.peakDepthReductionM)
             : r.differentialMetrics?.maxDepthReductionM !== undefined
-            ? `-${(r.differentialMetrics.maxDepthReductionM * 100).toFixed(1)} cm`
+            ? formatPeakDepthDeltaCm(r.differentialMetrics.maxDepthReductionM)
             : undefined;
           const corridors = r.differentialMetrics?.protectedRoadNames && r.differentialMetrics.protectedRoadNames.length > 0
             ? r.differentialMetrics.protectedRoadNames.join(', ')
@@ -664,7 +665,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-storm-300">
                 <div>Avoided Storage: <strong className="text-emerald-400">+{selectedWorkOrder.supportingSimulationEvidence.avoidedSurfaceVolumeM3} m³</strong></div>
-                <div>Peak Depth Delta: <strong className="text-emerald-400">-{(selectedWorkOrder.supportingSimulationEvidence.peakDepthReductionM * 100).toFixed(1)} cm</strong></div>
+                <div>Peak Depth Delta: <strong className="text-emerald-400">{formatPeakDepthDeltaCm(selectedWorkOrder.supportingSimulationEvidence.peakDepthReductionM)}</strong></div>
                 <div>Protected Roads: <strong className="text-storm-200">{selectedWorkOrder.supportingSimulationEvidence.protectedRoads.length} corridors</strong></div>
               </div>
               <div className="text-[10px] text-storm-200 pt-0.5">

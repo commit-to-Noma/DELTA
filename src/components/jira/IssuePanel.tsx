@@ -604,7 +604,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               <div className="bg-gray-50 p-2 rounded border border-yellow-200 flex items-start gap-2 text-[10px] text-yellow-700 font-sans">
                 <Lock className="w-3.5 h-3.5 text-yellow-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-yellow-700">LIVE_DISPATCH_LOCKED:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
+                  <strong className="text-yellow-700">Manual Dispatch Policy:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
                 </div>
               </div>
               </div>

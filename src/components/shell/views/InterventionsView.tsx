@@ -50,6 +50,7 @@ import {
 } from '../../simulation/SplitComparisonCanvas';
 import { CanvasLayerDock } from '../../simulation/CanvasLayerDock';
 import { prepareWorkOrderFromDecision, saveStoredWorkOrder } from '../../../simulation/workOrderEngine';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 
 interface InterventionsViewProps {
   onNavigateToDecisions?: () => void;
@@ -939,7 +940,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div>
                   <span className="text-storm-200 block">Peak Depth Δ</span>
                   <span className="text-white font-bold">
-                    -{(selectedDiff.peakDepthReductionM * 100).toFixed(1)} cm
+                    {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
                 </div>
                 <div>
