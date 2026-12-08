@@ -20,8 +20,11 @@ const isMetric = (value: number | null | undefined): value is number =>
 const volumeLabel = (value: number) =>
   `${value > 0 ? '+' : ''}${Math.round(value).toLocaleString()} m³`;
 
-const depthLabel = (value: number) =>
-  `${value >= 0 ? '−' : '+'}${(Math.abs(value) * 100).toFixed(1)} cm`;
+const depthLabel = (value: number) => {
+  const cm = Math.abs(value) * 100;
+  if (cm < 0.05) return '0.0 cm';
+  return `${value > 0 ? '−' : '+'}${cm.toFixed(1)} cm`;
+};
 
 export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
   planName,

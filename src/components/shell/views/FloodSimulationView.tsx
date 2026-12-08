@@ -14,8 +14,6 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
-  Play,
-  Pause,
   RotateCcw,
   StepForward,
   AlertOctagon,
@@ -542,48 +540,19 @@ export const FloodSimulationView: React.FC = () => {
                 </button>
               </div>
             ) : (
-              /* Compact Live Playback Transport Bar */
-              <div className="flex items-center gap-1.5 bg-onyx-950 border border-onyx-800 rounded px-2 py-1 text-[10px] font-mono">
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying((p) => !p)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold ${
-                    isPlaying
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-emerald-700 hover:bg-emerald-600 text-white'
-                  }`}
-                >
-                  {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                  <span>{isPlaying ? 'Pause' : 'Play'}</span>
-                </button>
+              /* Compact Live Playback Status & Step Control */
+              <div className="flex items-center gap-2 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1 text-[10px] font-mono">
                 <button
                   type="button"
                   onClick={() => { advanceSimulation(1); syncHud(simStateRef.current, true); }}
-                  className="p-1 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
                   title="Step +10s"
                 >
                   <StepForward className="w-3 h-3" />
+                  <span>+10s</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleResetPlayback}
-                  className="p-1 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
-                  title="Reset simulation"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                </button>
-                <select
-                  aria-label="Playback speed"
-                  value={playbackSpeed}
-                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-                  className="bg-onyx-900 border border-onyx-700 rounded px-1.5 py-0.5 text-[10px] text-storm-200"
-                >
-                  <option value={1}>1x</option>
-                  <option value={5}>5x</option>
-                  <option value={20}>20x</option>
-                </select>
-                <span className="text-cyan-300 pl-1">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s</span>
-                <span className="text-storm-300">({currentLiveRate.toFixed(1)} mm/h)</span>
+                <span className="text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s</span>
+                <span className="text-storm-300">· {currentLiveRate.toFixed(1)} mm/h</span>
               </div>
             )}
           </div>
@@ -748,7 +717,7 @@ export const FloodSimulationView: React.FC = () => {
               if (availableDisruptions.length === 0) {
                 return (
                   <div className="p-3 rounded border border-onyx-800 bg-onyx-950 text-[11px] text-storm-300">
-                    No preset drainage disruptions are mapped for this catchment. Use the Custom Intervention Sandbox below to test pumps or barriers on this grid.
+                    No preset drainage disruptions are mapped for this catchment. Use the Click-Anywhere Sandbox above to test pumps or barriers on this grid.
                   </div>
                 );
               }

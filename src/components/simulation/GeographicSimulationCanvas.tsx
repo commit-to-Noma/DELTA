@@ -492,12 +492,14 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     const displaySize = baseLayout.displaySize * view.zoom;
     const cellSize = displaySize / nx;
 
+    const isBostonCatchment = nx === 64 && ny === 64 && dataset.modelledDrainageInlets.some((inlet) => inlet.inletId === 'CULVERT-01-BROOKLINE');
+
     // 1. Background Fill
     ctx.fillStyle = '#080c10'; // Onyx-950
     ctx.fillRect(0, 0, width, height);
 
-    // 1b. Render Satellite Imagery Still (if enabled)
-    if (activeLayers.satellite && satelliteImage) {
+    // 1b. Render Satellite Imagery Still (Boston Longwood only)
+    if (activeLayers.satellite && satelliteImage && isBostonCatchment) {
       ctx.drawImage(satelliteImage, originX, originY, displaySize, displaySize);
     }
 
@@ -506,13 +508,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       for (let r = 0; r < ny; r++) {
         for (let c = 0; c < nx; c++) {
           const z = dataset.elevationMatrix[r][c];
-          ctx.fillStyle = activeLayers.satellite
+          ctx.fillStyle = activeLayers.satellite && isBostonCatchment
             ? 'rgba(0, 0, 0, 0.25)'
             : getElevationColor(z);
           ctx.fillRect(originX + c * cellSize, originY + r * cellSize, cellSize + 0.4, cellSize + 0.4);
         }
       }
-    } else if (!activeLayers.satellite) {
+    } else if (!activeLayers.satellite || !isBostonCatchment) {
       ctx.fillStyle = '#111822';
       ctx.fillRect(originX, originY, displaySize, displaySize);
     }

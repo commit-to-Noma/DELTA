@@ -632,8 +632,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
                   <span className="text-sm font-bold text-white">
-                    {selectedDiff.peakDepthReductionM >= 0 ? '-' : '+'}
-                    {(Math.abs(selectedDiff.peakDepthReductionM) * 100).toFixed(1)} cm
+                    {Math.abs(selectedDiff.peakDepthReductionM) * 100 < 0.05
+                      ? '0.0 cm'
+                      : `${selectedDiff.peakDepthReductionM > 0 ? '-' : '+'}${(Math.abs(selectedDiff.peakDepthReductionM) * 100).toFixed(1)} cm`}
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">

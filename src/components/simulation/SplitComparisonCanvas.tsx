@@ -268,7 +268,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'curtain' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative flex-1 min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {/* Base Layer: Selected Intervention Plan (Full width, visible on right side of curtain) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas
@@ -369,7 +369,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'swipe' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative flex-1 min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {/* Base Layer: Selected Intervention Plan (Full width) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas

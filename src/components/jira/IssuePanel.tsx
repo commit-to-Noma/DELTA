@@ -249,9 +249,11 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           <div>
             <div className="font-bold text-sm tracking-wide text-gray-900 flex items-center gap-2">
               <span>DELTA HYDRAULIC DECISION CONTEXT</span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
-                {issueKey}
-              </span>
+              {issueKey && (
+                <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
+                  {issueKey}
+                </span>
+              )}
             </div>
             <div className="text-[10px] text-gray-500 font-sans">
               2D Diffusive-Wave Hydrodynamic Screening Ledger
