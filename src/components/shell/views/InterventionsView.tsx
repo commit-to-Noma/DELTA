@@ -340,14 +340,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
             <select
               aria-label="Intervention evaluation rainfall profile"
+              title={activeProfile.name}
               value={activeProfileId}
               onChange={(e) => setActiveProfileId(e.target.value)}
               disabled={isComputingEvaluation}
-              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange max-w-[260px]"
+              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
             >
               {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {plainStormLabel(p)} — {p.name}
+                  {plainStormLabel(p)}
                 </option>
               ))}
             </select>

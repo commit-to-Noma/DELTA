@@ -372,7 +372,7 @@ export const OperationalTicketsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleLocateOnMap(wo)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 hover:border-safety-orange text-[10px] font-mono text-cyan-300 hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 hover:border-safety-orange text-[10px] font-mono text-cyan-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
                     >
                       <MapPin className="w-3 h-3 text-safety-orange" />
                       <span>Locate [{wo.targetLocation.gridCell[0]}, {wo.targetLocation.gridCell[1]}] on Map</span>
@@ -1065,7 +1065,7 @@ export const OperationalTicketsView: React.FC = () => {
                     {/* Safety Notice / Truth Gate */}
                     <div className="flex items-center gap-1.5 text-[10px] text-storm-300 bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800">
                       <Lock className="w-3 h-3 text-amber-400 flex-shrink-0" />
-                      <span>{dispatchedLinks[wo.workOrderId] ? `Dispatched: ${dispatchedLinks[wo.workOrderId].issueKey}` : `${wo.jiraIntegration.dispatchStatus}: Human-triggered live dispatch available`}</span>
+                      <span>{dispatchedLinks[wo.workOrderId] ? `Dispatched: ${dispatchedLinks[wo.workOrderId].issueKey}` : 'Manual dispatch only — Incident Commander approval required'}</span>
                     </div>
                   </div>
                 </div>

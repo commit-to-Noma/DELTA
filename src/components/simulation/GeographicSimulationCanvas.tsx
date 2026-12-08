@@ -939,19 +939,35 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.arc(px, py, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tactical Badge Callout
+        // Tactical Badge Callout (offset per plan to avoid overlapping hospital & neighbor badges)
         ctx.font = 'bold 8.5px monospace';
         const tagText = `[${planBadge}: ${wo.stage === 'JIRA_LINKED' ? 'JIRA' : wo.stage === 'COMMANDER_STAGED' ? 'STAGED' : 'DRAFT'}]`;
         const tagWidth = ctx.measureText(tagText).width;
+        const boxW = tagWidth + 6;
+        const boxH = 13;
+
+        let rawTagX = px - boxW / 2;
+        let rawTagY = py - cellSize * 1.6 - boxH;
+        if (wo.planId === 'plan-alpha') {
+          rawTagY = py + cellSize * 1.6 + 2;
+        } else if (wo.planId === 'plan-beta') {
+          rawTagX = px - boxW - 6;
+          rawTagY = py + cellSize * 1.6 + 2;
+        } else if (wo.planId === 'plan-gamma') {
+          rawTagX = px + 4;
+          rawTagY = py - cellSize * 1.6 - boxH - 1;
+        }
+        const tagX = Math.max(4, Math.min(width - boxW - 4, rawTagX));
+        const tagY = Math.max(4, Math.min(height - boxH - 4, rawTagY));
 
         ctx.fillStyle = 'rgba(8, 12, 16, 0.90)';
-        ctx.fillRect(px - tagWidth / 2 - 3, py - cellSize * 1.6 - 13, tagWidth + 6, 13);
+        ctx.fillRect(tagX, tagY, boxW, boxH);
         ctx.strokeStyle = targetColor;
         ctx.lineWidth = 0.8;
-        ctx.strokeRect(px - tagWidth / 2 - 3, py - cellSize * 1.6 - 13, tagWidth + 6, 13);
+        ctx.strokeRect(tagX, tagY, boxW, boxH);
 
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(tagText, px - tagWidth / 2, py - cellSize * 1.6 - 3);
+        ctx.fillText(tagText, tagX + 3, tagY + 10);
 
         ctx.restore();
       }
