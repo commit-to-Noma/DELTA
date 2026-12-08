@@ -297,7 +297,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
       {/* Technical Coordinate & Hydrological Readout Strip */}
       {showCoordinates && (
-        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] font-mono text-storm-400 bg-onyx-950/85 backdrop-blur-sm px-3 py-1.5 rounded border border-onyx-800/80 pointer-events-none z-10">
+        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-storm-300 bg-onyx-950/95 backdrop-blur-sm px-3 py-1.5 rounded border border-onyx-700/80 pointer-events-none z-10">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-storm-300">
               <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
@@ -315,7 +315,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
               <span className="text-safety-orange font-semibold">{coords.elevation.toFixed(1)}m</span>
             </span>
             <span className="text-onyx-700">|</span>
-            <span className="text-storm-400">SOLVER GRID: 25.2m × 34.0m (64×64)</span>
+            <span className="text-storm-300">SOLVER GRID: 25.2m × 34.0m (64×64)</span>
           </div>
         </div>
       )}

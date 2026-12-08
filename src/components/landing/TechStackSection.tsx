@@ -55,7 +55,7 @@ export const TechStackSection: React.FC = () => {
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
       what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, and the Before/After Swipe Slider.',
-      why: 'Delivers smooth 60fps interactive Canvas rendering with strict TypeScript type safety.',
+      why: 'Combines interactive Canvas-based terrain visualization with strict TypeScript type safety.',
     },
   ];
 
