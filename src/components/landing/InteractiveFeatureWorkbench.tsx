@@ -8,7 +8,6 @@ import {
   RotateCcw,
   CheckCircle2,
   Lock,
-  ExternalLink,
   Info
 } from 'lucide-react';
 
@@ -54,7 +53,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
           {[
             { id: 'district', code: 'MOD-01', label: 'Terrain & Assets', icon: Layers },
             { id: 'disruptions', code: 'MOD-02', label: 'Disruption & Replan', icon: AlertOctagon },
-            { id: 'hospital', code: 'MOD-03', label: 'Hospital Access', icon: HeartHandshake },
+            { id: 'hospital', code: 'MOD-03', label: 'Hospital Screening', icon: HeartHandshake },
             { id: 'rovo', code: 'MOD-04', label: 'Rovo Accountable AI', icon: Sparkles },
             { id: 'decision', code: 'MOD-05', label: 'Decision Record & JSM', icon: FileCheck },
           ].map((tab) => {
@@ -185,7 +184,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     In-Flight Dynamic Replanning
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Toggle mid-storm culvert blockages or pump failures, or run deterministic Auto-Suggest Placement with vector asset overlays. DELTA immediately recomputes terrain depths and pivots its recommendation to preserve hospital access.
+                    Toggle mid-storm culvert blockages or pump failures, or run deterministic Auto-Suggest Placement with vector asset overlays. DELTA recomputes modeled terrain depths and updates plan comparisons; this screening does not verify hospital or route access.
                   </p>
 
                   <div className="pt-2 flex items-center gap-3">
@@ -230,14 +229,14 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                         : 'bg-onyx-900 border-safety-orange/50 shadow-tactical'
                     }`}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-storm-300 font-bold">INITIAL PLAN // INTERVENTION #01</span>
-                        <span className="text-[10px] text-storm-300">CONFIDENCE: 94.2%</span>
+                        <span className="text-storm-300 font-bold">BASELINE COMPARISON // ILLUSTRATIVE</span>
+                        <span className="text-[10px] text-storm-300">SCREENING PREVIEW</span>
                       </div>
                       <div className="text-storm-100 font-sans text-sm">
-                        Deploy Sandbag Barriers &amp; Clear Brookline Culvert
+                        Compare barrier, pump, and culvert scenarios against baseline
                       </div>
                       <div className="text-storm-300 text-[11px] mt-1 font-mono">
-                        Protected: 2,400m road network | Hospital Access Delay: +1.2m
+                        Outputs: modeled depth, storage, and road-depth screening tiers
                       </div>
                     </div>
 
@@ -250,15 +249,15 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                         <div className="flex items-center justify-between mb-1">
                           <span className="text-safety-orange font-bold flex items-center gap-1.5">
                             <AlertOctagon className="w-3.5 h-3.5" />
-                            <span>DYNAMIC REPLAN // INTERVENTION #02 RE-EVALUATED</span>
+                            <span>REPLANNING PREVIEW // SCENARIO RE-EVALUATED</span>
                           </span>
-                          <span className="text-[10px] text-safety-orange font-bold">ADAPTED ADVICE</span>
+                          <span className="text-[10px] text-safety-orange font-bold">ILLUSTRATIVE</span>
                         </div>
                         <div className="text-storm-50 font-sans text-sm font-medium">
-                          Reroute Crew: Auto-Place Mobile Pump #1 &amp; Eastern Bypass Barrier
+                          Re-run the comparison after updating the disruption inputs
                         </div>
                         <div className="text-storm-300 text-[11px] mt-1 font-mono">
-                          Cause: Mid-storm culvert blockage created backpressure on Francis St. Auto-placement prevents hospital isolation.
+                          Modeled outputs do not verify hospital access or certify field routes.
                         </div>
                       </div>
                     )}
@@ -267,7 +266,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               </div>
             )}
 
-            {/* MODULE 3: Hospital Access & Risk Index */}
+            {/* MODULE 3: Hospital Site Screening */}
             {activeModuleId === 'hospital' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-5 space-y-4">
@@ -349,12 +348,12 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                       <strong>Rovo Assessment Summary:</strong>
                     </p>
                     <p className="text-storm-300">
-                      "I compared 4 candidate interventions against the baseline storm profile. Deploying <strong>Intervention Beta (East Canal Siphon Activation)</strong> provides the highest net protection for the hospital access corridor."
+                      "I can report modeled water depths, storage, and drainage for this 10-minute screening. Hospital-cell data is unavailable for this catchment, so I cannot assess hospital access or certify road passability."
                     </p>
                     <div className="bg-onyx-950 p-3 rounded border border-onyx-800 font-mono text-xs text-storm-300 space-y-1">
-                      <div>• Net Inundation Avoided: <strong>-48,000 m³</strong></div>
-                      <div>• St. Jude Ambulance Transit Delay: <strong>Reduced from +18m to +2m</strong></div>
-                      <div>• Required Field Crew: <strong>Public Works Unit #4</strong></div>
+                      <div>• Duration: <strong>600 s screening burst</strong></div>
+                      <div>• Hospital cell screening: <strong>UNAVAILABLE</strong></div>
+                      <div>• Field route access: <strong>NOT VERIFIED</strong></div>
                     </div>
                   </div>
                 </div>
@@ -384,29 +383,29 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span className="flex items-center gap-1.5 text-storm-200 font-bold">
                       <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>APPEND-ONLY FORGE KVS // DECISION #DEC-2026-081</span>
+                      <span>DECISION RECORD FORMAT // ILLUSTRATIVE</span>
                     </span>
-                    <span className="text-emerald-400">STATUS: APPROVED &amp; DISPATCHED</span>
+                    <span className="text-storm-300">PREVIEW ONLY // NO LIVE APPROVAL</span>
                   </div>
 
                   <div className="bg-onyx-900 p-4 rounded border border-onyx-800 space-y-2">
                     <div className="flex justify-between text-storm-300">
                       <span>TIMESTAMP:</span>
-                      <span className="text-storm-200">2026-11-24T07:18:22Z</span>
+                      <span className="text-storm-200">Example value — not a live record</span>
                     </div>
                     <div className="flex justify-between text-storm-300">
                       <span>DECISION AUTHOR:</span>
-                      <span className="text-storm-200">Commander J. Vance (Incident Commander)</span>
+                      <span className="text-storm-200">Example Incident Commander</span>
                     </div>
                     <div className="flex justify-between text-storm-300">
                       <span>JIRA WORK ORDER:</span>
-                      <span className="text-safety-orange font-bold flex items-center gap-1">
-                        PLAT-104 (illustrative preview) <ExternalLink className="w-3 h-3" />
+                      <span className="text-storm-200">
+                        Example only — no live issue linked
                       </span>
                     </div>
                     <div className="flex justify-between text-storm-300">
-                      <span>WATER BALANCE DELTA:</span>
-                      <span className="text-emerald-400 font-bold">-48,200 m³ peak discharge</span>
+                      <span>MODELED OUTPUT:</span>
+                      <span className="text-storm-200">Use results from a verified simulation run</span>
                     </div>
                   </div>
                 </div>

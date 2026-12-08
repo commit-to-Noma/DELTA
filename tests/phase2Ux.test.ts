@@ -8,6 +8,7 @@ import {
   isDemoWorkOrder,
   issuePanelState,
   partitionWorkOrders,
+  simulationMatchesEvaluation,
   shouldShowQuickstart
 } from '../src/simulation/phase2Ux';
 import { generateDecisionBriefing } from '../src/simulation/decisionBriefingEngine';
@@ -116,6 +117,28 @@ describe('Phase 2 — Issue Panel states', () => {
     expect(issuePanelState({ issueKey: 'OPS-1', isLoading: false, linkedDecision: null })).toBe('unlinked');
   });
 
+  it('only matches a saved run to an evaluation with the same canonical scenario and disruptions', () => {
+    const run = { scenarioHash: 'sha256:run', activeDisruptionIds: ['culvert-a', 'drain-b'] };
+    const evaluation = {
+      scenarioHash: 'sha256:run',
+      canonicalScenario: { activeDisruptionIds: ['drain-b', 'culvert-a'] }
+    };
+
+    expect(simulationMatchesEvaluation(run, evaluation)).toBe(true);
+    expect(simulationMatchesEvaluation(run, {
+      ...evaluation,
+      scenarioHash: 'sha256:different-duration-or-rainfall'
+    })).toBe(false);
+    expect(simulationMatchesEvaluation(
+      { activeDisruptionIds: [] },
+      { scenarioHash: 'sha256:run', canonicalScenario: { activeDisruptionIds: [] } }
+    )).toBe(false);
+    expect(simulationMatchesEvaluation(
+      { scenarioHash: 'sha256:run', activeDisruptionIds: [null] },
+      { scenarioHash: 'sha256:run', canonicalScenario: { activeDisruptionIds: [null] } }
+    )).toBe(false);
+  });
+
   it('summarises a linked decision for the dispatch card', () => {
     const s = buildPanelDecisionSummary({
       decisionId: 'DEC-9',
@@ -133,7 +156,9 @@ describe('Phase 2 — Issue Panel states', () => {
 
   it('panel renders purposeful unlinked and linked states', () => {
     const src = read('src/components/jira/IssuePanel.tsx');
-    expect(src).toContain('Live catchment risk summary');
+    expect(src).toContain('Saved simulation snapshot');
+    expect(src).toContain('make the latest project run available in this panel');
+    expect(src).not.toContain('Review the live catchment risk summary');
     expect(src).toContain("differentials?.['plan-beta']");
     expect(src).not.toContain('f0a73115e28a69b7f0dcfbbfe52182597bf8862c482d302b9c50154f488c9a47');
     expect(src).toContain('staged-work-order-details');

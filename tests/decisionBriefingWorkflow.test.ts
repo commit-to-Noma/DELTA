@@ -23,7 +23,9 @@ import {
 import {
   generateDecisionBriefing,
   executeCrossProfileRobustnessEvaluation,
-  computeScenarioHash
+  computeScenarioHash,
+  type CrossProfileMatrixEntry,
+  type CrossProfilePlanSummary
 } from '../src/simulation/decisionBriefingEngine';
 import {
   exportBriefingToMarkdown,
@@ -103,6 +105,74 @@ describe('Workstream 5: Tactical Decision Briefing & Operational Intelligence', 
       expect(sr.isRegionalBenchmark).toBe(false);
       expect(sr.profileType).toBe('SYNTHETIC_STRESS_INPUT');
     }
+  });
+
+  it('derives cross-profile insights from supplied results and handles an empty matrix', () => {
+    const plan = (
+      planId: CrossProfilePlanSummary['planId'],
+      avoidedStorageM3: number,
+      adverseCellCount = 0
+    ): CrossProfilePlanSummary => ({
+      planId,
+      avoidedStorageM3,
+      peakDepthReductionM: 0,
+      netProtectedRoads: 0,
+      improvedHospitals: 0,
+      adverseCellCount,
+      classification: 'MEASURABLE_BENEFIT'
+    });
+    const matrix: CrossProfileMatrixEntry[] = [
+      {
+        profileId: 'regional',
+        profileName: 'Regional benchmark',
+        profileType: 'REGIONAL_NOAA_BENCHMARK',
+        durationHours: 0.5,
+        totalRainfallMm: 20,
+        rainfallIntensityMmPerHour: 40,
+        isRegionalBenchmark: true,
+        provenance: 'test',
+        baselineVolumeM3: 100,
+        baselineImpassableRoads: 0,
+        plans: {
+          'plan-alpha': plan('plan-alpha', 5, 1),
+          'plan-beta': plan('plan-beta', 10),
+          'plan-gamma': plan('plan-gamma', 5)
+        }
+      },
+      {
+        profileId: 'synthetic',
+        profileName: 'Synthetic stress',
+        profileType: 'SYNTHETIC_STRESS_INPUT',
+        durationHours: 0.5,
+        totalRainfallMm: 20,
+        rainfallIntensityMmPerHour: 40,
+        isRegionalBenchmark: false,
+        provenance: 'test',
+        baselineVolumeM3: 100,
+        baselineImpassableRoads: 0,
+        plans: {
+          'plan-alpha': plan('plan-alpha', 0),
+          'plan-beta': plan('plan-beta', 4),
+          'plan-gamma': plan('plan-gamma', 6)
+        }
+      }
+    ];
+
+    const briefing = generateDecisionBriefing(evalResult, dataset, null, null, matrix);
+    expect(briefing.crossScenarioRobustness.keyInsights).toContain(
+      'Evaluation covers 1 NOAA Atlas 14 regional benchmark and 1 exploratory synthetic stress profile.'
+    );
+    expect(briefing.crossScenarioRobustness.keyInsights).toContain(
+      'Plan Gamma has the highest modeled avoided storage in 1 of 2 evaluated profiles (ties included).'
+    );
+    expect(briefing.crossScenarioRobustness.keyInsights).toContain(
+      'Plan Alpha shows adverse spatial deflection in 1 of 2 evaluated profiles.'
+    );
+
+    const emptyBriefing = generateDecisionBriefing(evalResult, dataset, null, null, []);
+    expect(emptyBriefing.crossScenarioRobustness.keyInsights[0]).toBe(
+      'No cross-profile comparison results were supplied; robustness claims are unavailable.'
+    );
   });
 
   it('TEST-BRIEF-04: Accurate adverse deflection accounting in briefing (Plan Alpha)', () => {

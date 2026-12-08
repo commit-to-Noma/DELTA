@@ -68,7 +68,7 @@ export const ProblemSolutionSection: React.FC = () => {
 
             <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>OUTCOME:</span>
-              <span className="text-red-400 font-semibold uppercase">Hospital Arteries Cut Off</span>
+              <span className="text-red-400 font-semibold uppercase">No Shared Flood Evidence</span>
             </div>
           </div>
 
@@ -117,7 +117,7 @@ export const ProblemSolutionSection: React.FC = () => {
 
             <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>RESULT:</span>
-              <span className="text-emerald-400 font-semibold uppercase">Verified Hospital Arteries Open</span>
+              <span className="text-emerald-400 font-semibold uppercase">Modeled Screening; Field Access Unverified</span>
             </div>
           </div>
         </div>
