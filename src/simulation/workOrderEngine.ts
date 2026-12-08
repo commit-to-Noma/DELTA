@@ -418,8 +418,10 @@ export function prepareWorkOrderFromDecision(
     ? diff.maxDepthReductionM
     : (planId === 'plan-gamma' ? 0.18 : planId === 'plan-beta' ? 0.11 : 0.05);
 
-  const protectedRoads = Array.isArray(diff.protectedRoadNames) && diff.protectedRoadNames.length > 0
+  const protectedRoads = Array.isArray(diff.protectedRoadNames)
     ? diff.protectedRoadNames
+    : diff.protectedRoadCount === 0
+    ? []
     : planId === 'plan-gamma'
     ? ['Francis Street', 'Brookline Avenue', 'Longwood Avenue']
     : planId === 'plan-beta'

@@ -738,61 +738,78 @@ export const FloodSimulationView: React.FC = () => {
               Toggling a disruption reruns the 2D hydraulic solver and automatically propagates to Intervention Planning and Decision Briefing.
             </p>
 
-            <div className="space-y-1.5">
-              {AUTHORITATIVE_DISRUPTIONS.map((d) => {
-                const isActive = activeDisruptionIds.includes(d.id);
-                const inletDelta = disruptionComparison?.affectedInletMetrics.find(
-                  (m) => m.disruptionId === d.id
-                );
+            {(() => {
+              const catchmentInletIds = new Set(
+                (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
+              );
+              const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
+                catchmentInletIds.has(d.targetInletId)
+              );
+              if (availableDisruptions.length === 0) {
                 return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => toggleDisruption(d.id)}
-                    aria-pressed={isActive}
-                    className={`w-full text-left p-2.5 rounded border transition-colors ${
-                      isActive
-                        ? 'bg-safety-orange/12 border-safety-orange text-white'
-                        : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:border-onyx-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isActive ? 'bg-safety-orange' : 'bg-storm-600'
-                          }`}
-                        />
-                        {d.targetInletId}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                  <div className="p-3 rounded border border-onyx-800 bg-onyx-950 text-[11px] text-storm-300">
+                    No preset drainage disruptions are mapped for this catchment. Use the Custom Intervention Sandbox below to test pumps or barriers on this grid.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-1.5">
+                  {availableDisruptions.map((d) => {
+                    const isActive = activeDisruptionIds.includes(d.id);
+                    const inletDelta = disruptionComparison?.affectedInletMetrics.find(
+                      (m) => m.disruptionId === d.id
+                    );
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => toggleDisruption(d.id)}
+                        aria-pressed={isActive}
+                        className={`w-full text-left p-2.5 rounded border transition-colors ${
                           isActive
-                            ? 'bg-safety-orange/25 text-safety-orange'
-                            : 'bg-onyx-900 text-storm-500'
+                            ? 'bg-safety-orange/12 border-safety-orange text-white'
+                            : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:border-onyx-700'
                         }`}
                       >
-                        {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-storm-300 mt-1">{d.name}</div>
-                    {d.plainConsequence && <div className="text-[11px] text-storm-100 mt-0.5">{d.plainConsequence}</div>}
-                    <div className="text-[10px] font-mono text-storm-400 mt-1 flex flex-wrap gap-x-2">
-                      <span>Cell [{d.gridCell[0]}, {d.gridCell[1]}]</span>
-                      <span>
-                        Cap: {d.nominalCapacityM3PerSec} → {isActive ? d.effectiveCapacityM3PerSec : d.nominalCapacityM3PerSec} m³/s
-                      </span>
-                      {inletDelta && (
-                        <span className="text-amber-300 font-semibold">
-                          Δh: {inletDelta.depthChangeM >= 0 ? '+' : ''}
-                          {(inletDelta.depthChangeM * 100).toFixed(1)}cm · -{inletDelta.drainageLossM3.toLocaleString()} m³
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="font-bold flex items-center gap-1.5">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isActive ? 'bg-safety-orange' : 'bg-storm-600'
+                              }`}
+                            />
+                            {d.targetInletId}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                              isActive
+                                ? 'bg-safety-orange/25 text-safety-orange'
+                                : 'bg-onyx-900 text-storm-500'
+                            }`}
+                          >
+                            {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-storm-300 mt-1">{d.name}</div>
+                        {d.plainConsequence && <div className="text-[11px] text-storm-100 mt-0.5">{d.plainConsequence}</div>}
+                        <div className="text-[10px] font-mono text-storm-400 mt-1 flex flex-wrap gap-x-2">
+                          <span>Cell [{d.gridCell[0]}, {d.gridCell[1]}]</span>
+                          <span>
+                            Cap: {d.nominalCapacityM3PerSec} → {isActive ? d.effectiveCapacityM3PerSec : d.nominalCapacityM3PerSec} m³/s
+                          </span>
+                          {inletDelta && (
+                            <span className="text-amber-300 font-semibold">
+                              Δh: {inletDelta.depthChangeM >= 0 ? '+' : ''}
+                              {(inletDelta.depthChangeM * 100).toFixed(1)}cm · -{inletDelta.drainageLossM3.toLocaleString()} m³
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
 
           {/* 2. Computed Solver Impact Summary */}

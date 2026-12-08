@@ -30,6 +30,9 @@ export const App: React.FC = () => {
   })();
 
   const [currentMode, setCurrentMode] = useState<'landing' | 'app' | 'panel' | 'validator'>(initialMode);
+  const [isResolvingContext, setIsResolvingContext] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.self !== window.top && !window.location.search.includes('view=')
+  );
   const [activeIssueKey, setActiveIssueKey] = useState<string>('');
   const [activeProjectKey, setActiveProjectKey] = useState<string>('');
   const [activeEnvId, setActiveEnvId] = useState<string>('');
@@ -63,6 +66,8 @@ export const App: React.FC = () => {
         }
       } catch (e) {
         console.warn('[DELTA] Context check notice:', e);
+      } finally {
+        setIsResolvingContext(false);
       }
     }
     checkForgeContext();
@@ -96,7 +101,11 @@ export const App: React.FC = () => {
 
   return (
     <div className={`${rootMinHeight} ${currentMode === 'panel' ? 'bg-transparent' : 'bg-onyx-950'}`}>
-      {currentMode === 'validator' ? (
+      {isResolvingContext ? (
+        <div className="min-h-[360px] p-5 text-storm-300 font-mono text-xs flex items-center" role="status">
+          Loading DELTA context...
+        </div>
+      ) : currentMode === 'validator' ? (
         <React.Suspense fallback={<div className="min-h-[360px] p-5 text-storm-400" role="status">Loading approval gate...</div>}>
           <ValidatorConfig context={validatorContext} />
         </React.Suspense>
@@ -105,7 +114,7 @@ export const App: React.FC = () => {
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={handleOpenFullApp} />
         </div>
       ) : currentMode === 'landing' ? (
-        <React.Suspense fallback={null}>
+        <React.Suspense fallback={<div className="min-h-[360px] p-6 text-storm-300 font-mono text-xs" role="status">Loading DELTA...</div>}>
           <LandingPage onEnterApp={() => setCurrentMode('app')} />
         </React.Suspense>
       ) : (

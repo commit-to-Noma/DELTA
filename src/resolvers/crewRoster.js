@@ -397,8 +397,16 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
       const usersResponse = await api.asUser().requestJira(
         route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=25`
       );
-      users = await usersResponse.json();
-      if (!Array.isArray(users)) users = [];
+      const rawUsers = await usersResponse.json();
+      if (Array.isArray(rawUsers)) {
+        const seenIds = new Set();
+        users = rawUsers.filter((u) => {
+          if (!u?.accountId || seenIds.has(u.accountId)) return false;
+          if (u.accountType && u.accountType !== 'atlassian') return false;
+          seenIds.add(u.accountId);
+          return true;
+        });
+      }
     } catch (error) {
       console.warn('[DELTA] Assignable-user search failed; falling back to current Jira user:', error);
     }

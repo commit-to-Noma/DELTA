@@ -840,7 +840,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   
                   // Format the lead explanation based on key metrics
                   let leadExplanation = '';
-                  if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
+                  if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN') {
+                    leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak depth reduction, ${recommendedDiff.protectedRoadCount} protected road corridors), but overall impact is INCONCLUSIVE for this scenario.`;
+                  } else if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
                     if (recommendedDiff.peakDepthReductionM > 0.05) {
                       leadExplanation = `${recommendedPlan.name} removed ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of floodwater and reduced peak flooding by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm, helping keep critical roads passable.`;
                     } else {

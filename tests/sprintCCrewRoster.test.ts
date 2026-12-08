@@ -272,6 +272,26 @@ describe('Sprint C - Crew Roster Functionality', () => {
       expect(result.data[1].openTicketCount).toBe(1);
     });
 
+    it('should filter out bot/app accounts and deduplicate accountIds', async () => {
+      const mockUsers = [
+        { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
+        { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
+        { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
+        { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
+        { accountId: 'user2', displayName: 'Bob Smith' }
+      ];
+
+      mockJiraApi.requestJira
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
+        .mockResolvedValueOnce({ json: () => Promise.resolve({ issues: [] }) });
+
+      const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
+
+      expect(result.success).toBe(true);
+      expect(result.data).toHaveLength(2);
+      expect(result.data.map((u: any) => u.accountId)).toEqual(['user1', 'user2']);
+    });
+
     it('should surface API errors when assignable users and myself fallback both fail', async () => {
       mockJiraApi.requestJira.mockRejectedValue(new Error('API error'));
       

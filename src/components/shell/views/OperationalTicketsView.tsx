@@ -718,7 +718,9 @@ export const OperationalTicketsView: React.FC = () => {
                       <div className="p-2 bg-onyx-900 rounded border border-onyx-800">
                         <span className="text-storm-500 block uppercase">PROTECTED CORRIDORS</span>
                         <strong className="text-storm-200 truncate block">
-                          {wo.supportingSimulationEvidence.protectedRoads.join(', ')}
+                          {wo.supportingSimulationEvidence.protectedRoads.length > 0
+                            ? wo.supportingSimulationEvidence.protectedRoads.join(', ')
+                            : 'None improved in this screening run'}
                         </strong>
                       </div>
                     </div>
@@ -746,18 +748,14 @@ export const OperationalTicketsView: React.FC = () => {
                     <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
                       <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">ROLE-SPECIFIC EQUIPMENT CHECKLIST</div>
                       <div className="flex flex-wrap gap-1">
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          High-pressure Vactor Truck
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          CCTV Pipe Camera
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          Catch-basin Grapple
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-amber-950/30 border border-amber-700 rounded text-[10px] text-amber-300">
-                          Confined-space Gas Monitor
-                        </span>
+                        {(wo.tacticalEquipment || []).map((item, idx) => (
+                          <span
+                            key={idx}
+                            className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300"
+                          >
+                            {item}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   </div>
