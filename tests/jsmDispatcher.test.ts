@@ -796,5 +796,69 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(retryRes.reconciledFromJira).toBe(true);
     expect(jiraStore.size).toBe(1); // Exactly one ticket created!
   });
+
+  it('TEST-JSM-CREW-01: Auto-picks on-duty specialist, assigns Jira ticket, and includes @mention + tools + timing in ADF', async () => {
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+
+    await seedSimulationSnapshotsIn(storage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
+    await recordDecision(SAMPLE_APPROVED_DECISION_BETA, storage, COMMANDER_AUTH);
+
+    await storage.set('crew:roster:EMERG', JSON.stringify([
+      {
+        accountId: 'acc-pump-1',
+        displayName: 'Alex Pump',
+        specialty: 'MOBILE_PUMP',
+        agency: 'BWSC',
+        onDuty: true
+      },
+      {
+        accountId: 'acc-oem-1',
+        displayName: 'Sam Coordinator',
+        specialty: 'FLOOD_BARRIER',
+        agency: 'Boston PWD / OEM',
+        onDuty: true
+      }
+    ]));
+
+    let capturedPayload: any = null;
+    const jiraClient = {
+      async searchJira() { return []; },
+      async requestJira(path: string, opts: any) {
+        if (path === '/rest/api/3/issue') {
+          capturedPayload = opts.body;
+          return {
+            id: '10888',
+            key: 'EMERG-888',
+            self: 'https://test/issue/10888'
+          };
+        }
+        throw new Error(`Unexpected path ${path}`);
+      }
+    };
+
+    const res = await createDispatchTicket(
+      { decisionId: 'DEC-2026-0050', deploymentWindow: 'Next 25 minutes' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.issueKey).toBe('EMERG-888');
+    expect(capturedPayload.fields.assignee).toEqual({ accountId: 'acc-pump-1' });
+
+    const adfJson = JSON.stringify(capturedPayload.fields.description);
+    expect(adfJson).toContain('"type":"mention"');
+    expect(adfJson).toContain('"id":"acc-pump-1"');
+    expect(adfJson).toContain('"id":"acc-oem-1"');
+    expect(adfJson).toContain('2.0 m³/s trailer-mounted diesel suction pump');
+    expect(adfJson).toContain('Two-way radio kit');
+    expect(adfJson).toContain('Next 25 minutes');
+    expect(res.assignedCrew?.leadAssigneeAccountId).toBe('acc-pump-1');
+    expect(res.assignedCrew?.recommendedCrew).toHaveLength(2);
+  });
 });
 });

@@ -24,6 +24,7 @@ import {
 } from './authPolicy.js';
 import { resolveProjectForRecord, assertProjectBinding } from './projectContext.js';
 import { resolveIssueTypeName } from './issueTypeResolver.js';
+import { getCrewRoster, getAssignableUsersWithWorkload, recommendCrewForPlan } from './crewRoster.js';
 
 function buildIssueBrowseUrl(created) {
   if (!created?.key) return null;
@@ -60,10 +61,14 @@ async function persistDispatchDecisionLink(client, decision, issueKey, dispatche
  * Builds an Atlassian Document Format (ADF) document for Jira issue description.
  * Embeds exact authoritative coordinates, verified corridor, and equipment specs.
  */
-export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resolvedLocation, operationId) {
-  const { equipment, priority, timeToCriticalInundation } = dispatchOrder;
+export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resolvedLocation, operationId, crewRecommendation = null) {
+  const { equipment, priority, timeToCriticalInundation, deploymentWindow } = dispatchOrder;
   const approver = decisionRecord?.humanApprover;
   const plan = decisionRecord?.chosenPlan;
+  const issuedAt = dispatchOrder.dispatchedAt || new Date().toISOString();
+  const timingSummary = deploymentWindow || timeToCriticalInundation || 'Immediate deployment upon Incident Commander approval';
+  const assignedCrew = Array.isArray(crewRecommendation?.recommendedCrew) ? crewRecommendation.recommendedCrew : [];
+  const shortageWarnings = Array.isArray(crewRecommendation?.shortageWarnings) ? crewRecommendation.shortageWarnings : [];
 
   const locationBulletList = [
     {
@@ -188,10 +193,59 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
         content: [
           { type: 'text', text: 'Operational Priority: ', marks: [{ type: 'strong' }] },
           { type: 'text', text: `${priority || 'Highest'}\n` },
-          { type: 'text', text: 'Time Before Critical Hospital Artery Inundation: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${timeToCriticalInundation || '35 minutes'}` }
+          { type: 'text', text: 'Issued At: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: `${issuedAt}\n` },
+          { type: 'text', text: 'Target Deployment Window: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: `${timingSummary}` }
         ]
-      }
+      },
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: '👷 Auto-Assigned Specialist Crew & Tools to Bring' }]
+      },
+      ...(assignedCrew.length > 0
+        ? [
+            {
+              type: 'bulletList',
+              content: assignedCrew.map((member) => {
+                const tools = Array.isArray(member.toolsToBring) && member.toolsToBring.length > 0
+                  ? member.toolsToBring.join(', ')
+                  : 'Standard field PPE';
+                const displayName = member.user?.displayName || member.user?.accountId || 'Assigned Specialist';
+                const accountId = member.user?.accountId || '';
+                const paragraphContent = accountId
+                  ? [
+                      { type: 'mention', attrs: { id: accountId, text: `@${displayName}` } },
+                      { type: 'text', text: ` — ${member.specialtyName || member.specialty} (${member.agency || 'Municipal EOC'})\n` },
+                      { type: 'text', text: 'What to do: ', marks: [{ type: 'strong' }] },
+                      { type: 'text', text: `${member.roleBrief || `Execute ${plan?.name || 'mitigation plan'} at ${resolvedLocation.name}`}\n` },
+                      { type: 'text', text: 'Tools to bring: ', marks: [{ type: 'strong' }] },
+                      { type: 'text', text: tools }
+                    ]
+                  : [
+                      { type: 'text', text: `${displayName} — ${member.specialtyName || member.specialty}\n` },
+                      { type: 'text', text: 'Tools to bring: ', marks: [{ type: 'strong' }] },
+                      { type: 'text', text: tools }
+                    ];
+                return {
+                  type: 'listItem',
+                  content: [{ type: 'paragraph', content: paragraphContent }]
+                };
+              })
+            }
+          ]
+        : [
+            {
+              type: 'paragraph',
+              content: [{
+                type: 'text',
+                text: shortageWarnings.length > 0
+                  ? `No on-duty specialists matched in Crew Roster (${shortageWarnings.join('; ')}). Assign a responder manually.`
+                  : 'No on-duty specialists configured in Crew Roster for this project. Add on-duty specialists in DELTA Step 3 to enable auto-assignment.'
+              }]
+            }
+          ])
     ]
   };
 }
@@ -468,11 +522,38 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     initiatedBy: authenticatedCaller
   });
 
+  // 8b. Auto-pick on-duty specialists for this plan (lowest workload) & build per-specialist tool briefing
+  let crewRecommendation = dispatchOrder.crewRecommendation || null;
+  if (!crewRecommendation) {
+    try {
+      const rosterRes = await getCrewRoster(projectKey, client);
+      const roster = rosterRes?.success && Array.isArray(rosterRes.data) ? rosterRes.data : [];
+      if (roster.length > 0) {
+        let usersWithWorkload = [];
+        const hasForgeRuntime = typeof globalThis !== 'undefined' &&
+          (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+        if (hasForgeRuntime && !customJiraClient) {
+          const workloadRes = await getAssignableUsersWithWorkload(projectKey, context || { accountId: authenticatedCaller });
+          if (workloadRes?.success && Array.isArray(workloadRes.data)) {
+            usersWithWorkload = workloadRes.data;
+          }
+        }
+        const recRes = recommendCrewForPlan(planId, roster, usersWithWorkload);
+        if (recRes?.success) {
+          crewRecommendation = recRes.data;
+        }
+      }
+    } catch (crewErr) {
+      console.warn('[DELTA] Auto-crew recommendation skipped:', crewErr?.message || crewErr);
+    }
+  }
+
+  const leadSpecialist = crewRecommendation?.recommendedCrew?.[0] || null;
   const issueTypeName = await resolveIssueTypeName(projectKey, { customJiraClient: customJiraClient || null, preferred: dispatchOrder.issueType || 'Task' });
   const summary = dispatchOrder.summary ||
     `FIELD DISPATCH: ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} [${decision.decisionId}]`;
 
-  const adfDescription = buildDispatchAdfDescription(dispatchOrder, decision, resolvedLocation, operationId);
+  const adfDescription = buildDispatchAdfDescription(dispatchOrder, decision, resolvedLocation, operationId, crewRecommendation);
 
   const issuePayload = {
     fields: {
@@ -480,6 +561,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       summary: summary.slice(0, 250),
       issuetype: { name: issueTypeName },
       priority: { name: dispatchOrder.priority || 'High' },
+      ...(leadSpecialist?.user?.accountId ? { assignee: { accountId: leadSpecialist.user.accountId } } : {}),
       labels: ['delta-dispatch', operationId],
       description: adfDescription
     }
@@ -574,6 +656,16 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     throw err;
   }
 
+  const assignedCrew = crewRecommendation
+    ? {
+        leadAgency: crewRecommendation.leadAgency,
+        crossAgencyRequest: crewRecommendation.crossAgencyRequest || null,
+        leadAssigneeAccountId: leadSpecialist?.user?.accountId || null,
+        recommendedCrew: crewRecommendation.recommendedCrew || [],
+        shortageWarnings: crewRecommendation.shortageWarnings || []
+      }
+    : null;
+
   // 10. Persist Completed Dispatch Record into KVS
   const dispatchedAt = new Date().toISOString();
   const completedRecord = {
@@ -586,7 +678,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     operationId,
     dispatchedAt,
     dispatchedBy: authenticatedCaller,
-    coordinates: resolvedLocation
+    coordinates: resolvedLocation,
+    ...(assignedCrew ? { assignedCrew } : {})
   };
 
   try {
@@ -621,6 +714,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     planId,
     operationId,
     dispatchedAt,
-    coordinates: resolvedLocation
+    coordinates: resolvedLocation,
+    ...(assignedCrew ? { assignedCrew } : {})
   };
 }

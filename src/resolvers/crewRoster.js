@@ -303,6 +303,9 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
         
         recommendation.recommendedCrew.push({
           specialty: specialtyId,
+          specialtyName: specialty.name,
+          roleBrief: specialty.description,
+          toolsToBring: [...specialty.equipmentChecklist],
           user: {
             accountId: recommendedSpecialist.accountId,
             displayName: recommendedSpecialist.displayName,
@@ -336,8 +339,16 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
           );
           
           if (!alreadyRecommended) {
+            const coordEquipment = [
+              'Two-way radio kit',
+              'Emergency response beacon',
+              'Agency liaison contact list'
+            ];
             recommendation.recommendedCrew.push({
               specialty: 'COORDINATION_LIAISON',
+              specialtyName: 'Cross-Agency Coordination Liaison',
+              roleBrief: 'Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter',
+              toolsToBring: [...coordEquipment],
               user: {
                 accountId: coordinationSpecialist.accountId,
                 displayName: coordinationSpecialist.displayName,
@@ -346,13 +357,8 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
               openTicketCount: coordinationSpecialist.openTicketCount || 0,
               agency: coordinationSpecialist.agency
             });
-            
+
             // Add general coordination equipment if not already present
-            const coordEquipment = [
-              'Two-way radio kit',
-              'Emergency response beacon',
-              'Agency liaison contact list'
-            ];
             coordEquipment.forEach(item => {
               if (!recommendation.equipmentChecklist.includes(item)) {
                 recommendation.equipmentChecklist.push(item);

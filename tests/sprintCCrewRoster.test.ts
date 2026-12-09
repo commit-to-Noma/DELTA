@@ -220,6 +220,9 @@ describe('Sprint C - Crew Roster Functionality', () => {
       // Should recommend HYDRO_JETTING specialist with lowest workload
       const jettingSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'HYDRO_JETTING');
       expect(jettingSpecialist?.user.accountId).toBe('user5'); // Eve has the lowest workload (1) among HYDRO_JETTING specialists
+      expect(jettingSpecialist?.specialtyName).toBe('Culvert Jet-Truck Operators');
+      expect(jettingSpecialist?.roleBrief).toContain('Vactor');
+      expect(jettingSpecialist?.toolsToBring).toContain('High-pressure Vactor hydro-jetting truck');
     });
 
     it('should generate shortage warnings when no on-duty specialists exist', () => {

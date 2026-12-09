@@ -731,38 +731,147 @@ export const OperationalTicketsView: React.FC = () => {
                   </div>
 
                   {/* Recommended Crew & Equipment */}
-                  <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2">
-                    <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5" />
-                      RECOMMENDED MULTI-AGENCY CREW & EQUIPMENT
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                        <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">LEAD AGENCY</div>
-                        <div className="text-xs text-storm-200">BWSC - 980 Harrison Ave</div>
-                      </div>
-                      
-                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                        <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">CROSS-AGENCY REQUEST</div>
-                        <div className="text-xs text-storm-200">Boston PWD / OEM Coordination</div>
-                      </div>
-                    </div>
-                    
-                    <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                      <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">ROLE-SPECIFIC EQUIPMENT CHECKLIST</div>
-                      <div className="flex flex-wrap gap-1">
-                        {(wo.tacticalEquipment || []).map((item, idx) => (
-                          <span
-                            key={idx}
-                            className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300"
-                          >
-                            {item}
+                  {(() => {
+                    const SPECIALTY_CATALOG: Record<string, { name: string; agency: string; brief: string; tools: string[] }> = {
+                      FLOOD_BARRIER: {
+                        name: 'Flood Barrier Crew',
+                        agency: 'Boston PWD / OEM',
+                        brief: 'Deploy rapid-modular flood barriers & sandbag weirs to protect critical access',
+                        tools: ['Rapid-deployable modular flood barriers', '500× sandbag pallet', 'Road-closure barricades', 'High-visibility detour signage']
+                      },
+                      MOBILE_PUMP: {
+                        name: 'Mobile Pump Operators',
+                        agency: 'BWSC',
+                        brief: 'Stage and operate 2.0 m³/s trailer-mounted diesel suction pump to draw down ponding',
+                        tools: ['2.0 m³/s trailer-mounted diesel suction pump', '150 m discharge lay-flat hose', 'Suction strainer basket', 'Fuel transfer drum']
+                      },
+                      HYDRO_JETTING: {
+                        name: 'Culvert Jet-Truck Operators',
+                        agency: 'BWSC',
+                        brief: 'Clear blocked drainage inlet using high-pressure Vactor hydro-jetting truck',
+                        tools: ['High-pressure Vactor hydro-jetting truck', 'CCTV pipe camera system', 'Catch-basin grapple attachment', 'Confined-space gas monitor']
+                      }
+                    };
+                    const planMeta = wo.planId === 'plan-alpha'
+                      ? { leadAgency: 'Boston PWD / OEM', crossAgency: 'BWSC Coordination', reqSpecialty: 'FLOOD_BARRIER' }
+                      : wo.planId === 'plan-beta'
+                      ? { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'MOBILE_PUMP' }
+                      : { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'HYDRO_JETTING' };
+
+                    const onDuty = crewRoster
+                      .filter((m) => m.onDuty)
+                      .map((m) => {
+                        const user = assignableUsers.find((u) => u.accountId === m.accountId);
+                        return { ...m, displayName: user?.displayName || m.displayName || m.accountId, openTicketCount: user?.openTicketCount || 0 };
+                      });
+
+                    const specDef = SPECIALTY_CATALOG[planMeta.reqSpecialty];
+                    const primaryMatches = onDuty
+                      .filter((m) => m.specialty === planMeta.reqSpecialty)
+                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
+                    const pickedPrimary = primaryMatches[0] || null;
+
+                    const crossKeyword = planMeta.crossAgency.split(/\s+/)[0];
+                    const crossMatches = onDuty
+                      .filter((m) => m.agency && m.agency.includes(crossKeyword) && m.accountId !== pickedPrimary?.accountId)
+                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
+                    const pickedCross = crossMatches[0] || null;
+
+                    return (
+                      <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5" />
+                            AUTO-ASSIGNED SPECIALISTS, TOOLS &amp; DEPLOYMENT BRIEF
+                          </div>
+                          <span className="text-[10px] font-mono text-storm-300">
+                            Target: {wo.urgency === 'P1_CRITICAL' ? 'Immediate deployment' : 'Priority staging'} · {wo.targetLocation.name}
                           </span>
-                        ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">LEAD AGENCY</div>
+                            <div className="text-xs text-storm-200">{planMeta.leadAgency}</div>
+                          </div>
+
+                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">CROSS-AGENCY REQUEST</div>
+                            <div className="text-xs text-storm-200">{planMeta.crossAgency}</div>
+                          </div>
+                        </div>
+
+                        {/* Auto-Picked Specialists with Per-Role Tool Reminders */}
+                        <div className="bg-onyx-900 p-2.5 rounded border border-onyx-800 space-y-2">
+                          <div className="text-[9px] font-bold text-storm-300 uppercase">
+                            AUTO-PICKED ON-DUTY SPECIALISTS (LOWEST JIRA WORKLOAD)
+                          </div>
+                          {pickedPrimary || pickedCross ? (
+                            <div className="space-y-2">
+                              {pickedPrimary && specDef && (
+                                <div className="p-2 rounded bg-onyx-950 border border-emerald-800/60 space-y-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                    <span className="font-bold text-emerald-300">
+                                      @{pickedPrimary.displayName} <span className="text-storm-300 font-normal">· {specDef.name} ({pickedPrimary.agency})</span>
+                                    </span>
+                                    <span className="text-[10px] font-mono text-cyan-300">
+                                      Lead Assignee · {pickedPrimary.openTicketCount} open tickets
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-storm-200">{specDef.brief}</div>
+                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                    {specDef.tools.map((tool, i) => (
+                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                                        {tool}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {pickedCross && (
+                                <div className="p-2 rounded bg-onyx-950 border border-blue-800/60 space-y-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                    <span className="font-bold text-blue-300">
+                                      @{pickedCross.displayName} <span className="text-storm-300 font-normal">· Cross-Agency Coordination Liaison ({pickedCross.agency})</span>
+                                    </span>
+                                    <span className="text-[10px] font-mono text-cyan-300">
+                                      @Mentioned on Jira ticket · {pickedCross.openTicketCount} open tickets
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-storm-200">Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter.</div>
+                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                    {['Two-way radio kit', 'Emergency response beacon', 'Agency liaison contact list'].map((tool, i) => (
+                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                                        {tool}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-amber-300">
+                              No on-duty {specDef?.name || 'specialist'} found in the Crew Roster below. Add an on-duty specialist to enable automatic Jira assignment &amp; @mention briefing on dispatch.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                          <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">PLAN EQUIPMENT CHECKLIST</div>
+                          <div className="flex flex-wrap gap-1">
+                            {(wo.tacticalEquipment || []).map((item, idx) => (
+                              <span
+                                key={idx}
+                                className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Incident Commander Review & Decision Linkage */}
                   <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-1.5">
