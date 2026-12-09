@@ -14,7 +14,7 @@ export const MAX_ZOOM = 8;
 export const identityViewport = (): ViewportTransform => ({ zoom: 1, panX: 0, panY: 0 });
 export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
-export function computeMapLayout(width: number, height: number, nx: number, padding = 28): MapLayout {
+export function computeMapLayout(width: number, height: number, nx: number, padding = 12): MapLayout {
   const displaySize = Math.max(100, Math.min(width - padding * 2, height - padding * 2));
   return { width, height, originX: Math.floor((width - displaySize) / 2), originY: Math.floor((height - displaySize) / 2), displaySize, cellSize: displaySize / nx };
 }
@@ -22,13 +22,29 @@ export const viewOrigin = (l: MapLayout, v: ViewportTransform) => ({ x: l.origin
 export const viewDisplaySize = (l: MapLayout, v: ViewportTransform) => l.displaySize * v.zoom;
 export const viewCellSize = (l: MapLayout, v: ViewportTransform) => l.cellSize * v.zoom;
 
+/** Clamp pan strictly inside the canvas viewport so the map can never be dragged out of view. */
+export function clampViewportPan(v: ViewportTransform, layout: MapLayout): ViewportTransform {
+  const zoom = clampZoom(v.zoom);
+  const scaled = layout.displaySize * zoom;
+  const panX = scaled <= layout.width
+    ? 0
+    : Math.min(-layout.originX, Math.max(layout.width - scaled - layout.originX, v.panX));
+  const panY = scaled <= layout.height
+    ? 0
+    : Math.min(-layout.originY, Math.max(layout.height - scaled - layout.originY, v.panY));
+  return { zoom, panX, panY };
+}
+
 /** Zoom keeping the screen focal point fixed over the same grid point. */
 export function zoomAtPoint(v: ViewportTransform, factor: number, focalX: number, focalY: number, layout: MapLayout): ViewportTransform {
   const zoom = clampZoom(v.zoom * factor);
-  if (zoom === v.zoom) return { ...v, zoom };
+  if (zoom === v.zoom) return clampViewportPan({ ...v, zoom }, layout);
   const ratio = zoom / v.zoom;
   const ox = layout.originX + v.panX, oy = layout.originY + v.panY;
-  return { zoom, panX: focalX - (focalX - ox) * ratio - layout.originX, panY: focalY - (focalY - oy) * ratio - layout.originY };
+  return clampViewportPan(
+    { zoom, panX: focalX - (focalX - ox) * ratio - layout.originX, panY: focalY - (focalY - oy) * ratio - layout.originY },
+    layout
+  );
 }
 export const panBy = (v: ViewportTransform, dx: number, dy: number): ViewportTransform => ({ ...v, panX: v.panX + dx, panY: v.panY + dy });
 

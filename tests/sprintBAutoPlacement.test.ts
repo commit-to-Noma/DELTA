@@ -151,11 +151,10 @@ describe('Sprint B - Auto Placement Functionality', () => {
     }
   });
 
-  it('should prioritize highest-blockage inlet for BLOCKAGE placement', () => {
+  it('never suggests a BLOCKAGE as a mitigation even when drainage disruptions are active', () => {
     const waterDepth = new Float64Array(64 * 64);
     waterDepth[30 * 64 + 30] = 0.3;
     
-    // Create disruptions with different blockage ratios
     const disruptions = [
       { ...AUTHORITATIVE_DISRUPTIONS[0], gridCell: [30, 30], blockageRatio: 0.8 },
       { ...AUTHORITATIVE_DISRUPTIONS[1], gridCell: [35, 35], blockageRatio: 0.6 }
@@ -167,11 +166,9 @@ describe('Sprint B - Auto Placement Functionality', () => {
       disruptions as any
     );
     
-    // Should have a BLOCKAGE placement at the highest-blockage location
-    const blockagePlacement = placements.find(p => p.type === 'BLOCKAGE');
-    expect(blockagePlacement).toBeDefined();
-    expect(blockagePlacement?.row).toBe(30);
-    expect(blockagePlacement?.col).toBe(30);
+    expect(placements.some(p => p.type === 'BLOCKAGE')).toBe(false);
+    expect(placements.every(p => p.type === 'PUMP' || p.type === 'BARRIER')).toBe(true);
+    expect(placements.some(p => p.type === 'PUMP')).toBe(true);
   });
 
   it('should target highest-depth flooded road cell closest to hospital for BARRIER placement', () => {

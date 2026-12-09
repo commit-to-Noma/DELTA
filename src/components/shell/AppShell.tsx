@@ -12,7 +12,8 @@ import {
   LayoutList,
   CloudRain,
   Lock,
-  ChevronDown
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import {
   IncidentWorkspaceProvider,
@@ -410,9 +411,15 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
               onToggle={(event) => setOverviewOpen(event.currentTarget.open)}
               className="mb-3 rounded-lg border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-sm"
             >
-              <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-[11px] font-sans font-bold uppercase tracking-wider text-storm-300 hover:text-white transition-colors duration-200">
-                <MapPin className="h-3.5 w-3.5 text-cyan-300" />
-                Catchment overview &amp; data notes
+              <summary className="list-none flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 hover:text-white transition-colors duration-200">
+                <span className="flex items-center gap-2">
+                  <MapPin className="h-3.5 w-3.5 text-cyan-300" />
+                  Catchment overview &amp; data notes
+                </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono text-cyan-300">
+                  <span>{overviewOpen ? 'Collapse' : 'Expand'}</span>
+                  {overviewOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </span>
               </summary>
               {overviewOpen && (
                 <div className="min-h-[65vh] border-t border-onyx-800 p-3">

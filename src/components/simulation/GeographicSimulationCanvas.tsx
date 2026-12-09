@@ -10,7 +10,7 @@ import {
   gridToLatLon,
 } from '../../data/catchmentLoader';
 import type { OperationalWorkOrder } from '../../simulation/workOrderEngine';
-import { computeMapLayout, identityViewport, zoomAtPoint, screenToGrid, gridToScreen, viewCellSize, waterColorForDepth, flowArrowForGradient, placeMapLabels, type ViewportTransform } from '../../simulation/mapViewport';
+import { computeMapLayout, identityViewport, zoomAtPoint, clampViewportPan, screenToGrid, gridToScreen, viewCellSize, waterColorForDepth, flowArrowForGradient, placeMapLabels, type ViewportTransform } from '../../simulation/mapViewport';
 
 const FACILITY_MAP_LABELS: Record<string, string> = {
   'FAC-01-BWH': "Brigham & Women's",
@@ -871,12 +871,23 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       ctx.restore();
     }
 
+    // Clip operational markers & annotations strictly inside the visible map viewport above the bottom telemetry bar
+    const clipLeft = Math.max(0, originX);
+    const clipTop = Math.max(0, originY);
+    const clipRight = Math.min(width, originX + displaySize);
+    const clipBottom = Math.min(height - 42, originY + displaySize);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
+    ctx.clip();
+
     // 8B. Render Staged Operational Work Orders & Intervention Targets
     if (activeLayers.workOrders !== false && stagedWorkOrders && stagedWorkOrders.length > 0) {
       for (const wo of stagedWorkOrders) {
         const [r, c] = wo.targetLocation.gridCell;
         const px = originX + (c + 0.5) * cellSize;
         const py = originY + (r + 0.5) * cellSize;
+        if (px < clipLeft - 24 || px > clipRight + 24 || py < clipTop - 24 || py > clipBottom + 24) continue;
         const isSelected = selectedWorkOrderId === wo.workOrderId;
 
         let targetColor = '#06b6d4'; // default cyan (Plan Beta)
@@ -957,8 +968,8 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           rawTagX = px + 4;
           rawTagY = py - cellSize * 1.6 - boxH - 1;
         }
-        const tagX = Math.max(4, Math.min(width - boxW - 4, rawTagX));
-        const tagY = Math.max(4, Math.min(height - boxH - 4, rawTagY));
+        const tagX = Math.max(clipLeft + 4, Math.min(clipRight - boxW - 4, rawTagX));
+        const tagY = Math.max(clipTop + 4, Math.min(clipBottom - boxH - 4, rawTagY));
 
         ctx.fillStyle = 'rgba(8, 12, 16, 0.90)';
         ctx.fillRect(tagX, tagY, boxW, boxH);
@@ -1102,6 +1113,9 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       }
     }
 
+    // End operational marker clip region
+    ctx.restore();
+
     // 9. Render Hovered & Selected Cell Reticle
     const activeCell = selectedCell || hoverRef.current;
     if (activeCell) {
@@ -1219,8 +1233,9 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   }, [waterDepthRef, activeLayers.vectors, activeLayers.water, viewMode]);
 
   const updateViewport = useCallback((next: ViewportTransform) => {
-    viewportRef.current = next;
-    if (zoomLabelRef.current) zoomLabelRef.current.textContent = `${Math.round(next.zoom * 100)}%`;
+    const clamped = layoutRef.current ? clampViewportPan(next, layoutRef.current) : next;
+    viewportRef.current = clamped;
+    if (zoomLabelRef.current) zoomLabelRef.current.textContent = `${Math.round(clamped.zoom * 100)}%`;
     drawRef.current?.();
   }, []);
   const zoomBy = useCallback((factor: number) => {
@@ -1228,10 +1243,16 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     const rect = canvas.getBoundingClientRect(); const layout = layoutRef.current ?? computeMapLayout(rect.width, rect.height, nx);
     updateViewport(zoomAtPoint(viewportRef.current, factor, layout.originX + layout.displaySize / 2, layout.originY + layout.displaySize / 2, layout));
   }, [nx, updateViewport]);
-  // Canvas-scoped wheel zoom: non-passive so the page never zooms/scrolls.
+  // Canvas-scoped wheel zoom: only zooms when Cmd/Ctrl is held so normal page scrolling is never hijacked.
   useEffect(() => {
     const canvas = canvasRef.current; if (!canvas || !interactiveViewport) return;
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); const rect = canvas.getBoundingClientRect(); const layout = computeMapLayout(rect.width, rect.height, nx); updateViewport(zoomAtPoint(viewportRef.current, e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - rect.left, e.clientY - rect.top, layout)); };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const layout = computeMapLayout(rect.width, rect.height, nx);
+      updateViewport(zoomAtPoint(viewportRef.current, e.deltaY < 0 ? 1.05 : 1 / 1.05, e.clientX - rect.left, e.clientY - rect.top, layout));
+    };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
   }, [nx, interactiveViewport, updateViewport]);
@@ -1309,7 +1330,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       )}
       {interactiveViewport && (
         <div className="absolute right-3 bottom-3 z-20 pointer-events-none text-[9px] font-mono text-storm-300 bg-onyx-950/80 rounded-lg px-2 py-1 backdrop-blur-sm border border-onyx-800/50 shadow-sm">
-          Scroll to zoom · drag to pan
+          Use + / − or ⌘+Scroll to zoom · drag to pan
         </div>
       )}
     </div>

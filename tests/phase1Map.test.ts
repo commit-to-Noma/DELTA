@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'fs'; import * as path from 'path';
-import { computeMapLayout, identityViewport, zoomAtPoint, panBy, screenToGrid, gridToScreen, waterColorForDepth, flowArrowForGradient, clampZoom, placeMapLabels } from '../src/simulation/mapViewport';
+import { computeMapLayout, identityViewport, zoomAtPoint, clampViewportPan, panBy, screenToGrid, gridToScreen, waterColorForDepth, flowArrowForGradient, clampZoom, placeMapLabels } from '../src/simulation/mapViewport';
 import { loadBostonCatchment } from '../src/data/catchmentLoader';
 const read = (p: string) => fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8');
 const L = computeMapLayout(800, 600, 64);
@@ -102,9 +102,17 @@ describe('Phase 1 water + flow + source wiring', () => {
     expect(waterColorForDepth(0.05)[3]).toBeLessThan(waterColorForDepth(0.3)[3]); expect(waterColorForDepth(0.3)[3]).toBeLessThanOrEqual(210);
     expect(flowArrowForGradient(0, 0, 10)).toBeNull(); expect(flowArrowForGradient(0.02, 0, 10)!.length).toBeGreaterThan(flowArrowForGradient(0.002, 0, 10)!.length);
   });
-  it('canvas has canvas-scoped wheel zoom, drag pan, controls, bilinear water and no on-canvas legend', () => {
+  it('clampViewportPan locks pan at zoom=1 when centered and clamps zoomed pan within viewport bounds', () => {
+    const atOne = clampViewportPan({ zoom: 1, panX: 400, panY: -350 }, L);
+    expect(atOne).toEqual({ zoom: 1, panX: 0, panY: 0 });
+
+    const zoomed = clampViewportPan({ zoom: 3, panX: 9999, panY: -9999 }, L);
+    expect(zoomed.panX).toBe(-L.originX);
+    expect(zoomed.panY).toBe(L.height - L.displaySize * 3 - L.originY);
+  });
+  it('canvas has Cmd/Ctrl-gated wheel zoom, drag pan, controls, bilinear water and no on-canvas legend', () => {
     const src = read('src/components/simulation/GeographicSimulationCanvas.tsx');
-    expect(src).toContain("addEventListener('wheel'"); expect(src).toContain('preventDefault()'); expect(src).toContain('{ passive: false }');
+    expect(src).toContain("addEventListener('wheel'"); expect(src).toContain('!e.ctrlKey && !e.metaKey'); expect(src).toContain('preventDefault()'); expect(src).toContain('{ passive: false }');
     expect(src).toContain('Reset'); expect(src).toContain('imageSmoothingEnabled = true'); expect(src).toContain('waterColorForDepth');
     expect(src).not.toContain('DELTA SCREENING DEPTHS'); expect(read('src/components/simulation/MapLegend.tsx')).toContain('DELTA SCREENING DEPTHS');
   });

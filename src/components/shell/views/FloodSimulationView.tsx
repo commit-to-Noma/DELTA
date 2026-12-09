@@ -99,14 +99,19 @@ export const FloodSimulationView: React.FC = () => {
   const [customPresetResult, setCustomPresetResult] = useState<CustomSandboxResult | null>(null);
   const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
   const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
+  const [advancedSandboxOpen, setAdvancedSandboxOpen] = useState(false);
+  const [autoSuggestNotice, setAutoSuggestNotice] = useState<string | null>(null);
   const customPresetInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleOpenImport = () => {
       (window as any).__deltaOpenCatchmentImport = false;
-      customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      customPresetInputRef.current?.focus();
-      customPresetInputRef.current?.click();
+      setAdvancedSandboxOpen(true);
+      window.setTimeout(() => {
+        customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        customPresetInputRef.current?.focus();
+        customPresetInputRef.current?.click();
+      }, 60);
     };
     if ((window as any).__deltaOpenCatchmentImport) {
       handleOpenImport();
@@ -204,11 +209,21 @@ export const FloodSimulationView: React.FC = () => {
       // Clear existing custom actions
       clearCustomActions();
       
-      // Add the suggested placements
+      // Add the suggested protective placements
       for (const placement of optimalPlacements) {
         addCustomAction(placement);
       }
       
+      setAdvancedSandboxOpen(true);
+      if (optimalPlacements.length > 0) {
+        const summary = optimalPlacements
+          .map((p) => `${p.type === 'PUMP' ? 'Mobile Pump' : 'Flood Barrier'} [${p.row}, ${p.col}]`)
+          .join(' + ');
+        setAutoSuggestNotice(`Auto-Suggested protective mitigations: ${summary}`);
+      } else {
+        setAutoSuggestNotice('No flooded cells above threshold yet — run the storm or enable a drain blockage first.');
+      }
+
       // Enable sandbox mode if not already enabled
       if (!sandboxEnabled) {
         setSandboxEnabled(true);
@@ -395,7 +410,7 @@ export const FloodSimulationView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3 h-full font-sans">
-      <StageIntro subtitle="Pick a storm and tick any blocked drains — the map shows where the water goes. Try the sandbox to test your own pumps and barriers." />
+      <StageIntro subtitle="Configure the active storm and reported drain blockages above the map — DELTA computes where floodwater goes so you can compare plans in Step 2." />
       <HydraulicPayoffCard
         planName="Plan Beta"
         baselineVolumeM3={evaluationResult?.baseline.currentStorageM3}
@@ -407,105 +422,194 @@ export const FloodSimulationView: React.FC = () => {
         emptyMessage={isComputingEvaluation
           ? 'The current storm comparison is running.'
           : 'No matching intervention comparison is loaded yet. Compare plans in Step 2 to see the baseline and Plan Beta change.'}
-        onCompare={() => setActiveStage('interventions')}
       />
-      {/* Simulation controls for Step 1 */}
-      <div className="bg-onyx-900 border border-emerald-800/60 rounded px-3.5 py-2.5 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-4 py-2 rounded text-sm font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
+
+      {/* Active Incident Setup: Storm Intensity + Reported Drain Blockages above the map */}
+      {(() => {
+        const catchmentInletIds = new Set(
+          (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
+        );
+        const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
+          catchmentInletIds.has(d.targetInletId)
+        );
+        return (
+          <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-safety-orange">
+                  Active Incident Setup
+                </span>
+                {/* Synchronized Rainfall Profile Selector */}
+                <div className="flex items-center gap-1.5">
+                  <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
+                  <select
+                    aria-label="Active storm profile"
+                    title={activeProfile.name}
+                    value={activeProfileId}
+                    onChange={(e) => {
+                      setIsPlaying(false);
+                      setStageMode('disruption-analysis');
+                      setActiveProfileId(e.target.value);
+                    }}
+                    className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
+                  >
+                    {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {plainStormLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hidden 2xl:inline text-[10px] text-cyan-200 max-w-[220px]">{plainStormHint(activeProfile)}</span>
+                </div>
+
+                {/* Mode Switch */}
+                <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded p-0.5 text-[11px] font-mono">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setStageMode('disruption-analysis');
+                    }}
+                    className={`px-2.5 py-1 rounded transition-colors ${
+                      stageMode === 'disruption-analysis'
+                        ? 'bg-onyx-800 text-white font-bold'
+                        : 'text-storm-300 hover:text-storm-200'
+                    }`}
+                  >
+                    Peak Disrupted Surface
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStageMode('live-playback')}
+                    className={`px-2.5 py-1 rounded transition-colors ${
+                      stageMode === 'live-playback'
+                        ? 'bg-onyx-800 text-white font-bold'
+                        : 'text-storm-300 hover:text-storm-200'
+                    }`}
+                  >
+                    Live Playback
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveSnapshot}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-700 text-[11px] font-mono text-storm-200 transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5 text-storm-300" />
+                  <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleAutoSuggest}
+                  disabled={isAutoSuggesting}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors ${
+                    isAutoSuggesting
+                      ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
+                      : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+                  }`}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+                  <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveStage('interventions')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors"
+                >
+                  <span>Compare Plans (Step 2)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Reported Drain Blockages Pills (above the map) */}
+            <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-onyx-800">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
+                <AlertOctagon className="w-3.5 h-3.5 text-safety-orange" />
+                Reported Drain Blockages ({activeDisruptionIds.length}):
+              </span>
+              {availableDisruptions.length === 0 ? (
+                <span className="text-[11px] text-storm-300">No preset drains mapped for this grid.</span>
+              ) : (
+                <>
+                  {availableDisruptions.map((d) => {
+                    const isActive = activeDisruptionIds.includes(d.id);
+                    const inletDelta = disruptionComparison?.affectedInletMetrics.find(
+                      (m) => m.disruptionId === d.id
+                    );
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setIsPlaying(false);
+                          setStageMode('disruption-analysis');
+                          toggleDisruption(d.id);
+                        }}
+                        aria-pressed={isActive}
+                        title={d.plainConsequence || d.name}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-mono transition-colors ${
+                          isActive
+                            ? 'bg-safety-orange/15 border-safety-orange text-white font-bold'
+                            : 'bg-onyx-950 border-onyx-700 text-storm-200 hover:border-onyx-600'
+                        }`}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-safety-orange' : 'bg-storm-500'}`} />
+                        <span>{d.name}</span>
+                        <span className={`text-[9px] px-1 rounded ${isActive ? 'bg-safety-orange/30 text-orange-200' : 'bg-onyx-900 text-storm-300'}`}>
+                          {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
+                        </span>
+                        {inletDelta && (
+                          <span className="text-[10px] text-amber-300">
+                            {inletDelta.depthChangeM >= 0 ? '+' : ''}
+                            {(inletDelta.depthChangeM * 100).toFixed(1)}cm
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {activeDisruptionIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlaying(false);
+                        setStageMode('disruption-analysis');
+                        clearAllDisruptions();
+                      }}
+                      className="text-[10px] font-mono text-storm-300 hover:text-white underline ml-1"
+                    >
+                      Clear to Nominal
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {autoSuggestNotice && (
+              <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
+                {autoSuggestNotice}
+                {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Playback controls for Step 1 */}
+      <div className="bg-onyx-900 border border-emerald-800/60 rounded px-3.5 py-2 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-3.5 py-1.5 rounded text-xs font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
         <div className="flex items-center gap-1" role="group" aria-label="Simulation speed">
-          <button type="button" aria-pressed={playbackSpeed === 1} onClick={() => setPlaybackSpeed(1)} className={`px-2.5 py-1.5 rounded text-xs font-mono font-bold ${playbackSpeed === 1 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>1×</button>
-          <button type="button" aria-pressed={playbackSpeed === 5} onClick={() => setPlaybackSpeed(5)} className={`px-2.5 py-1.5 rounded text-xs font-mono font-bold ${playbackSpeed === 5 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>5×</button>
-          <button type="button" aria-pressed={playbackSpeed === 20} onClick={() => setPlaybackSpeed(20)} className={`px-2.5 py-1.5 rounded text-xs font-mono font-bold ${playbackSpeed === 20 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>20×</button>
+          <button type="button" aria-pressed={playbackSpeed === 1} onClick={() => setPlaybackSpeed(1)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 1 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>1×</button>
+          <button type="button" aria-pressed={playbackSpeed === 5} onClick={() => setPlaybackSpeed(5)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 5 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>5×</button>
+          <button type="button" aria-pressed={playbackSpeed === 20} onClick={() => setPlaybackSpeed(20)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 20 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>20×</button>
         </div>
-        <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
+        <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
         <span className="text-[11px] font-mono text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm</span>
-        <span className="text-[11px] text-storm-300">Step 1 sets the storm and disruptions · Step 2 compares plans</span>
-      </div>
-      {/* Compact Command Controls Bar */}
-      <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Mode Switch */}
-          <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded p-0.5 text-[11px] font-mono">
-            <button
-              type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                setStageMode('disruption-analysis');
-              }}
-              className={`px-2.5 py-1 rounded transition-colors ${
-                stageMode === 'disruption-analysis'
-                  ? 'bg-onyx-800 text-white font-bold'
-                  : 'text-storm-300 hover:text-storm-200'
-              }`}
-            >
-              Spatial Disruption Replanning
-            </button>
-            <button
-              type="button"
-              onClick={() => setStageMode('live-playback')}
-              className={`px-2.5 py-1 rounded transition-colors ${
-                stageMode === 'live-playback'
-                  ? 'bg-onyx-800 text-white font-bold'
-                  : 'text-storm-300 hover:text-storm-200'
-              }`}
-            >
-              Live Solver Progression
-            </button>
-          </div>
-
-          {/* Synchronized Rainfall Profile Selector */}
-          <div className="flex items-center gap-1.5">
-            <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
-            <select
-              aria-label="Active storm profile"
-              title={activeProfile.name}
-              value={activeProfileId}
-              onChange={(e) => setActiveProfileId(e.target.value)}
-              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
-            >
-              {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {plainStormLabel(p)}
-                </option>
-              ))}
-            </select>
-            <span className="hidden 2xl:inline text-[10px] text-cyan-200 max-w-[220px]">{plainStormHint(activeProfile)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleSaveSnapshot}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-700 text-[11px] font-mono text-storm-200 transition-colors"
-          >
-            <Save className="w-3.5 h-3.5 text-storm-300" />
-            <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleAutoSuggest}
-            disabled={isAutoSuggesting}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors ${
-              isAutoSuggesting
-                ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
-                : 'bg-cyan-700 hover:bg-cyan-600 text-white'
-            }`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
-            <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveStage('interventions')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors"
-          >
-            <span>Compare Interventions</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
       </div>
 
       {/* Map-First Operational Split (8 / 12 Dominant Map + 4 / 12 Disruption & Inspector Rail) */}
@@ -563,12 +667,12 @@ export const FloodSimulationView: React.FC = () => {
           </div>
 
           {/* Interactive Geospatial Canvas */}
-          <div className="relative flex-1 min-h-[450px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div className="relative flex-1 min-h-[520px] h-[560px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {stageMode === 'disruption-analysis' && isComputingDisruption && (
               <div className="absolute inset-0 z-20 bg-onyx-950/75 flex items-center justify-center">
                 <div className="bg-onyx-900 border border-onyx-700 rounded px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-cyan-300">
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Recalculating 2D hydraulic solver — first run for a setup can take about a minute; results are cached after that...</span>
+                  <span>Recalculating 2D hydraulic solver…</span>
                 </div>
               </div>
             )}
@@ -639,154 +743,9 @@ export const FloodSimulationView: React.FC = () => {
           {canvasLayers.legend !== false && <MapLegend viewMode={effectiveCanvasViewMode} />}
         </div>
 
-        {/* Right Contextual Disruption Controls & Telemetry Rail */}
+        {/* Right Contextual Telemetry & Asset Inspector Rail */}
         <div className="xl:col-span-4 flex flex-col gap-3 overflow-y-auto pr-0.5">
-          <div className="bg-onyx-900 border border-cyan-800/60 rounded p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
-              <button type="button" disabled={Boolean(customPreset || customPresetError)} onClick={() => setSandboxEnabled(v => !v)} aria-pressed={sandboxEnabled} className={`px-2 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'}`}>{customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}</button>
-            </div>
-            <p className="text-[11px] text-storm-300 leading-snug">Golden Journey stays 1-click above. Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).</p>
-            <div className="border-t border-onyx-700 pt-2 space-y-2">
-              <div className="text-[10px] font-mono font-bold uppercase text-cyan-200">Custom catchment grid preset</div>
-              <label className="block text-[10px] text-storm-300">
-                Import JSON or GeoJSON
-                <input ref={customPresetInputRef} type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={loadSamplePreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Load non-Boston sample</button>
-                <button type="button" onClick={resetCustomPreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Use Boston catchment</button>
-              </div>
-              {customPreset && (
-                <div className="text-[10px] text-storm-200" role="status">
-                  Loaded {customPreset.name}: {customPreset.nx} × {customPreset.ny}, {customPreset.dx} × {customPreset.dy} m/cell, {customPreset.crs}. Custom grid output is not plotted on the Boston map.
-                  <button type="button" disabled={isRunningCustomPreset} onClick={runCustomPreset} className="ml-2 px-2 py-1 rounded bg-cyan-800 text-white disabled:opacity-50">{isRunningCustomPreset ? 'Running…' : 'Run custom grid'}</button>
-                </div>
-              )}
-              {customPresetResult && <div className="text-[10px] text-cyan-200" role="status">{customPresetResult.summary} · {customPresetResult.custom.waterDepth.length} cells solved.</div>}
-              {customPresetError && <div className="text-[10px] text-red-200" role="alert">{customPresetError} Select “Use Boston catchment” to return to the default.</div>}
-            </div>
-            <div className="flex gap-1.5" role="group" aria-label="Sandbox tool">
-              {(['PUMP', 'BARRIER', 'BLOCKAGE'] as const).map(t => (
-                <button key={t} type="button" onClick={() => { setSandboxTool(t); setSandboxStrength(t === 'PUMP' ? 2 : t === 'BARRIER' ? 0.5 : 0.4); }} className={`px-2 py-1 rounded text-[10px] font-mono ${sandboxTool === t ? 'bg-safety-orange text-white font-bold' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>{t}</button>
-              ))}
-            </div>
-            <label className="block text-[10px] font-mono text-storm-300">Strength: {sandboxStrength} <input type="range" min={sandboxTool === 'PUMP' ? 0.5 : 0.2} max={sandboxTool === 'PUMP' ? 4 : sandboxTool === 'BARRIER' ? 1 : 0.6} step={0.1} value={sandboxStrength} onChange={e => setSandboxStrength(Number(e.target.value))} className="w-full" aria-label="Sandbox strength" /></label>
-            <label className="block text-[10px] font-mono text-storm-300">Rainfall ×{sandboxRainfallScale.toFixed(1)} <input type="range" min={0.5} max={1.5} step={0.1} value={sandboxRainfallScale} onChange={e => setSandboxRainfallScale(Number(e.target.value))} className="w-full" aria-label="Sandbox rainfall scale" /></label>
-            <div className="text-[11px] font-mono text-cyan-200 bg-onyx-950 border border-cyan-800/50 rounded px-2 py-1.5" role="status">{isComputingSandbox ? 'Sandbox recalculating on the 2D solver (can take about a minute first time)…' : sandboxResult ? sandboxResult.summary : 'No sandbox result yet.'}</div>
-            {customActions.length > 0 && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-[10px] font-mono">
-                  <span className="text-storm-200 font-bold">{customActions.length} sandbox action{customActions.length === 1 ? '' : 's'} · showing {showAllSandboxActions ? 'all' : `latest ${Math.min(3, customActions.length)}`}</span>
-                  <button type="button" onClick={clearCustomActions} className="px-2 py-0.5 rounded bg-red-900/60 border border-red-700 text-red-100 font-bold">Clear all</button>
-                </div>
-                {(showAllSandboxActions ? customActions : customActions.slice(-3)).map(a => <div key={a.id} className="flex justify-between text-[10px] font-mono bg-onyx-950 rounded px-2 py-1"><span>{a.type} [{a.row},{a.col}] · {a.strength}</span><button type="button" onClick={() => removeCustomAction(a.id)} className="text-red-300">Remove</button></div>)}
-                {customActions.length > 3 && <button type="button" onClick={() => setShowAllSandboxActions(v => !v)} className="text-[10px] font-mono underline text-cyan-300">{showAllSandboxActions ? 'Show latest 3 only' : `Show all ${customActions.length} actions`}</button>}
-              </div>
-            )}
-            <div className="flex gap-2 text-[10px] font-mono">
-              <button type="button" onClick={undoCustomAction} className="underline text-storm-300">Undo</button>
-              <button type="button" onClick={clearCustomActions} className="underline text-storm-300">Clear sandbox</button>
-              <button type="button" onClick={resetGoldenJourney} className="underline text-cyan-300">Reset Golden Journey</button>
-            </div>
-          </div>
-          {/* 1. Physical Drainage Disruption Configuration (Synchronized across entire app) */}
-          <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
-                <AlertOctagon className="w-3.5 h-3.5 text-safety-orange" />
-                Drainage Disruptions ({activeDisruptionIds.length})
-              </span>
-              {activeDisruptionIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={clearAllDisruptions}
-                  className="text-[10px] font-mono text-storm-300 hover:text-white underline"
-                >
-                  Clear to Nominal
-                </button>
-              )}
-            </div>
-
-            <p className="text-[11px] text-storm-300 leading-snug">
-              Toggling a disruption reruns the 2D hydraulic solver and automatically propagates to Intervention Planning and Decision Briefing.
-            </p>
-
-            {(() => {
-              const catchmentInletIds = new Set(
-                (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
-              );
-              const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
-                catchmentInletIds.has(d.targetInletId)
-              );
-              if (availableDisruptions.length === 0) {
-                return (
-                  <div className="p-3 rounded border border-onyx-800 bg-onyx-950 text-[11px] text-storm-300">
-                    No preset drainage disruptions are mapped for this catchment. Use the Click-Anywhere Sandbox above to test pumps or barriers on this grid.
-                  </div>
-                );
-              }
-              return (
-                <div className="space-y-1.5">
-                  {availableDisruptions.map((d) => {
-                    const isActive = activeDisruptionIds.includes(d.id);
-                    const inletDelta = disruptionComparison?.affectedInletMetrics.find(
-                      (m) => m.disruptionId === d.id
-                    );
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => toggleDisruption(d.id)}
-                        aria-pressed={isActive}
-                        className={`w-full text-left p-2.5 rounded border transition-colors ${
-                          isActive
-                            ? 'bg-safety-orange/12 border-safety-orange text-white'
-                            : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:border-onyx-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                          <span className="font-bold flex items-center gap-1.5">
-                            <span
-                              className={`w-2 h-2 rounded-full ${
-                                isActive ? 'bg-safety-orange' : 'bg-storm-600'
-                              }`}
-                            />
-                            {d.targetInletId}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                              isActive
-                                ? 'bg-safety-orange/25 text-safety-orange'
-                                : 'bg-onyx-900 text-storm-200'
-                            }`}
-                          >
-                            {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-storm-300 mt-1">{d.name}</div>
-                        {d.plainConsequence && <div className="text-[11px] text-storm-100 mt-0.5">{d.plainConsequence}</div>}
-                        <div className="text-[10px] font-mono text-storm-300 mt-1 flex flex-wrap gap-x-2">
-                          <span>Cell [{d.gridCell[0]}, {d.gridCell[1]}]</span>
-                          <span>
-                            Cap: {d.nominalCapacityM3PerSec} → {isActive ? d.effectiveCapacityM3PerSec : d.nominalCapacityM3PerSec} m³/s
-                          </span>
-                          {inletDelta && (
-                            <span className="text-amber-300 font-semibold">
-                              Δh: {inletDelta.depthChangeM >= 0 ? '+' : ''}
-                              {(inletDelta.depthChangeM * 100).toFixed(1)}cm · -{inletDelta.drainageLossM3.toLocaleString()} m³
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-          </div>
-
-          {/* 2. Computed Solver Impact Summary */}
+          {/* 1. Computed Solver Impact Summary */}
           {stageMode === 'disruption-analysis' && disruptionComparison ? (
             <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -965,6 +924,168 @@ export const FloodSimulationView: React.FC = () => {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Advanced: Custom What-If Placement & Grid Import (Collapsed by default below the map) */}
+      <div className="bg-onyx-900 border border-cyan-800/60 rounded">
+        <button
+          type="button"
+          onClick={() => setAdvancedSandboxOpen((v) => !v)}
+          aria-expanded={advancedSandboxOpen}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-mono text-storm-200 hover:text-white transition-colors"
+        >
+          <span className="uppercase tracking-wider font-bold">
+            Advanced: Custom What-If Placement &amp; Grid Import
+            {customActions.length ? ` (${customActions.length} active)` : ''}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[10px] text-cyan-300 font-semibold shrink-0">
+            <span>{advancedSandboxOpen ? 'Collapse' : 'Expand'}</span>
+            {advancedSandboxOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+
+        {advancedSandboxOpen && (
+          <div className="px-3.5 pb-3.5 pt-2 border-t border-onyx-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
+              <button
+                type="button"
+                disabled={Boolean(customPreset || customPresetError)}
+                onClick={() => setSandboxEnabled((v) => !v)}
+                aria-pressed={sandboxEnabled}
+                className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${
+                  sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
+                }`}
+              >
+                {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
+              </button>
+            </div>
+            <p className="text-[11px] text-storm-300 leading-snug">
+              Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div className="space-y-2 border border-onyx-800 rounded p-2.5 bg-onyx-950/60">
+                <div className="flex gap-1.5" role="group" aria-label="Sandbox tool">
+                  {(['PUMP', 'BARRIER', 'BLOCKAGE'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setSandboxTool(t);
+                        setSandboxStrength(t === 'PUMP' ? 2 : t === 'BARRIER' ? 0.5 : 0.4);
+                      }}
+                      className={`px-2 py-1 rounded text-[10px] font-mono ${
+                        sandboxTool === t ? 'bg-safety-orange text-white font-bold' : 'bg-onyx-950 text-storm-300 border border-onyx-700'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <label className="block text-[10px] font-mono text-storm-300">
+                  Strength: {sandboxStrength}{' '}
+                  <input
+                    type="range"
+                    min={sandboxTool === 'PUMP' ? 0.5 : 0.2}
+                    max={sandboxTool === 'PUMP' ? 4 : sandboxTool === 'BARRIER' ? 1 : 0.6}
+                    step={0.1}
+                    value={sandboxStrength}
+                    onChange={(e) => setSandboxStrength(Number(e.target.value))}
+                    className="w-full"
+                    aria-label="Sandbox strength"
+                  />
+                </label>
+                <label className="block text-[10px] font-mono text-storm-300">
+                  Rainfall ×{sandboxRainfallScale.toFixed(1)}{' '}
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.5}
+                    step={0.1}
+                    value={sandboxRainfallScale}
+                    onChange={(e) => setSandboxRainfallScale(Number(e.target.value))}
+                    className="w-full"
+                    aria-label="Sandbox rainfall scale"
+                  />
+                </label>
+                <div className="text-[11px] font-mono text-cyan-200 bg-onyx-950 border border-cyan-800/50 rounded px-2 py-1.5" role="status">
+                  {isComputingSandbox ? 'Sandbox recalculating on the 2D solver…' : sandboxResult ? sandboxResult.summary : 'No sandbox result yet.'}
+                </div>
+                {customActions.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-mono">
+                      <span className="text-storm-200 font-bold">
+                        {customActions.length} sandbox action{customActions.length === 1 ? '' : 's'} · showing {showAllSandboxActions ? 'all' : `latest ${Math.min(3, customActions.length)}`}
+                      </span>
+                      <button type="button" onClick={clearCustomActions} className="px-2 py-0.5 rounded bg-red-900/60 border border-red-700 text-red-100 font-bold">
+                        Clear all
+                      </button>
+                    </div>
+                    {(showAllSandboxActions ? customActions : customActions.slice(-3)).map((a) => (
+                      <div key={a.id} className="flex justify-between text-[10px] font-mono bg-onyx-950 rounded px-2 py-1">
+                        <span>{a.type} [{a.row},{a.col}] · {a.strength}</span>
+                        <button type="button" onClick={() => removeCustomAction(a.id)} className="text-red-300">Remove</button>
+                      </div>
+                    ))}
+                    {customActions.length > 3 && (
+                      <button type="button" onClick={() => setShowAllSandboxActions((v) => !v)} className="text-[10px] font-mono underline text-cyan-300">
+                        {showAllSandboxActions ? 'Show latest 3 only' : `Show all ${customActions.length} actions`}
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="flex gap-2 text-[10px] font-mono">
+                  <button type="button" onClick={undoCustomAction} className="underline text-storm-300">Undo</button>
+                  <button type="button" onClick={clearCustomActions} className="underline text-storm-300">Clear sandbox</button>
+                  <button type="button" onClick={resetGoldenJourney} className="underline text-cyan-300">Reset Golden Journey</button>
+                </div>
+              </div>
+
+              <div className="space-y-2 border border-onyx-800 rounded p-2.5 bg-onyx-950/60">
+                <div className="text-[10px] font-mono font-bold uppercase text-cyan-200">Custom catchment grid preset</div>
+                <label className="block text-[10px] text-storm-300">
+                  Import JSON or GeoJSON
+                  <input
+                    ref={customPresetInputRef}
+                    type="file"
+                    accept=".json,.geojson,application/json,application/geo+json"
+                    onChange={handleCustomPresetFile}
+                    disabled={isRunningCustomPreset}
+                    className="mt-1 block w-full text-[10px] disabled:opacity-50"
+                    aria-label="Import custom catchment preset"
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={loadSamplePreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">
+                    Load non-Boston sample
+                  </button>
+                  <button type="button" onClick={resetCustomPreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">
+                    Use Boston catchment
+                  </button>
+                </div>
+                {customPreset && (
+                  <div className="text-[10px] text-storm-200" role="status">
+                    Loaded {customPreset.name}: {customPreset.nx} × {customPreset.ny}, {customPreset.dx} × {customPreset.dy} m/cell, {customPreset.crs}. Custom grid output is not plotted on the Boston map.
+                    <button type="button" disabled={isRunningCustomPreset} onClick={runCustomPreset} className="ml-2 px-2 py-1 rounded bg-cyan-800 text-white disabled:opacity-50">
+                      {isRunningCustomPreset ? 'Running…' : 'Run custom grid'}
+                    </button>
+                  </div>
+                )}
+                {customPresetResult && (
+                  <div className="text-[10px] text-cyan-200" role="status">
+                    {customPresetResult.summary} · {customPresetResult.custom.waterDepth.length} cells solved.
+                  </div>
+                )}
+                {customPresetError && (
+                  <div className="text-[10px] text-red-200" role="alert">
+                    {customPresetError} Select “Use Boston catchment” to return to the default.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

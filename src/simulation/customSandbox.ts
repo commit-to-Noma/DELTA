@@ -187,64 +187,25 @@ function rateAt(p: RainfallScheduleInput, t: number, scale: number): number { if
 /**
  * Computes optimal sandbox placements dynamically based on the active grid's elevation,
  * water depth, hospitals, roads, and blocked inlets.
+ * Computes optimal protective sandbox placements based on current water depths
+ * and threatened hospital road corridors. Never suggests a BLOCKAGE as a mitigation.
  * 
  * @param dataset The catchment dataset (Boston or custom)
  * @param waterDepth Current water depth array
  * @param activeDisruptions Active disruption configurations
- * @returns Array of up to 3 optimal placement suggestions
+ * @returns Array of optimal protective placement suggestions (PUMP and/or BARRIER)
  */
 export function computeOptimalSandboxPlacements(
   dataset: BostonCatchmentDataset | CustomCatchmentPreset,
   waterDepth: Float64Array,
   activeDisruptions: typeof AUTHORITATIVE_DISRUPTIONS
 ): CustomAction[] {
+  void activeDisruptions;
   const isCustom = 'nx' in dataset && 'ny' in dataset && !('metadata' in dataset);
   const nx = isCustom ? dataset.nx : dataset.metadata.grid.nx;
   const ny = isCustom ? dataset.ny : dataset.metadata.grid.ny;
   
-  // Get elevation data
-  const elevation = isCustom 
-    ? Float64Array.from(dataset.elevationMatrix.flat())
-    : Float64Array.from(dataset.elevationMatrix.flat());
-  
-  // Find highest-blockage active drainage inlet (for Culvert Jet-Truck)
-  let maxBlockage = -1;
-  let blockageRow = -1;
-  let blockageCol = -1;
-  
-  if (!isCustom) {
-    // For Boston dataset - handle both real dataset property and test mock property
-    const criticalInlets = (dataset as any).modelledDrainageInlets || (dataset as any).criticalInlets || [];
-    for (const disruption of activeDisruptions) {
-      const inlet = criticalInlets.find((i: any) => 
-        i.gridCell[0] === disruption.gridCell[0] && 
-        i.gridCell[1] === disruption.gridCell[1]
-      );
-      if (inlet && disruption.blockageRatio > maxBlockage) {
-        maxBlockage = disruption.blockageRatio;
-        blockageRow = disruption.gridCell[0];
-        blockageCol = disruption.gridCell[1];
-      }
-    }
-  }
-  
-  // If no specific blockage found, find the inlet with highest water depth
-  if (blockageRow === -1 && blockageCol === -1) {
-    if (!isCustom) {
-      const criticalInlets = (dataset as any).modelledDrainageInlets || (dataset as any).criticalInlets || [];
-      let maxInletDepth = -1;
-      for (const inlet of criticalInlets) {
-        const [r, c] = inlet.gridCell;
-        const idx = r * nx + c;
-        const depth = waterDepth[idx] || 0;
-        if (depth > maxInletDepth) {
-          maxInletDepth = depth;
-          blockageRow = r;
-          blockageCol = c;
-        }
-      }
-    }
-  }
+  const elevation = Float64Array.from(dataset.elevationMatrix.flat());
   
   // Find highest-depth ponding cell (for Mobile Pump)
   let maxDepth = -1;
@@ -255,9 +216,8 @@ export function computeOptimalSandboxPlacements(
     for (let c = 0; c < nx; c++) {
       const idx = r * nx + c;
       const depth = waterDepth[idx] || 0;
-      // Prefer low-lying basin cells not already occupied
       const elev = elevation[idx] || 0;
-      if (depth > maxDepth && elev < 100) { // Assuming elevations < 100m are reasonable
+      if (depth > maxDepth && elev < 100) {
         maxDepth = depth;
         pumpRow = r;
         pumpCol = c;
@@ -269,6 +229,7 @@ export function computeOptimalSandboxPlacements(
   let barrierRow = -1;
   let barrierCol = -1;
   let minHospitalDistance = Infinity;
+  let bestRoadDepth = -1;
   
   if (!isCustom) {
     const criticalRoads = (dataset as BostonCatchmentDataset).criticalRoads;
@@ -279,14 +240,14 @@ export function computeOptimalSandboxPlacements(
         const idx = r * nx + c;
         const depth = waterDepth[idx] || 0;
         
-        if (depth > 0.1) { // Only consider significantly flooded roads
-          // Find closest hospital
+        if (depth > 0.1) {
           for (const facility of criticalFacilities) {
             const [fr, fc] = facility.gridCell;
             const distance = Math.sqrt(Math.pow(r - fr, 2) + Math.pow(c - fc, 2));
             
-            if (distance < minHospitalDistance) {
+            if (distance < minHospitalDistance || (distance === minHospitalDistance && depth > bestRoadDepth)) {
               minHospitalDistance = distance;
+              bestRoadDepth = depth;
               barrierRow = r;
               barrierCol = c;
             }
@@ -296,39 +257,26 @@ export function computeOptimalSandboxPlacements(
     }
   }
   
-  // Create the placement suggestions
+  // Create only protective placement suggestions (never BLOCKAGE)
   const placements: CustomAction[] = [];
   
-  // Add Culvert Jet-Truck placement if we found a suitable location
-  if (blockageRow !== -1 && blockageCol !== -1) {
-    placements.push({
-      id: `auto-blockage-${blockageRow}-${blockageCol}`,
-      row: blockageRow,
-      col: blockageCol,
-      type: 'BLOCKAGE',
-      strength: CUSTOM_ACTION_LIMITS.BLOCKAGE.max // Use max strength for effectiveness
-    });
-  }
-  
-  // Add Mobile Pump placement if we found a suitable location
   if (pumpRow !== -1 && pumpCol !== -1) {
     placements.push({
       id: `auto-pump-${pumpRow}-${pumpCol}`,
       row: pumpRow,
       col: pumpCol,
       type: 'PUMP',
-      strength: CUSTOM_ACTION_LIMITS.PUMP.max // Use max strength for effectiveness
+      strength: CUSTOM_ACTION_LIMITS.PUMP.max
     });
   }
   
-  // Add Flood Barrier placement if we found a suitable location
   if (barrierRow !== -1 && barrierCol !== -1) {
     placements.push({
       id: `auto-barrier-${barrierRow}-${barrierCol}`,
       row: barrierRow,
       col: barrierCol,
       type: 'BARRIER',
-      strength: CUSTOM_ACTION_LIMITS.BARRIER.max // Use max strength for effectiveness
+      strength: CUSTOM_ACTION_LIMITS.BARRIER.max
     });
   }
   
