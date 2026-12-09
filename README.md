@@ -1,92 +1,176 @@
-# DELTA — Deterministic Flood Decision & Dispatch for Jira
+# DELTA — Flood Decision Support for Jira
 
-DELTA helps an Incident Commander answer, during a storm: *which intervention protects hospital access most, and can I prove and dispatch that decision?* It runs a deterministic 2D diffusive-wave hydraulic screening model (25 m cells; active catchment preloaded with Boston Longwood / Muddy River), ranks interventions from computed physics — never invented numbers — and records the human-approved decision in Forge KVS before any field ticket exists. Decision records receive server-side physical-bounds and water-balance validation; submitted baseline, intervention, and differential metrics must match a stored KVS evaluation for the scenario hash. The backend does not re-run the PDE solver.
+DELTA is a Jira Forge app for exploring flood scenarios, comparing mitigation plans, recording human decisions, and preparing Jira work orders. Its main workflow is **Simulate → Decide → Dispatch**. It also includes a contextual Jira issue panel, a configurable workflow validator, a proactive issue-created trigger, an audit/records experience, and the DELTA Hydraulic Advisor for Rovo.
 
-**Today vs. DELTA (Action Now):** Civil engineers use heavy desktop modeling software like HEC-RAS for long-term city planning, but during sudden flash floods, EOC dispatchers fall back to 311 calls, radio, spreadsheets, and static PDF binders—completely disconnected from live water physics and ticket/crew tracking. DELTA puts fast, deterministic 2D water-flow screening directly inside Jira, connecting the physics to work orders, Confluence audit reports, and Rovo with a hard Jira Workflow Gate so no crew is dispatched until a human commander signs off on a tested plan.
+DELTA is a **screening and decision-support prototype**, not an operational flood forecast, field survey, engineering certification, or emergency-response system. A human Incident Commander remains responsible for approvals and any real-world action.
 
-**Multi-Agency Unified Command:** DELTA operates as a Duty Incident Commander at a Municipal Emergency Operations Center (modelled on a Boston OEM / BWSC workflow), clearly framed as *"built with real public USGS/NOAA/Boston spatial data to demonstrate how a municipal EOC deploys DELTA"*—100% legal and authentic, without falsely claiming official City of Boston endorsement. Using BWSC's real 980 Harrison Ave staging yard (~3 km away) lets dispatch cards show realistic distance/corridor context. Each municipal EOC configures its own district—Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid.
+## What is in the app?
 
-**Codegeist 2026 category:** Apps for Specialized Industries (municipal flood response / healthcare access). **Runs on Atlassian** (100% Forge, Forge KVS only, no external egress).
+Some screens are deliberately nested or contextual. Use this map to find the full product rather than only the three primary steps.
 
-## Judge Quickstart (3 Minutes)
+| Surface | Where to find it | Purpose |
+| --- | --- | --- |
+| DELTA Engine shell | Jira project page → **DELTA Engine** | Main Simulate, Decide, and Dispatch workflow; district and storm selectors; readiness and settings |
+| Catchment overview | Expand **Catchment overview & data notes** above the current stage | Dataset context, asset/data notes, and navigation to simulation |
+| Simulation sandbox | **1. Simulate** | Storm inputs, map and layers, solver playback, drainage disruptions, custom actions, and custom preset tools |
+| Intervention comparison | **2. Decide** | Evaluate and compare candidate plans, inspect impacts and evidence, and request human approval |
+| Decision briefing and registry | Expand **Decision records, audit & export** below Decide | Briefing tabs, decision records, audit details, integrity checks, and exports |
+| Work-order queue | **3. Dispatch** | Review templates and work orders, stage or link work, inspect crew planning, and record outcomes |
+| Jira issue panel | Open the DELTA panel on an issue | Issue-specific saved snapshot, linked decision/work order context, and route back to the full app |
+| Workflow rule | Jira project workflow → DELTA Decision Record Approval Gate | Validate issue transitions against a qualifying, project-bound human decision |
+| Rovo / MCP | Jira Rovo Chat or configured MCP client | Query model status, evaluations, decisions, facilities, project context, and what-if scenarios |
+| Proactive issue trigger | Runs when a Jira issue is created | Optionally comments on flood/drainage-related issues with the latest saved screening status |
 
-**1. Install DELTA on a Jira Demo Site:**
-Install on your site (production): [Install DELTA for Jira](https://developer.atlassian.com/console/install/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12?signature=AYABeCQe47u101qgVFzf5ic%2FOmIAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBa0zIKcpcwUGpWN4VN1fXsgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDCmrmRBvDOBxqJAJTAIBEIA71qho98bt9oRrKDtG%2FAzDzK2pL0K%2F51tu3D3UCey6bPA9kp1WS%2BsX9SmuvkIGv9leccsv9MkI3Jyvac0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgFWV2eLh5SUQLUhcovxtlrcAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMKzt9P1%2BWcspuzUauAgEQgDvRKLaxf9a3z%2F%2BqJ%2BS2YTRCNTuOTdk6zMDu%2B3v%2BTZH6lwXFxpUu5xVcZ7mAYfRzC066eSbLMvWt4T4ELQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAdYivem%2BczY7B%2BHQnhHFKdsAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAw60VKU%2FDsz7YQHlzcCARCAO4nv7l7Lk5jgyX4mNdxaNOk9qRon5MxVCAuwk%2F0pSD8zwWDeyZh%2BvRlWqB%2B9WF%2BqnEyrBYc7G1wFhy6BAgAAAAAMAAAQAAAAAAAAAAAAAAAAAID4%2BaUSsHVcwIaHoSDiDkL%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL6vtAteWEoOUVQI%2FaJ%2FvKCQebHgnJwu9deehmdV%2BdKxfCx1McZECKYy%2BS%2BkC9Q25KifqDWR71%2FbLG8iIfO8EZzi84%3D&product=jira) · same link with `product=confluence` installs the Confluence side. Privacy: [PRIVACY.md](PRIVACY.md).
+### 1. Simulate
 
-**2. Test the Core Workflow:**
-1. Open **DELTA Engine** in any Jira project → **02 Simulation** → **▶ Run Simulation** → **Save Snapshot**. 
-2. **02 Decide** → **Approve Decision** (tick *Publish audit page to Confluence*, leave Space Key blank) → **03 Dispatch** → **DISPATCH LIVE JIRA ISSUE** and open the real ticket.
-3. In **Rovo Chat** ask *DELTA Hydraulic Advisor*: "What is the current flood simulation status?"
+- Select a rainfall profile. The current catalogue includes a NOAA Atlas 14 Boston Logan **regional benchmark** and synthetic low, moderate, and high stress profiles. Synthetic scenarios are exploratory inputs, not official design storms.
+- Run the 2D hydraulic screening model and explore its map, supported layers, cell/asset inspection, playback controls, and solver telemetry.
+- Toggle the Brookline culvert blockage, Fenway channel choke, and Longwood sump-loss scenarios. The view compares disrupted and nominal results and reports drainage loss, depth changes, and road/hospital screening changes.
+- Use the click-anywhere sandbox to try pump, barrier, and blockage actions; adjust its controls, undo/remove actions, clear the sandbox, or reset the Golden Journey.
+- Open the solver/mass-balance disclosure and inspect custom preset/catchment tools.
+- Save a simulation snapshot when you intentionally want to exercise the persistent Forge snapshot and issue-panel flow.
 
-**3. Enable Advanced Features:**
-- Admin → **AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group
-- Admin → **Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON
-- Project Settings → **Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate
+### 2. Decide
 
-## Architecture
+- Evaluate the candidate mitigation plans against the active storm and disruption inputs.
+- Compare plan ranking, rationale, trade-offs, impact metrics, road and facility screening, threshold timing, and limitations.
+- Inspect the map in the available comparison modes, including side-by-side, curtain/wipe, and signed-difference views.
+- Open the approval flow to review the selected plan, rationale, authorizing user, scenario binding, and optional Confluence audit publication.
+- Approval is a governance write: it records a decision and prepares operational work. It is not an automatic AI approval.
 
-```mermaid
-flowchart LR
-  UI[Jira Project Page / Issue Panel] --> R[Forge Resolver]
-  R --> S[Hydraulic Solver + Intervention Engine]
-  R --> K[(Forge KVS: decisions / work orders)]
-  R --> J[Jira REST: project roles, live issues, dispatch]
-  R --> T[Teamwork Graph: spatial nodes + live Jira nodes]
-  R --> C[Confluence audit export - opt-in]
-  RV[Rovo Agent + rovo:mcp tools] --> R
-  W[jira:workflowValidator] --> K
-```
+### Decision briefing, records, audit, and export
 
-- **Dynamic project scoping:** approvals, links, dispatch, and the workflow gate bind to the project from Forge invocation context (or the linked issue), not a hard-coded key. All seven Rovo read actions verify project access as the calling Jira user before reading project data; headless clients must provide a project key or issue context.
-- **Authorization:** approval writes use Jira project role `Incident Commanders` (direct or verified-group membership), with the existing Administrators fallback only when that role is not configured. Workflow validators separately default to requiring `Incident Commanders`, with validator-level Administrators fallback disabled and standard strictness; configure these per workflow rule.
-- **Jira Work Order dispatch:** human-triggered only and uses Jira REST API v3 to create a Jira issue in Jira or Jira Service Management projects. A Work Order counts as dispatched only when Jira returns a real issue key; the UI shows its clickable browse link. Nothing is fabricated outside Forge.
-- **Audit:** Confluence export is an opt-in checkbox (OFF by default) on decision approval; the space key is optional/editable and otherwise the first available Confluence space is auto-discovered.
+This feature is nested below the Decide view and is collapsed until opened. Its tabs and disclosures cover executive/hazard context, intervention details, decision records, stress comparisons, governance binding, limitations, and raw audit evidence. Depending on the available record, users can inspect scenario hashes and approval provenance, verify scenario integrity, copy or download Markdown, and download an HTML report.
 
-## Market Impact & Value Proposition
+The decision registry reads live Forge KVS records. A **WRITE TEST DECISION (DEC-TEST-0001)** control is also present for persistence testing; it writes data and should only be used in an isolated test installation.
 
-### Climate Resilience for Urban Healthcare
-DELTA addresses a critical infrastructure challenge: maintaining healthcare access during extreme weather events. As climate change intensifies urban flooding, hospitals face unprecedented risks to patient care continuity. Traditional response systems rely on reactive measures after roads are already impassable. DELTA shifts to predictive decision-making with physics-grounded modeling, enabling incident commanders to proactively deploy interventions that protect vital access routes.
+### 3. Dispatch
 
-### Municipal Budget Protection Through Intelligent Prioritization
-Municipal flood response teams often lack visibility into which interventions deliver the highest ROI. Without quantitative modeling, departments spend valuable resources on ineffective drain clearing or sandbagging that produces minimal flood reduction. DELTA's deterministic hydraulic solver evaluates dozens of candidate interventions and ranks them by quantified impact, ensuring each dollar allocated to flood response delivers maximum risk reduction. The system computes avoided water volume, critical facility draw-down, and adverse ponding for every candidate plan.
+- Filter and search work orders by stage, ID, plan, site, or linked issue. Example templates are separate from live operational work.
+- Inspect the work-order target, coordinates, provenance classifications, supporting simulation evidence, adverse-consequence warnings, and solver-abstraction notices.
+- Review the desk-side checklist and use **Locate on Map** to return to the associated plan/cell.
+- Review the multi-agency roster, Jira-assignable users, agency/specialty/duty fields, and displayed workload.
+- Stage a work order, bind it to a Jira issue, or create a live Jira issue from an eligible work order.
+- On a Jira-linked order, open **Log Mission Outcome (After-Action Review)** to record predicted/observed depth, deployment time, effectiveness, and crew feedback.
 
-### Compliance & Accountability in Crisis Response
-Emergency management protocols increasingly require documented justification for resource allocation during crisis events. DELTA generates append-only decision records with cryptographic scenario integrity, establishing an auditable trail for post-event analysis and regulatory compliance. Each stored record binds to physical bounds validation and water balance conservation laws, ensuring decisions withstand legal and political scrutiny.
+Work-order cards may include planning assumptions and example recommendations. A displayed recommendation is not proof of crew assignment, field verification, or task completion.
 
-### Scalable Solution for Specialized Industries
-Starting with Boston Longwood / Muddy River as a reference implementation, DELTA's architecture supports broader deployment to any urban catchment with a digital elevation model and municipal drainage inventory. The Forge-native implementation eliminates data egress concerns while maintaining enterprise-grade security and compliance. The system integrates naturally with existing Jira workflows, reducing training overhead and organizational resistance.
+### Jira integrations
 
-## Setup (judge demo site)
+- **Issue panel:** contextual view of saved simulation impact and any linked decision/work order, with navigation back to DELTA. Validate it on an actual issue; the in-app project-page preview may not have issue context.
+- **Workflow validator:** blocks configured transitions unless it finds an approved decision linked to the issue and bound to the correct project. It checks status, human approver/role, and—in strict mode—approver identity and approval timestamp. Project scope and administrator fallback are configurable. Attach/configure this rule carefully because it changes Jira workflow behavior.
+- **Proactive trigger:** on issue creation, flood-related terms (for example flood, drainage, culvert, stormwater, or Brookline) can trigger a deduplicated DELTA comment. The comment uses the latest stored run or states that no run exists; the Governance Settings toggle can disable it.
+- **Governance settings/readiness:** inspect the approver role, dispatch issue type, optional Confluence space, trigger setting, readiness checks, and sample-incident option. Saving settings or creating a sample incident changes stored data.
+
+### Rovo Hydraulic Advisor and MCP actions
+
+The DELTA Hydraulic Advisor is configured as a Jira Rovo agent. Its eight declared actions are:
+
+1. `get-simulation-status` — current stored model/run status and active disruptions.
+2. `evaluate-interventions` — candidate plan results for the active scenario.
+3. `get-decision-record` — retrieve one decision by ID.
+4. `simulate-what-if` — run a parameterized rainfall-scale and Brookline-blockage scenario.
+5. `list-decision-records` — list available decision records.
+6. `query-teamwork-graph` — project issues and spatial/context nodes.
+7. `query-facility-dependencies` — a healthcare facility's drainage dependencies.
+8. `query-related-context` — combine project/Teamwork Graph context and best-effort related context, optionally including a facility.
+
+Reads require an authorized Jira project context; the resolver scopes results to the project. What-if runs a solver calculation but does not approve or dispatch. Teamwork Graph and related external context may be unavailable; responses should disclose that instead of presenting invented results. The agent must not be treated as an operational authority.
+
+## Important limitations and known gaps
+
+- **The header's “Import Custom Catchment JSON…” item is currently a no-op.** Separate custom JSON/GeoJSON and validation tools exist in the simulation sandbox/settings, but they do not make that header item a working district importer or turn every custom grid into a fully integrated Boston-style map and asset inventory.
+- Boston Longwood is the reference dataset. Cedar Creek is a simplified demonstration grid; its asset coverage is not equivalent to Boston's.
+- The rainfall benchmark is regional (Boston Logan), not a localized Longwood frequency curve. Synthetic profiles are not official design storms.
+- The solver view discloses an anisotropic grid of approximately **25.2 m × 34.0 m**. In particular, the Brookline culvert is represented as an unrouted point sink with heuristic capacity, not a field-verified conveyance curve.
+- Depth, drainage, facility, and road results are model-derived screening outputs. A road threshold is not a real-time passability report; hospital access screening is not certification of building access, road clearance, or emergency-vehicle routes.
+- The backend validates submitted decision metrics against stored evaluation data and physical/water-balance bounds; it does not rerun the PDE solver when a decision is recorded. Decision records are application-level Forge KVS records with scenario hashes, **not a cryptographic ledger**.
+- Standalone/local-storage fallbacks can help inspect the UI, but they are not proof that live Forge, Jira, Confluence, or Rovo integrations succeeded. Verify integrations in the intended Jira development installation.
+- Example work-order templates are not live Jira issues. A real decision and eligible work order are needed to test real dispatch.
+
+## Safe test order
+
+Start with read-only checks and use a dedicated Jira development/demo project for anything that writes data.
+
+| Phase | Check | Writes or external effects? |
+| --- | --- | --- |
+| 0. Shell and settings | Navigate the three stages; inspect readiness/settings; test desktop/mobile navigation | Opening is read-only; saving settings or creating a sample incident writes data |
+| 1. Catchment | Expand overview; switch Boston Longwood/Cedar Creek; inspect custom-import affordances | Switching is app state; custom header import currently does nothing |
+| 2. Simulation | Run profiles; inspect map/layers/assets; test playback, sandbox actions, disruptions, reset, disclosures | Scenario exploration is generally transient; **Save Snapshot** persists a Forge snapshot |
+| 3. Decision | Compare plans, map modes, evidence, and stale-result handling | Comparison is read-only; **Approve Decision** writes a record and prepares work |
+| 4. Records | Inspect nested briefing, registry, exports, and hash verification | Viewing/exporting is generally read-only; **WRITE TEST DECISION** writes Forge KVS |
+| 5. Dispatch | Inspect templates/cards, filters, map location, task checklist, roster, after-action flow | Task toggles, stage/bind, roster save, and outcome save persist; live dispatch creates a Jira issue |
+| 6. Jira panel/trigger | Inspect a panel on an actual issue; validate no-run and linked-record states | Linking can write; creating a matching issue may post a Jira comment |
+| 7. Workflow gate | Test block/pass, wrong project/role/status, and strict signature requirements | Rule configuration and transitions affect Jira; use a throwaway issue and demo workflow |
+| 8. Rovo/MCP | Test all eight actions, units, project scoping, unavailable-source messaging, and what-if caveats | Actions are read-oriented; what-if computes a scenario but is not approval/dispatch |
+
+For visual review at each phase, note layout/spacing, contrast, legibility, keyboard focus, loading/empty/error states, responsive overflow, and whether labels distinguish **example**, **derived**, **assumption**, and **live** data.
+
+## Data integrity and governance
+
+- The human Incident Commander is the decision authority. DELTA does not autonomously approve or dispatch.
+- Approval and workflow validation use Jira project context and role authorization; configure roles and project scope for the target installation.
+- A work order's staged/reviewed state is a desk-side planning state, not field execution or safety certification.
+- Live issue creation, proactive comments, roster/decision changes, and audit publication are external or persistent side effects. Test them only where you have permission and expect those records to remain.
+- The app is designed for Forge-hosted Jira integration. Review [PRIVACY.md](PRIVACY.md) and [manifest.yml](manifest.yml) for declared permissions and modules.
+
+## Install and configure a test installation
+
+Use the install URL generated for your app and target site in the Atlassian developer console. Do not copy a signed, site-specific install URL into public documentation.
+
+For a local development setup:
 
 ```bash
 npm install
 npm run build
 forge deploy
-forge install --demo-site   # or: forge install --site <your-site> --product jira
+forge install --site <your-site> --product jira
 ```
 
-In the target project, optionally create a project role named `Incident Commanders` and assign commanders (directly or via a group). Attach the **DELTA Decision Record Approval Gate** (`jira:workflowValidator`) to the intended transition (for example, *Done*), then configure the required approver role, optional Administrators fallback, and strictness policy in Jira's workflow rule settings. If the workflow is shared, set its target project key so other projects using that workflow bypass this DELTA gate. An unconfigured validator blocks transitions.
+In the Jira project where you will test:
 
-> Judges: toggle DELTA's MCP tools ON in app settings to use them from Rovo / an MCP client.
+1. Add authorized users to the configured Incident Commanders project role (or configure the intended approval policy).
+2. Attach **DELTA Decision Record Approval Gate** only to the workflow transitions you intend to protect, then configure project scope, approver role, strictness, and any allowed administrator fallback.
+3. Enable the **DELTA Hydraulic Advisor** for the relevant Jira user group in Atlassian administration.
+4. If testing MCP clients, enable the app's MCP tool exposure in the connected-app settings.
+5. Use a demo issue/project for approval, dispatch, issue-created trigger, roster changes, and workflow transitions.
 
-## Judge & Admin Setup (3 Minutes) — live-verified on one-atlas-xttm.atlassian.net
-1. **Enable Rovo Agent Access**: Admin → **AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group (e.g. `jira-users-<site>`). Required after install/major upgrade — with no group assigned the agent is invisible in Rovo Chat. Verified: agent reappears in the picker and runs live DELTA tool calls.
-2. **Enable Atlassian MCP (`rovo:mcp`)**: Admin → **Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON. Then any MCP client (Copilot/Claude/Cursor) can call the tools in `mcp/SKILL.md`.
-3. **Attach Proactive Workflow Gate**: Project Settings → **Workflows → Edit workflow → Done** transition (Any status) → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add → set target project key if the workflow is shared → Update workflow**.
-4. **Verify Full Gate (Block → Pass)**: move an unlinked flood issue to *Done* — it is blocked (HTTP 400, *"DELTA Gate Blocked: …cannot transition without an approved mitigation plan"*, verified live on PLAT-33511). Then in DELTA approve a Decision Record **linked to that exact issue key** and retry — the transition passes. The gate checks Forge KVS for an approved, project-bound record for that issue key only.
+The workflow validator blocks transitions when its configuration is missing or a qualifying issue-bound human decision cannot be found. A shared workflow should be explicitly scoped to the intended project.
 
-## Verify
+## Development and verification
 
 ```bash
-npm run lint && npm test && npm run build && forge lint
+npm run dev
+npm run lint
+npm test
+npm run build
+npm run verify:mcp
+forge lint
 ```
 
-## Championship upgrades (Codegeist 2026)
-Full plan: `docs/competition/championship-upgrades.md`. In one line each:
-1. **Click-Anywhere Sandbox** (Simulation screen): enable, pick Pump/Barrier/Blockage + strength + rainfall scale, click any cell — the real 2D solver recomputes and reports avoided volume + adverse cells (screening representation). Golden Journey is untouched unless you place an action.
-2. **Proactive trigger + panel snapshot**: creating a flood/drainage Jira issue posts one deduped DELTA risk comment (honest `NO_RUN` if no run is stored); the issue panel shows a compact flood-impact snapshot with a deep link back to the DELTA Engine.
-3. **Teamwork Graph + related context**: live Jira nodes plus best-effort Teamwork Graph and Confluence runbook context (`query-related-context`); unavailable sources report `*_UNAVAILABLE`, never fabricated nodes.
-4. **Governance Settings + judge seed**: header **Settings** drawer (Forge KVS) with commander role, dispatch issue type, Confluence space, trigger toggle — and **Create Sample Flood Incident** for a 30-second fresh-site test.
-5. **External `rovo:mcp` proof**: exact tool keys are in `mcp/SKILL.md`; `node scripts/verify-rovo-mcp.mjs` prints the 20-second external-agent (Copilot/Claude/Cursor) verification sequence to record for the demo video.
+Feature-focused test files include:
 
-> Demo truth note: on the stored NOAA run the solver ranks **Plan Beta** first — the demo script follows the solver, and every number shown comes from a solver run or Forge KVS.
+- Simulation/data: `tests/hydraulicSolver.test.ts`, `tests/phase1Map.test.ts`, `tests/disruptionEngine.test.ts`, `tests/bostonDataset.test.ts`, `tests/catchmentSwitching.test.ts`
+- Decide/records: `tests/interventionEngine.test.ts`, `tests/decisionRecords.test.ts`, `tests/decisionBriefingWorkflow.test.ts`
+- Dispatch: `tests/workOrderWorkflow.test.ts`, `tests/sprintCCrewRoster.test.ts`, `tests/sprintDAfterAction.test.ts`
+- Jira/Rovo: `tests/issuePanel.test.ts`, `tests/workflowValidator.test.ts`, `tests/rovoProjectScope.test.ts`, `tests/rovoReadOnlySafety.test.ts`, `tests/rovoAndTeamworkGraph.test.ts`
+- Cross-feature/performance: `tests/operationalWorkspaceIntegration.test.ts`, `tests/performance.test.ts`, `tests/uiStressComparison.test.ts`
+
+Automated tests validate code paths; they do not replace visual review in Jira or prove that a particular Forge installation, Jira permission, Rovo agent, or external integration is configured correctly.
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  UI[Jira project page and issue panel] --> F[Forge resolver]
+  F --> S[Hydraulic solver and intervention engine]
+  F --> K[(Forge KVS: runs, decisions, work orders)]
+  F --> J[Jira: roles, issues, dispatch]
+  F --> T[Teamwork Graph and related context]
+  F --> C[Optional Confluence audit publication]
+  R[Rovo agent and MCP actions] --> F
+  W[Jira workflow validator] --> K
+  I[Jira issue-created trigger] --> J
+```
+
+Useful implementation entry points: [src/App.tsx](src/App.tsx), [src/components/shell/AppShell.tsx](src/components/shell/AppShell.tsx), [src/context/IncidentWorkspaceContext.tsx](src/context/IncidentWorkspaceContext.tsx), [src/components/shell/views/FloodSimulationView.tsx](src/components/shell/views/FloodSimulationView.tsx), [src/components/shell/views/InterventionsView.tsx](src/components/shell/views/InterventionsView.tsx), [src/components/shell/views/DecisionBriefingView.tsx](src/components/shell/views/DecisionBriefingView.tsx), [src/components/shell/views/OperationalTicketsView.tsx](src/components/shell/views/OperationalTicketsView.tsx), and [src/resolvers/index.js](src/resolvers/index.js).
