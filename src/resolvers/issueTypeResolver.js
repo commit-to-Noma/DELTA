@@ -18,6 +18,17 @@ export function pickIssueType(issueTypes, preferred = 'Task') {
   return (nonSubtask || names[0]).name;
 }
 
+export function pickSubtaskIssueType(issueTypes) {
+  const subtasks = (Array.isArray(issueTypes) ? issueTypes : [])
+    .filter((t) => t && typeof t.name === 'string' && t.subtask === true);
+  if (!subtasks.length) return null;
+  for (const w of ['Subtask', 'Sub-task']) {
+    const hit = subtasks.find((t) => t.name.toLowerCase() === w.toLowerCase());
+    if (hit) return hit.name;
+  }
+  return subtasks[0].name;
+}
+
 export async function resolveIssueTypeName(projectKey, options = {}) {
   const preferred = options.preferred || 'Task';
   if (!projectKey) return preferred;
@@ -32,5 +43,21 @@ export async function resolveIssueTypeName(projectKey, options = {}) {
     return pickIssueType(project?.issueTypes, preferred);
   } catch {
     return preferred;
+  }
+}
+
+export async function resolveSubtaskIssueTypeName(projectKey, options = {}) {
+  if (!projectKey) return null;
+  try {
+    let project = null;
+    if (typeof options.customJiraClient?.requestJira === 'function') {
+      project = await options.customJiraClient.requestJira(`/rest/api/3/project/${projectKey}`, { method: 'GET', headers: { Accept: 'application/json' } });
+    } else if (hasForgeRuntime()) {
+      const resp = await api.asApp().requestJira(route`/rest/api/3/project/${projectKey}`);
+      if (resp?.ok) project = await resp.json();
+    }
+    return pickSubtaskIssueType(project?.issueTypes);
+  } catch {
+    return null;
   }
 }

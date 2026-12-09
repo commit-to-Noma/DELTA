@@ -249,7 +249,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
 
   it('TEST-LIVE-04: [Mocked] Static verification that production jsmDispatcher exports no mutable dispatch flag', () => {
     const exportedKeys = Object.keys(jsmDispatcherModule).sort();
-    expect(exportedKeys).toEqual(['buildDispatchAdfDescription', 'createDispatchTicket']);
+    expect(exportedKeys).toEqual(['buildDispatchAdfDescription', 'buildSpecialistSubtaskAdf', 'createDispatchTicket']);
     expect((jsmDispatcherModule as any).LIVE_DISPATCH_ENABLED).toBeUndefined();
     expect((jsmDispatcherModule as any).__setLiveDispatchEnabledForTesting).toBeUndefined();
     expect((jsmDispatcherModule as any).setLiveDispatchEnabled).toBeUndefined();
@@ -797,7 +797,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(jiraStore.size).toBe(1); // Exactly one ticket created!
   });
 
-  it('TEST-JSM-CREW-01: Auto-picks on-duty specialist, assigns Jira ticket, and includes @mention + tools + timing in ADF', async () => {
+  it('TEST-JSM-CREW-01: Auto-picks on-duty specialists, creates parent + per-specialist Jira Subtasks with personal @mention + tools + location + timing, and stays idempotent', async () => {
     const store = new Map<string, any>();
     const storage = {
       async get(key: string) { return store.get(key); },
@@ -825,32 +825,47 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       }
     ]));
 
-    let capturedPayload: any = null;
+    const createdPayloads: any[] = [];
+    const createdKeys = ['EMERG-888', 'EMERG-889', 'EMERG-890'];
     const jiraClient = {
       async searchJira() { return []; },
       async requestJira(path: string, opts: any) {
-        if (path === '/rest/api/3/issue') {
-          capturedPayload = opts.body;
+        if (path === '/rest/api/3/project/EMERG') {
           return {
-            id: '10888',
-            key: 'EMERG-888',
-            self: 'https://test/issue/10888'
+            issueTypes: [
+              { name: 'Task', subtask: false },
+              { name: 'Subtask', subtask: true }
+            ]
+          };
+        }
+        if (path === '/rest/api/3/issue') {
+          const idx = createdPayloads.length;
+          createdPayloads.push(opts.body);
+          const key = createdKeys[idx] || `EMERG-${888 + idx}`;
+          return {
+            id: String(10888 + idx),
+            key,
+            self: `https://example.atlassian.net/rest/api/3/issue/${10888 + idx}`
           };
         }
         throw new Error(`Unexpected path ${path}`);
       }
     };
 
-    const res = await createDispatchTicket(
+    const res: any = await createDispatchTicket(
       { decisionId: 'DEC-2026-0050', deploymentWindow: 'Next 25 minutes' },
       { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
     );
 
     expect(res.success).toBe(true);
     expect(res.issueKey).toBe('EMERG-888');
-    expect(capturedPayload.fields.assignee).toEqual({ accountId: 'acc-pump-1' });
+    expect(createdPayloads).toHaveLength(3);
 
-    const adfJson = JSON.stringify(capturedPayload.fields.description);
+    // Parent issue assertions
+    const parentPayload = createdPayloads[0];
+    expect(parentPayload.fields.issuetype).toEqual({ name: 'Task' });
+    expect(parentPayload.fields.assignee).toEqual({ accountId: 'acc-pump-1' });
+    const adfJson = JSON.stringify(parentPayload.fields.description);
     expect(adfJson).toContain('"type":"mention"');
     expect(adfJson).toContain('"id":"acc-pump-1"');
     expect(adfJson).toContain('"id":"acc-oem-1"');
@@ -859,6 +874,92 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(adfJson).toContain('Next 25 minutes');
     expect(res.assignedCrew?.leadAssigneeAccountId).toBe('acc-pump-1');
     expect(res.assignedCrew?.recommendedCrew).toHaveLength(2);
+
+    // Specialist Subtask #1 (Mobile Pump Operator)
+    const sub1 = createdPayloads[1];
+    expect(sub1.fields.parent).toEqual({ key: 'EMERG-888' });
+    expect(sub1.fields.issuetype).toEqual({ name: 'Subtask' });
+    expect(sub1.fields.assignee).toEqual({ accountId: 'acc-pump-1' });
+    const sub1Adf = JSON.stringify(sub1.fields.description);
+    expect(sub1Adf).toContain('"id":"acc-pump-1"');
+    expect(sub1Adf).not.toContain('"id":"acc-oem-1"');
+    expect(sub1Adf).toContain('2.0 m³/s trailer-mounted diesel suction pump');
+    expect(sub1Adf).toContain('Next 25 minutes');
+    expect(sub1Adf).toContain('EMERG-888');
+
+    // Specialist Subtask #2 (Cross-Agency Liaison)
+    const sub2 = createdPayloads[2];
+    expect(sub2.fields.parent).toEqual({ key: 'EMERG-888' });
+    expect(sub2.fields.issuetype).toEqual({ name: 'Subtask' });
+    expect(sub2.fields.assignee).toEqual({ accountId: 'acc-oem-1' });
+    const sub2Adf = JSON.stringify(sub2.fields.description);
+    expect(sub2Adf).toContain('"id":"acc-oem-1"');
+    expect(sub2Adf).not.toContain('"id":"acc-pump-1"');
+    expect(sub2Adf).toContain('Two-way radio kit');
+    expect(sub2Adf).toContain('Next 25 minutes');
+
+    expect(res.specialistSubtasks).toHaveLength(2);
+    expect(res.specialistSubtasks[0]).toMatchObject({
+      issueKey: 'EMERG-889',
+      issueUrl: 'https://example.atlassian.net/browse/EMERG-889',
+      accountId: 'acc-pump-1'
+    });
+    expect(res.specialistSubtasks[1]).toMatchObject({
+      issueKey: 'EMERG-890',
+      issueUrl: 'https://example.atlassian.net/browse/EMERG-890',
+      accountId: 'acc-oem-1'
+    });
+
+    // Idempotent retry must NOT create duplicate parent or subtasks
+    const retryRes: any = await createDispatchTicket(
+      { decisionId: 'DEC-2026-0050', deploymentWindow: 'Next 25 minutes' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+    expect(retryRes.isExisting).toBe(true);
+    expect(retryRes.issueKey).toBe('EMERG-888');
+    expect(retryRes.specialistSubtasks).toHaveLength(2);
+    expect(createdPayloads).toHaveLength(3);
+  });
+
+  it('TEST-JSM-CREW-02: Gracefully skips specialist subtasks with warning when project has no Subtask issue type', async () => {
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+
+    await seedSimulationSnapshotsIn(storage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
+    await recordDecision(SAMPLE_APPROVED_DECISION_BETA, storage, COMMANDER_AUTH);
+    await storage.set('crew:roster:EMERG', JSON.stringify([
+      { accountId: 'acc-pump-1', displayName: 'Alex Pump', specialty: 'MOBILE_PUMP', agency: 'BWSC', onDuty: true }
+    ]));
+
+    let issuePostCount = 0;
+    const jiraClient = {
+      async searchJira() { return []; },
+      async requestJira(path: string) {
+        if (path === '/rest/api/3/project/EMERG') {
+          return { issueTypes: [{ name: 'Task', subtask: false }] };
+        }
+        if (path === '/rest/api/3/issue') {
+          issuePostCount += 1;
+          return { id: '10900', key: 'EMERG-900', self: 'https://example.atlassian.net/rest/api/3/issue/10900' };
+        }
+        throw new Error(`Unexpected path ${path}`);
+      }
+    };
+
+    const res: any = await createDispatchTicket(
+      { decisionId: 'DEC-2026-0050' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.issueKey).toBe('EMERG-900');
+    expect(issuePostCount).toBe(1);
+    expect(res.specialistSubtasks).toBeUndefined();
+    expect(res.subtaskWarnings?.[0]).toContain('no Jira Subtask issue type enabled');
   });
 });
 });

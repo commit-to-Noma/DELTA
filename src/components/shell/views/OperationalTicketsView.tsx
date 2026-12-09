@@ -53,7 +53,18 @@ export const OperationalTicketsView: React.FC = () => {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [expandedProvenanceIds, setExpandedProvenanceIds] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, { issueKey: string; issueUrl?: string }>>({});
+  const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, {
+    issueKey: string;
+    issueUrl?: string;
+    specialistSubtasks?: Array<{
+      issueKey: string;
+      issueUrl?: string;
+      displayName: string;
+      specialtyName: string;
+      toolsToBring?: string[];
+    }>;
+    subtaskWarnings?: string[];
+  }>>({});
   const [dispatchState, setDispatchState] = useState<Record<string, { status: 'working' | 'error' | 'success'; message: string }>>({});
   
   // State for crew roster functionality
@@ -67,6 +78,15 @@ export const OperationalTicketsView: React.FC = () => {
   const [afterActionForms, setAfterActionForms] = useState<Record<string, any>>({});
   const [afterActionLoading, setAfterActionLoading] = useState<Record<string, boolean>>({});
   const [afterActionSaved, setAfterActionSaved] = useState<Record<string, boolean>>({});
+
+  const openJiraIssue = async (issueKey: string, fallbackUrl?: string) => {
+    try {
+      const { router } = await import('@forge/bridge');
+      router.open(`/browse/${issueKey}`);
+    } catch {
+      window.open(fallbackUrl || `${window.location.origin}/browse/${issueKey}`, '_blank');
+    }
+  };
   
   const handleDispatchLive = async (wo: OperationalWorkOrder) => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
@@ -74,9 +94,22 @@ export const OperationalTicketsView: React.FC = () => {
     try {
       const res: any = await invokeSafe('createDispatchTicket', { decisionId: wo.decisionId });
       if (res?.success && res.issueKey) {
-        setDispatchedLinks(prev => ({ ...prev, [wo.workOrderId]: { issueKey: res.issueKey, issueUrl: res.issueUrl || res.self } }));
-        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}` } }));
-        setActionNotice(`Live Jira issue ${res.issueKey} created for ${wo.workOrderId}.`);
+        const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];
+        const subtaskWarnings = Array.isArray(res.subtaskWarnings) ? res.subtaskWarnings : [];
+        const subCount = specialistSubtasks.length;
+        const subSuffix = subCount > 0 ? ` + ${subCount} specialist subtask${subCount === 1 ? '' : 's'}` : '';
+        setDispatchedLinks(prev => ({
+          ...prev,
+          [wo.workOrderId]: {
+            issueKey: res.issueKey,
+            issueUrl: res.issueUrl || res.self,
+            specialistSubtasks,
+            subtaskWarnings
+          }
+        }));
+        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}` } }));
+        setActionNotice(`Live Jira issue ${res.issueKey}${subSuffix} created for ${wo.workOrderId}.`);
+        await refreshGovernanceRecords();
         setTimeout(() => setActionNotice(null), 12000);
       } else {
         const raw = res?.error?.message || res?.message || '';
@@ -815,7 +848,7 @@ export const OperationalTicketsView: React.FC = () => {
                                       @{pickedPrimary.displayName} <span className="text-storm-300 font-normal">· {specDef.name} ({pickedPrimary.agency})</span>
                                     </span>
                                     <span className="text-[10px] font-mono text-cyan-300">
-                                      Lead Assignee · {pickedPrimary.openTicketCount} open tickets
+                                      Lead Assignee + Jira Subtask · {pickedPrimary.openTicketCount} open tickets
                                     </span>
                                   </div>
                                   <div className="text-[11px] text-storm-200">{specDef.brief}</div>
@@ -835,7 +868,7 @@ export const OperationalTicketsView: React.FC = () => {
                                       @{pickedCross.displayName} <span className="text-storm-300 font-normal">· Cross-Agency Coordination Liaison ({pickedCross.agency})</span>
                                     </span>
                                     <span className="text-[10px] font-mono text-cyan-300">
-                                      @Mentioned on Jira ticket · {pickedCross.openTicketCount} open tickets
+                                      Auto-creates Jira Subtask + @mention · {pickedCross.openTicketCount} open tickets
                                     </span>
                                   </div>
                                   <div className="text-[11px] text-storm-200">Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter.</div>
@@ -890,8 +923,8 @@ export const OperationalTicketsView: React.FC = () => {
                   </div>
 
                   {/* Staged Execution & Jira Linking Bar */}
-                  <div className="pt-2 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="pt-2 border-t border-onyx-800 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2 w-full">
                       {wo.stage === 'PREPARED_DRAFT' && (
                         <button
                           onClick={() => handleAdvanceToStaged(wo)}
@@ -942,11 +975,43 @@ export const OperationalTicketsView: React.FC = () => {
                         <span className={`text-xs font-bold ${dispatchState[wo.workOrderId].status === 'error' ? 'text-red-300' : dispatchState[wo.workOrderId].status === 'success' ? 'text-emerald-300' : 'text-cyan-300'}`}>{dispatchState[wo.workOrderId].message}</span>
                       )}
                       {dispatchedLinks[wo.workOrderId] && (
-                        dispatchedLinks[wo.workOrderId].issueUrl
-                          ? <a href={dispatchedLinks[wo.workOrderId].issueUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold text-xs">{dispatchedLinks[wo.workOrderId].issueKey}</a>
-                          : <span className="text-emerald-300 font-bold text-xs">{dispatchedLinks[wo.workOrderId].issueKey}</span>
+                        <button
+                          type="button"
+                          onClick={() => openJiraIssue(dispatchedLinks[wo.workOrderId].issueKey, dispatchedLinks[wo.workOrderId].issueUrl)}
+                          className="text-cyan-300 underline font-bold text-xs hover:text-cyan-200"
+                        >
+                          {dispatchedLinks[wo.workOrderId].issueKey}
+                        </button>
                       )}
                     </div>
+
+                    {dispatchedLinks[wo.workOrderId]?.specialistSubtasks && dispatchedLinks[wo.workOrderId].specialistSubtasks!.length > 0 && (
+                      <div className="w-full p-2.5 rounded bg-emerald-950/30 border border-emerald-800/70 space-y-1.5">
+                        <div className="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                          CREATED SPECIALIST SUBTASKS ({dispatchedLinks[wo.workOrderId].specialistSubtasks!.length})
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {dispatchedLinks[wo.workOrderId].specialistSubtasks!.map((sub) => (
+                            <button
+                              key={sub.issueKey}
+                              type="button"
+                              onClick={() => openJiraIssue(sub.issueKey, sub.issueUrl)}
+                              className="px-2 py-1 rounded bg-onyx-950 border border-emerald-700/80 hover:border-cyan-400 text-[11px] text-emerald-200 flex items-center gap-1.5 transition-colors"
+                            >
+                              <span className="font-bold text-cyan-300 underline">{sub.issueKey}</span>
+                              <span>· @{sub.displayName}</span>
+                              <span className="text-storm-300">({sub.specialtyName})</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {dispatchedLinks[wo.workOrderId]?.subtaskWarnings && dispatchedLinks[wo.workOrderId].subtaskWarnings!.length > 0 && (
+                      <div className="w-full p-2 rounded bg-amber-950/30 border border-amber-800/70 text-[11px] text-amber-200">
+                        {dispatchedLinks[wo.workOrderId].subtaskWarnings!.join(' ')}
+                      </div>
+                    )}
 
                     {/* After-Action Review Form */}
                     {wo.stage === 'JIRA_LINKED' && (

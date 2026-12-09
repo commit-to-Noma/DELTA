@@ -23,7 +23,7 @@ import {
   AUTHORIZATION_POLICY_NAME
 } from './authPolicy.js';
 import { resolveProjectForRecord, assertProjectBinding } from './projectContext.js';
-import { resolveIssueTypeName } from './issueTypeResolver.js';
+import { resolveIssueTypeName, resolveSubtaskIssueTypeName } from './issueTypeResolver.js';
 import { getCrewRoster, getAssignableUsersWithWorkload, recommendCrewForPlan } from './crewRoster.js';
 
 function buildIssueBrowseUrl(created) {
@@ -251,6 +251,178 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
 }
 
 /**
+ * Builds a dedicated Atlassian Document Format (ADF) briefing for a single specialist's Jira Subtask:
+ * What they are doing, Tools to bring, Where to deploy, and When.
+ */
+export function buildSpecialistSubtaskAdf({
+  member,
+  decisionRecord,
+  resolvedLocation,
+  operationId,
+  parentIssueKey,
+  issuedAt,
+  deploymentWindow,
+  priority
+}) {
+  const plan = decisionRecord?.chosenPlan;
+  const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
+  const accountId = member?.user?.accountId || '';
+  const specialtyLabel = member?.specialtyName || member?.specialty || 'Field Specialist';
+  const tools = Array.isArray(member?.toolsToBring) && member.toolsToBring.length > 0
+    ? member.toolsToBring
+    : ['Standard field PPE'];
+  const roleBrief = member?.roleBrief || `Execute ${plan?.name || 'mitigation plan'} at ${resolvedLocation.name}`;
+  const timingSummary = deploymentWindow || 'Immediate deployment upon Incident Commander approval';
+
+  const headerParagraph = [
+    ...(accountId
+      ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
+      : [{ type: 'text', text: displayName, marks: [{ type: 'strong' }] }]),
+    { type: 'text', text: ` — ${specialtyLabel} (${member?.agency || 'Municipal EOC'})\n` },
+    { type: 'text', text: 'Parent Dispatch Ticket: ', marks: [{ type: 'strong' }] },
+    { type: 'text', text: `${parentIssueKey}\n` },
+    { type: 'text', text: 'Decision Audit ID: ', marks: [{ type: 'strong' }] },
+    { type: 'text', text: `${decisionRecord?.decisionId || 'N/A'}\n` },
+    { type: 'text', text: 'Dispatch Operation ID: ', marks: [{ type: 'strong' }] },
+    { type: 'text', text: `${operationId}` }
+  ];
+
+  const whereBullets = [
+    {
+      type: 'listItem',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Site Name: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: resolvedLocation.name }
+        ]
+      }]
+    },
+    ...(resolvedLocation.provenanceNotice
+      ? [{
+          type: 'listItem',
+          content: [{
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'Staging Provenance: ', marks: [{ type: 'strong' }] },
+              { type: 'text', text: resolvedLocation.provenanceNotice }
+            ]
+          }]
+        }]
+      : []),
+    {
+      type: 'listItem',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Geodetic (WGS84): ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: resolvedLocation.wgs84Formatted }
+        ]
+      }]
+    },
+    {
+      type: 'listItem',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Projected Grid (EPSG:26986): ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: resolvedLocation.epsg26986Formatted }
+        ]
+      }]
+    },
+    {
+      type: 'listItem',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Catchment Grid Cell: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: resolvedLocation.gridCellFormatted }
+        ]
+      }]
+    },
+    {
+      type: 'listItem',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Designated Clear Access Corridor: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: resolvedLocation.accessCorridor }
+        ]
+      }]
+    }
+  ];
+
+  return {
+    type: 'doc',
+    version: 1,
+    content: [
+      {
+        type: 'heading',
+        attrs: { level: 2 },
+        content: [{ type: 'text', text: `👷 SPECIALIST FIELD BRIEFING — ${specialtyLabel}` }]
+      },
+      {
+        type: 'paragraph',
+        content: headerParagraph
+      },
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: "📋 What You're Doing" }]
+      },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: `${roleBrief}\n` },
+          { type: 'text', text: 'Approved Plan: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: plan?.name || 'Hydraulic Mitigation Protocol' }
+        ]
+      },
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: '🛠 Tools to Bring' }]
+      },
+      {
+        type: 'bulletList',
+        content: tools.map((tool) => ({
+          type: 'listItem',
+          content: [{
+            type: 'paragraph',
+            content: [{ type: 'text', text: tool }]
+          }]
+        }))
+      },
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: '📍 Where to Deploy' }]
+      },
+      {
+        type: 'bulletList',
+        content: whereBullets
+      },
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: '⏱ When & Priority' }]
+      },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Issued At: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: `${issuedAt || new Date().toISOString()}\n` },
+          { type: 'text', text: 'Target Deployment Window: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: `${timingSummary}\n` },
+          { type: 'text', text: 'Operational Priority: ', marks: [{ type: 'strong' }] },
+          { type: 'text', text: priority || 'High' }
+        ]
+      }
+    ]
+  };
+}
+
+/**
  * Creates a Jira issue for an operational field dispatch with strict coordinate validation,
  * server-side authorization re-check, and Search-Before-Create reconciliation.
  * 
@@ -366,6 +538,11 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       operationId,
       dispatchedAt: existingKvsDispatch.dispatchedAt,
       coordinates: existingKvsDispatch.coordinates,
+      ...(existingKvsDispatch.assignedCrew ? { assignedCrew: existingKvsDispatch.assignedCrew } : {}),
+      ...(Array.isArray(existingKvsDispatch.specialistSubtasks) ? { specialistSubtasks: existingKvsDispatch.specialistSubtasks } : {}),
+      ...(Array.isArray(existingKvsDispatch.subtaskWarnings) && existingKvsDispatch.subtaskWarnings.length
+        ? { subtaskWarnings: existingKvsDispatch.subtaskWarnings }
+        : {}),
       ...(kvsSyncWarning ? { kvsSyncWarning } : {}),
       message: `Dispatch already completed for decision '${decision.decisionId}' and plan '${planId}'. Returning existing ticket ${existingKvsDispatch.issueKey}.`
     };
@@ -666,8 +843,91 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       }
     : null;
 
-  // 10. Persist Completed Dispatch Record into KVS
   const dispatchedAt = new Date().toISOString();
+  const specialistSubtasks = [];
+  const subtaskWarnings = [];
+
+  // 9b. Create a dedicated Jira Subtask for each picked on-duty specialist (non-fatal per specialist)
+  if (assignedCrew && assignedCrew.recommendedCrew.length > 0) {
+    const subtaskTypeName = await resolveSubtaskIssueTypeName(projectKey, { customJiraClient: customJiraClient || null });
+    if (!subtaskTypeName) {
+      subtaskWarnings.push(`Project '${projectKey}' has no Jira Subtask issue type enabled; skipped per-specialist subtask creation.`);
+    } else {
+      const deploymentWindow = dispatchOrder.deploymentWindow || dispatchOrder.timeToCriticalInundation || 'Immediate deployment upon Incident Commander approval';
+      const priority = dispatchOrder.priority || 'High';
+
+      for (const member of assignedCrew.recommendedCrew) {
+        const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
+        const specialtySlug = String(member?.specialty || 'crew').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        const subtaskPayload = {
+          fields: {
+            project: { key: projectKey },
+            parent: { key: createdIssue.key },
+            issuetype: { name: subtaskTypeName },
+            summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
+            priority: { name: priority },
+            ...(member?.user?.accountId ? { assignee: { accountId: member.user.accountId } } : {}),
+            labels: ['delta-specialist-task', operationId, specialtySlug],
+            description: buildSpecialistSubtaskAdf({
+              member,
+              decisionRecord: decision,
+              resolvedLocation,
+              operationId,
+              parentIssueKey: createdIssue.key,
+              issuedAt: dispatchOrder.dispatchedAt || dispatchedAt,
+              deploymentWindow,
+              priority
+            })
+          }
+        };
+
+        try {
+          let createdSubtask = null;
+          if (!customJiraClient) {
+            const hasForgeRuntime = typeof globalThis !== 'undefined' &&
+              (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+            if (hasForgeRuntime) {
+              const subResp = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify(subtaskPayload)
+              });
+              if (!subResp.ok) {
+                const subErrText = await subResp.text();
+                throw new Error(`HTTP ${subResp.status}: ${subErrText}`);
+              }
+              createdSubtask = await subResp.json();
+            }
+          } else {
+            createdSubtask = await customJiraClient.requestJira('/rest/api/3/issue', {
+              method: 'POST',
+              body: subtaskPayload
+            });
+          }
+
+          if (createdSubtask?.key) {
+            specialistSubtasks.push({
+              issueKey: createdSubtask.key,
+              issueId: createdSubtask.id,
+              issueUrl: buildIssueBrowseUrl(createdSubtask),
+              accountId: member?.user?.accountId || null,
+              displayName,
+              specialty: member?.specialty || null,
+              specialtyName: member?.specialtyName || member?.specialty || 'Specialist',
+              agency: member?.agency || null,
+              toolsToBring: Array.isArray(member?.toolsToBring) ? member.toolsToBring : []
+            });
+          } else {
+            subtaskWarnings.push(`Could not create Jira subtask for ${displayName}: Jira did not return a subtask key.`);
+          }
+        } catch (subErr) {
+          subtaskWarnings.push(`Could not create Jira subtask for ${displayName}: ${subErr?.message || subErr}`);
+        }
+      }
+    }
+  }
+
+  // 10. Persist Completed Dispatch Record into KVS
   const completedRecord = {
     status: 'DISPATCHED',
     issueKey: createdIssue.key,
@@ -679,7 +939,9 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     dispatchedAt,
     dispatchedBy: authenticatedCaller,
     coordinates: resolvedLocation,
-    ...(assignedCrew ? { assignedCrew } : {})
+    ...(assignedCrew ? { assignedCrew } : {}),
+    ...(specialistSubtasks.length > 0 ? { specialistSubtasks } : {}),
+    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {})
   };
 
   try {
@@ -700,6 +962,9 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       operationId,
       dispatchedAt,
       coordinates: resolvedLocation,
+      ...(assignedCrew ? { assignedCrew } : {}),
+      ...(specialistSubtasks.length > 0 ? { specialistSubtasks } : {}),
+      ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {}),
       kvsSyncWarning: `Ticket ${createdIssue.key} created in Jira, but KVS record update failed: ${storageErr.message}. Ticket is preserved and searchable via operationId ${operationId}.`
     };
   }
@@ -715,6 +980,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     operationId,
     dispatchedAt,
     coordinates: resolvedLocation,
-    ...(assignedCrew ? { assignedCrew } : {})
+    ...(assignedCrew ? { assignedCrew } : {}),
+    ...(specialistSubtasks.length > 0 ? { specialistSubtasks } : {}),
+    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {})
   };
 }
