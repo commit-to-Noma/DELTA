@@ -256,6 +256,9 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
   };
 
   const allRecords = kvsRecords;
+  const isDebugMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('deltaDebug') === '1';
 
   return (
     <div className="space-y-6 font-sans">
@@ -266,7 +269,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
           <div className="font-bold text-storm-100 uppercase tracking-wider flex items-center gap-2">
             <span>APPEND-ONLY APPLICATION KVS RECORD</span>
             <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">
-              WORKSTREAM 4 OPERATIONAL
+              FORGE KVS AUDIT RECORD
             </span>
           </div>
           <p className="text-storm-300 font-sans">
@@ -278,52 +281,54 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
         </div>
       </div>
 
-      {/* Phase 0.7.2 Smoke Test Controls Banner */}
-      <div className="bg-onyx-900 border border-safety-border/60 p-4 rounded shadow-tactical font-mono text-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
-            <span className="font-bold text-storm-100 uppercase">
-              PHASE 0.7.2 KVS PERSISTENCE BENCHMARK
-            </span>
+      {/* Debug-only KVS Persistence Benchmark Controls (?deltaDebug=1) */}
+      {isDebugMode && (
+        <div className="bg-onyx-900 border border-safety-border/60 p-4 rounded shadow-tactical font-mono text-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
+              <span className="font-bold text-storm-100 uppercase">
+                KVS PERSISTENCE BENCHMARK (DEBUG)
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={fetchKvsRecords}
+                disabled={isLoading}
+                className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
+              </button>
+
+              <button
+                id="btn-execute-kvs-smoke-test"
+                onClick={handleExecuteSmokeTestWrite}
+                disabled={writeStatus.type === 'loading'}
+                className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchKvsRecords}
-              disabled={isLoading}
-              className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
-            </button>
+          {writeStatus.type === 'success' && (
+            <div className="p-2.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <span>{writeStatus.message}</span>
+            </div>
+          )}
 
-            <button
-              id="btn-execute-kvs-smoke-test"
-              onClick={handleExecuteSmokeTestWrite}
-              disabled={writeStatus.type === 'loading'}
-              className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
-            </button>
-          </div>
+          {writeStatus.type === 'error' && (
+            <div className="p-2.5 rounded bg-red-950/80 border border-red-800 text-red-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+              <span>{writeStatus.message}</span>
+            </div>
+          )}
         </div>
-
-        {writeStatus.type === 'success' && (
-          <div className="p-2.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span>{writeStatus.message}</span>
-          </div>
-        )}
-
-        {writeStatus.type === 'error' && (
-          <div className="p-2.5 rounded bg-red-950/80 border border-red-800 text-red-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
-            <span>{writeStatus.message}</span>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Audit Record Table */}
       <div className="bg-onyx-900 rounded border border-onyx-800 overflow-hidden shadow-tactical">
@@ -336,6 +341,14 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              onClick={fetchKvsRecords}
+              disabled={isLoading}
+              className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
+            </button>
             <button
               onClick={onNavigateToTickets}
               className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1.5 transition-colors"

@@ -103,10 +103,14 @@ export const FloodSimulationView: React.FC = () => {
 
   useEffect(() => {
     const handleOpenImport = () => {
+      (window as any).__deltaOpenCatchmentImport = false;
       customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       customPresetInputRef.current?.focus();
       customPresetInputRef.current?.click();
     };
+    if ((window as any).__deltaOpenCatchmentImport) {
+      handleOpenImport();
+    }
     window.addEventListener('delta:open-custom-catchment-import', handleOpenImport);
     return () => window.removeEventListener('delta:open-custom-catchment-import', handleOpenImport);
   }, []);

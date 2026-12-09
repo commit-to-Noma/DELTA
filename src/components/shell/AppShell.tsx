@@ -118,10 +118,11 @@ const CatchmentSwitcher: React.FC = () => {
                   className="w-full text-left px-3 py-2.5 text-sm text-storm-300 hover:bg-onyx-850 hover:text-storm-100 transition-colors duration-150 ease-in-out flex items-center gap-2"
                   onClick={() => {
                     setIsOpen(false);
+                    (window as any).__deltaOpenCatchmentImport = true;
                     setActiveStage('simulation');
                     window.setTimeout(() => {
                       window.dispatchEvent(new CustomEvent('delta:open-custom-catchment-import'));
-                    }, 50);
+                    }, 80);
                   }}
                 >
                   <MapPin className="w-4 h-4 flex-shrink-0" />
