@@ -8,8 +8,8 @@ export const ProblemSolutionSection: React.FC = () => {
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-storm-200 tracking-widest uppercase mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-storm-300" />
+            <div className="flex items-center gap-2 text-xs font-mono text-safety-orange tracking-widest uppercase mb-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
               <span>01 // THE MUNICIPAL REALITY</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-storm-50 tracking-tight">
@@ -73,42 +73,42 @@ export const ProblemSolutionSection: React.FC = () => {
           </div>
 
           {/* Column 2: The DELTA Architecture (Causal Engine) */}
-          <div className="bg-onyx-900/90 rounded border border-onyx-700 p-6 sm:p-8 relative overflow-hidden shadow-tactical">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-hydro-500" />
+          <div className="bg-onyx-900/90 rounded border border-safety-border p-6 sm:p-8 relative overflow-hidden shadow-tactical">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-safety-orange" />
             
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-8 h-8 rounded bg-onyx-950 border border-onyx-700 flex items-center justify-center text-storm-100 font-mono text-xs font-bold">
+              <div className="w-8 h-8 rounded bg-safety-muted border border-safety-orange/40 flex items-center justify-center text-safety-orange font-mono text-xs font-bold">
                 Δ
               </div>
               <div>
                 <h3 className="font-display font-bold text-lg text-storm-50">
                   The DELTA Paradigm: Causal Simulation
                 </h3>
-                <span className="font-mono text-xs text-storm-200">TESTED AGAINST THE IDENTICAL STORM</span>
+                <span className="font-mono text-xs text-safety-orange">TESTED AGAINST THE IDENTICAL STORM</span>
               </div>
             </div>
 
             <ul className="space-y-4 font-sans text-sm text-storm-200">
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-4 h-4 text-hydro-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, and Culvert Jetting under an identical 30-minute peak-storm screening window.
+                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, and Culvert Jetting against the same storm in ~2–3 seconds.
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-4 h-4 text-hydro-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-safety-orange flex-shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-storm-100">Live Replanning &amp; Auto-Placement:</strong> Toggle blocked drains or run deterministic Auto-Suggest Placement and recompute terrain depths immediately.
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-4 h-4 text-hydro-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Rovo Accountable Briefings:</strong> Atlassian Rovo explains trade-offs and runs 10-minute what-if screening bursts grounded in Forge KVS and best-effort Teamwork Graph / Jira context.
+                  <strong className="text-storm-100">Rovo Accountable Briefings:</strong> Atlassian Rovo explains trade-offs and runs 10-minute what-if screening bursts grounded in live KVS &amp; Teamwork Graph data.
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <CheckCircle2 className="w-4 h-4 text-hydro-500 flex-shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-storm-100">Governed Jira Dispatch &amp; Workflow Gate:</strong> Human Incident Commander approves, records a SHA-256 verified decision in Forge KVS, dispatches crewed Jira work orders with optional Confluence audit, and enforces Jira&apos;s Done workflow gate.
                 </div>
@@ -117,7 +117,7 @@ export const ProblemSolutionSection: React.FC = () => {
 
             <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>RESULT:</span>
-              <span className="text-storm-100 font-semibold uppercase">Modeled Screening; Field Access Unverified</span>
+              <span className="text-emerald-400 font-semibold uppercase">Modeled Screening; Field Access Unverified</span>
             </div>
           </div>
         </div>
