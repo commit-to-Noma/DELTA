@@ -50,6 +50,7 @@ modules:
           - get-simulation-status
           - evaluate-interventions
           - get-decision-record
+          - simulate-what-if
           - list-decision-records
           - query-teamwork-graph
           - query-facility-dependencies
@@ -142,7 +143,7 @@ modules:
       name: Simulate What-If Scenario
       function: rovo-action-handler
       actionVerb: GET
-      description: Runs the real 2D diffusive-wave hydraulic solver with user-supplied rainfall scale and culvert blockage percentage to answer physics-based "what-if" questions.
+      description: Runs a 10-minute 2D diffusive-wave screening burst with user-supplied rainfall scale and culvert blockage. It does not certify hospital, route, or vehicle access.
       inputs:
         rainfallScale:
           title: Rainfall Scale Factor

@@ -6,56 +6,62 @@ export const TechStackSection: React.FC = () => {
     {
       name: 'Atlassian Forge',
       role: 'Serverless Platform & UI Runtime',
+      badge: 'ATLASSIAN NATIVE',
       icon: Layers,
       accent: 'border-blue-500/40 text-blue-400 bg-blue-950/20',
-      what: 'Executes secure serverless resolvers and isolated UI Kit / Custom UI components directly inside the customer’s Atlassian tenant.',
-      why: 'Guarantees municipal security compliance, zero unauthorized data egress, and seamless single-sign-on integration.',
+      what: 'Runs Node.js 22 resolvers, Forge KVS storage, and Custom UI modules directly inside the customer’s Atlassian tenant.',
+      why: 'Keeps simulation telemetry inside your Atlassian tenant with native Jira SSO and project-scoped permissions.',
     },
     {
       name: 'Atlassian Rovo',
-      role: 'Contextual AI Agent & Tools (rovo:agent)',
+      role: 'Contextual AI Agent & MCP (8 Tools)',
+      badge: 'ATLASSIAN NATIVE',
       icon: Sparkles,
       accent: 'border-purple-500/40 text-purple-400 bg-purple-950/20',
-      what: 'Translates high-dimensional hydraulic simulation grids into clear, plain-language tactical trade-off briefs.',
-      why: 'Enables commanders to understand why an intervention was recommended in seconds without reading raw sensor rasters.',
+      what: 'Exposes 8 read-only tools grounded in Forge KVS to explain intervention trade-offs and run 10-minute what-if bursts.',
+      why: 'Translates hydraulic rasters into clear commander briefings without autonomous write access.',
     },
     {
       name: 'Teamwork Graph (TWG)',
       role: 'Organizational & Asset Context Mapping',
+      badge: 'ATLASSIAN NATIVE',
       icon: Network,
       accent: 'border-amber-500/40 text-amber-400 bg-amber-950/20',
-      what: 'Traverses organizational nodes connecting municipal facilities, pump stations, maintenance contractors, and on-call teams.',
-      why: 'Eliminates phone trees during a storm by automatically identifying the verified owner of a blocked drainage culvert.',
+      what: 'Connects live Jira issues with drainage nodes, pump stations, and hospital facilities across the active catchment.',
+      why: 'Eliminates manual lookups by surfacing facility dependencies and active dispatches in context.',
     },
     {
-      name: 'Jira Service Management',
-      role: 'Field Dispatch & Operational Execution',
+      name: 'Jira & Confluence Governance',
+      role: 'Crewed Dispatch, Gate & Audit',
+      badge: 'ATLASSIAN NATIVE',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-      what: 'Uses append-only, application-level KVS records with SHA-256 scenario integrity — not a cryptographic ledger — and creates field dispatch tickets assigned to utility crews with geolocated coordinates.',
-      why: 'Ensures simulations generate real, trackable field work with SLA timers and escalation paths, not ephemeral dashboards.',
+      what: 'Binds SHA-256 verified KVS decisions to Jira work orders, enforces the Done workflow gate, and publishes opt-in Confluence audits.',
+      why: 'Turns simulation results into tracked, auditable field execution with SLA accountability.',
     },
     {
       name: 'Deterministic Hydrology Engine',
-      role: 'Mass-Conserving Water Simulation',
+      role: '2D Diffusive-Wave Overland Solver',
+      badge: 'DETERMINISTIC CORE',
       icon: Binary,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
-      what: 'A calibrated 2D overland flow solver maintaining strict mass-conservation (water in = water retained + water discharged).',
-      why: 'A physics engine cannot hallucinate. Testing against the same storm yields fair, reproducible, and verifiable results.',
+      what: 'Executes a mass-conserving 2D overland flow solver on 64×64 USGS 3DEP and custom catchment grids.',
+      why: 'Deterministic physics-based computation yields reproducible, mass-balanced comparisons across identical storms.',
     },
     {
       name: 'Modern Web & Canvas Stack',
       role: 'Topographic Visualization & UI Shell',
+      badge: 'GEOSPATIAL UI',
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
-      what: 'React, TypeScript, Tailwind CSS, and high-performance HTML5 Canvas rendering elevation contours and hydraulic vectors.',
-      why: 'Sub-millisecond frame rendering and strict type safety across complex geospatial data structures.',
+      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, and the Before/After Swipe Slider.',
+      why: 'Combines interactive Canvas-based terrain visualization with strict TypeScript type safety.',
     },
   ];
 
   return (
-    <section id="technologies" className="py-20 bg-onyx-950 border-b border-onyx-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="technologies" className="scroll-mt-16 py-20 bg-onyx-950 border-b border-onyx-800/80">
+      <div data-reveal className="delta-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16">
           <div>
@@ -67,7 +73,7 @@ export const TechStackSection: React.FC = () => {
               Technologies & Architectural Rationale
             </h2>
           </div>
-          <p className="text-sm font-mono text-storm-400 mt-4 md:mt-0 max-w-md">
+          <p className="text-sm font-mono text-storm-300 mt-4 md:mt-0 max-w-md">
             Purpose-built integrations leveraging the full power of the Atlassian Forge ecosystem.
           </p>
         </div>
@@ -79,7 +85,7 @@ export const TechStackSection: React.FC = () => {
             return (
               <div
                 key={idx}
-                className="bg-onyx-900 rounded border border-onyx-800 p-6 flex flex-col justify-between shadow-tactical hover:border-onyx-700 transition-colors"
+                className="bg-onyx-900 rounded border border-onyx-800 p-6 flex flex-col justify-between shadow-tactical hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200"
               >
                 <div>
                   <div className="flex items-center gap-3 mb-4">
@@ -90,7 +96,7 @@ export const TechStackSection: React.FC = () => {
                       <h3 className="font-display font-bold text-base text-storm-100">
                         {tech.name}
                       </h3>
-                      <span className="font-mono text-[10px] text-storm-400 block">
+                      <span className="font-mono text-[10px] text-storm-300 block">
                         {tech.role}
                       </span>
                     </div>
@@ -98,7 +104,7 @@ export const TechStackSection: React.FC = () => {
 
                   <div className="space-y-3 text-xs leading-relaxed font-sans">
                     <div>
-                      <span className="font-mono text-[10px] text-storm-400 block uppercase mb-0.5">
+                      <span className="font-mono text-[10px] text-storm-300 block uppercase mb-0.5">
                         WHAT IT DOES
                       </span>
                       <p className="text-storm-200">{tech.what}</p>
@@ -113,8 +119,8 @@ export const TechStackSection: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-500">
-                  <span>ATLASSIAN NATIVE</span>
+                <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-300">
+                  <span>{tech.badge}</span>
                   <span className="text-emerald-400">VERIFIED SPEC</span>
                 </div>
               </div>

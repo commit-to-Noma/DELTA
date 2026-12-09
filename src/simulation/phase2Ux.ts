@@ -106,6 +106,35 @@ export function issuePanelState(input: {
   return input.linkedDecision ? 'linked' : 'unlinked';
 }
 
+export function simulationMatchesEvaluation(
+  run: { scenarioHash?: string | null; activeDisruptionIds?: unknown } | null | undefined,
+  evaluation: {
+    scenarioHash?: string | null;
+    canonicalScenario?: { activeDisruptionIds?: unknown } | null;
+  } | null | undefined
+): boolean {
+  const runDisruptions = run?.activeDisruptionIds;
+  const evaluationDisruptions = evaluation?.canonicalScenario?.activeDisruptionIds;
+  if (
+    !run?.scenarioHash ||
+    !evaluation?.scenarioHash ||
+    run.scenarioHash !== evaluation.scenarioHash ||
+    !Array.isArray(runDisruptions) ||
+    !Array.isArray(evaluationDisruptions) ||
+    !runDisruptions.every((id) => typeof id === 'string') ||
+    !evaluationDisruptions.every((id) => typeof id === 'string')
+  ) return false;
+
+  const sortIds = (ids: string[]) => [...ids].sort();
+  return JSON.stringify(sortIds(runDisruptions)) === JSON.stringify(sortIds(evaluationDisruptions));
+}
+
+export function formatPeakDepthDeltaCm(value: number): string {
+  const cm = Math.abs(value) * 100;
+  if (cm < 0.05) return '0.0 cm';
+  return `${value > 0 ? '−' : '+'}${cm.toFixed(1)} cm`;
+}
+
 export interface PanelDecisionSummary {
   decisionId: string;
   planName: string;

@@ -41,7 +41,7 @@
     },
     {
       "name": "simulate-what-if",
-      "description": "Executes a deterministic 2D diffusive-wave hydraulic simulation with user-specified rainfall scaling and culvert blockage parameters.",
+      "description": "Executes a deterministic 10-minute 2D diffusive-wave screening burst with user-specified rainfall scaling and Brookline culvert blockage. It does not certify hospital, route, or vehicle access.",
       "parameters": {
         "type": "object",
         "properties": {

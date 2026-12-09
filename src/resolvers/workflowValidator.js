@@ -11,6 +11,7 @@
 import { getDecisionForIssue } from './decisionStorage.js';
 import { projectKeyFromIssueKey, resolveTrustedProject } from './projectContext.js';
 import { parseWorkflowValidatorConfig } from './governanceSettings.js';
+import { verifyCanonicalScenarioHash } from './simulationValidation.js';
 
 export const GATE_ERROR_MESSAGES = {
   CONFIGURATION_REQUIRED: 'DELTA Gate Blocked: This workflow validator has not been configured. A Jira administrator must configure an approver role and strictness policy.',
@@ -25,7 +26,9 @@ export const GATE_ERROR_MESSAGES = {
   PROJECT_MISMATCH: (issueKey, decisionProject, trustedProject) =>
     `DELTA Gate Blocked: Decision Record for ${issueKey} is bound to project '${decisionProject || trustedProject}', which does not match the trusted Forge project '${trustedProject || decisionProject}' for this issue.`,
   PROJECT_SCOPE_UNRESOLVED: (issueKey, targetProject) =>
-    `DELTA Gate Blocked: Could not resolve the Jira project for ${issueKey}; this validator is scoped to project '${targetProject}'.`
+    `DELTA Gate Blocked: Could not resolve the Jira project for ${issueKey}; this validator is scoped to project '${targetProject}'.`,
+  SCENARIO_HASH_MISMATCH: (issueKey) =>
+    `DELTA Gate Blocked: Decision Record for ${issueKey} failed SHA-256 scenario integrity verification (integrity mismatch).`
 };
 
 /**
@@ -86,6 +89,14 @@ export async function validateTransition(event, storageOverride = null, context 
   }
   if (decision.linkedIssueKey && decision.linkedIssueKey !== issueKey) {
     return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, projectKeyFromIssueKey(decision.linkedIssueKey), issueProject) };
+  }
+
+  // Enforce SHA-256 canonical scenario integrity when canonicalScenario is present
+  if (decision.canonicalScenario && !verifyCanonicalScenarioHash(decision)) {
+    return {
+      result: false,
+      errorMessage: GATE_ERROR_MESSAGES.SCENARIO_HASH_MISMATCH(issueKey)
+    };
   }
 
   // Verify decision record approval status

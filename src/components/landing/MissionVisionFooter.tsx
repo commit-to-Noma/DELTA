@@ -1,6 +1,6 @@
 import React from 'react';
 import { DeltaLogo } from '../common/DeltaLogo';
-import { ArrowRight, MapPin, Award, Compass, HeartHandshake } from 'lucide-react';
+import { ArrowRight, MapPin, Compass, HeartHandshake } from 'lucide-react';
 
 interface MissionVisionFooterProps {
   onEnterApp: () => void;
@@ -9,66 +9,53 @@ interface MissionVisionFooterProps {
 export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnterApp }) => {
   return (
     <footer className="bg-onyx-950 border-t border-onyx-800 text-storm-300">
-      {/* Mission & Vision Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center pb-16 border-b border-onyx-800">
-          <div className="lg:col-span-7 space-y-4">
+      {/* Closing CTA Band */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="bg-onyx-900/90 rounded border border-onyx-800 p-8 sm:p-10 shadow-tactical flex flex-col lg:flex-row lg:items-center justify-between gap-8 mb-10">
+          <div className="space-y-4 max-w-2xl">
             <div className="flex items-center gap-2 text-xs font-mono text-safety-orange tracking-widest uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
-              <span>MISSION & VISION</span>
+              <span>OPERATIONAL READINESS</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-display font-bold text-storm-50 tracking-tight">
-              Transforming Urban Flood Response into an Accountable Science
+            <h2 className="text-2xl sm:text-3xl font-display font-bold text-storm-50 tracking-tight">
+              Built for Municipal EOCs, Water Authorities, and Medical Campuses
             </h2>
-            <p className="text-base text-storm-300 font-sans leading-relaxed">
-              Our mission is to replace instinct-based emergency guessing with causal simulation and explainable AI. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. No municipal responder should ever have to wonder if their intervention worsened a neighboring hospital route.
+            <p className="text-sm text-storm-300 font-sans leading-relaxed">
+              Replace emergency guesswork with deterministic hydraulic comparison, accountable Rovo briefings, and governed Jira execution—all inside your Atlassian tenant.
             </p>
-            <div className="pt-2 flex flex-wrap gap-4 font-mono text-xs text-storm-400">
-              <div className="flex items-center gap-1.5 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">
+            <div className="pt-1 flex flex-wrap gap-3 font-mono text-xs text-storm-300">
+              <div className="flex items-center gap-1.5 bg-onyx-950 px-3 py-1.5 rounded border border-onyx-800">
                 <MapPin className="w-3.5 h-3.5 text-safety-orange" />
                 <span>Municipal Emergency Ops</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">
+              <div className="flex items-center gap-1.5 bg-onyx-950 px-3 py-1.5 rounded border border-onyx-800">
                 <Compass className="w-3.5 h-3.5 text-hydro-500" />
-                <span>Utility & Water Authorities</span>
+                <span>Water Authorities</span>
               </div>
-              <div className="flex items-center gap-1.5 bg-onyx-900 px-3 py-1.5 rounded border border-onyx-800">
+              <div className="flex items-center gap-1.5 bg-onyx-950 px-3 py-1.5 rounded border border-onyx-800">
                 <HeartHandshake className="w-3.5 h-3.5 text-purple-400" />
-                <span>Port & Medical Campuses</span>
+                <span>Medical Campuses</span>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 bg-onyx-900 p-6 rounded border border-onyx-800 shadow-tactical space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-xs font-mono text-storm-400">
-              <span className="flex items-center gap-2 text-safety-orange font-bold">
-                <Award className="w-4 h-4" />
-                <span>CODEGEIST 2026 CANDIDATE</span>
-              </span>
-              <span>SPECIALIZED INDUSTRIES</span>
-            </div>
-            <p className="text-xs text-storm-300 font-sans leading-relaxed">
-              DELTA is engineered specifically for Codegeist 2026, satisfying all five evaluation pillars: Technological Implementation, Design, Potential Impact, Innovation, and Presentation.
-            </p>
+          <div className="flex-shrink-0">
             <button
               onClick={onEnterApp}
-              className="w-full flex items-center justify-center gap-2 bg-safety-orange hover:bg-safety-hover text-white text-xs font-mono font-semibold py-3 px-4 rounded shadow-tactical transition-colors"
+              className="w-full lg:w-auto flex items-center justify-center gap-3 bg-safety-orange hover:bg-safety-hover text-white text-sm font-mono font-semibold py-3.5 px-6 rounded shadow-safety transition-all border border-safety-dark group"
             >
-              <span>OPEN DELTA APPLICATION SHELL</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Open Command Center</span>
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </button>
           </div>
         </div>
 
-        {/* Tactical Sub-footer */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-500">
+        {/* Single-line Footer */}
+        <div className="pt-6 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-300">
           <DeltaLogo size="sm" />
-          <div className="flex items-center gap-4">
-            <span>DELTA: Decision Engine for Local Terrain & Action</span>
-            <span>•</span>
-            <span>Simulate. Evaluate. Decide.</span>
+          <div className="text-center sm:text-right">
+            DELTA · Decision Engine for Local Terrain &amp; Action · Simulate. Decide. Dispatch.
           </div>
-          <div>FORGE RUNTIME SPECIFICATION v0.1.0</div>
         </div>
       </div>
     </footer>

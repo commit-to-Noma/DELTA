@@ -220,6 +220,9 @@ describe('Sprint C - Crew Roster Functionality', () => {
       // Should recommend HYDRO_JETTING specialist with lowest workload
       const jettingSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'HYDRO_JETTING');
       expect(jettingSpecialist?.user.accountId).toBe('user5'); // Eve has the lowest workload (1) among HYDRO_JETTING specialists
+      expect(jettingSpecialist?.specialtyName).toBe('Culvert Jet-Truck Operators');
+      expect(jettingSpecialist?.roleBrief).toContain('Vactor');
+      expect(jettingSpecialist?.toolsToBring).toContain('High-pressure Vactor hydro-jetting truck');
     });
 
     it('should generate shortage warnings when no on-duty specialists exist', () => {
@@ -251,7 +254,6 @@ describe('Sprint C - Crew Roster Functionality', () => {
       ];
       
       const mockSearchResults = {
-        total: 3,
         issues: [
           { key: 'JSM-1', fields: { assignee: { accountId: 'user1' } } },
           { key: 'JSM-2', fields: { assignee: { accountId: 'user1' } } },
@@ -261,8 +263,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       mockJiraApi.requestJira
         .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 2 }) })
-        .mockResolvedValueOnce({ json: () => Promise.resolve({ total: 1 }) });
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockSearchResults) });
       
       const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
       
@@ -272,6 +273,30 @@ describe('Sprint C - Crew Roster Functionality', () => {
       expect(result.data[0].openTicketCount).toBe(2);
       expect(result.data[1].accountId).toBe('user2');
       expect(result.data[1].openTicketCount).toBe(1);
+    });
+
+    it('should filter out bot/app accounts and deduplicate accountIds', async () => {
+      const mockUsers = [
+        { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
+        { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
+        { accountId: 'bot-1', accountType: 'app', displayName: 'DELTA Hydraulic Advisor' },
+        { accountId: 'bot-2', accountType: 'atlassian', displayName: 'config-fy26-bot' },
+        { accountId: 'bot-3', accountType: 'atlassian', displayName: 'OneAtlassian Bitbucket' },
+        { accountId: 'bot-4', accountType: 'atlassian', displayName: 'OneAtlassian Bitbucket0' },
+        { accountId: 'bot-5', accountType: 'atlassian', displayName: 'field-demo-bot' },
+        { accountId: 'user1', accountType: 'atlassian', displayName: 'Alice Johnson' },
+        { accountId: 'user2', displayName: 'Bob Smith' }
+      ];
+
+      mockJiraApi.requestJira
+        .mockResolvedValueOnce({ json: () => Promise.resolve(mockUsers) })
+        .mockResolvedValueOnce({ json: () => Promise.resolve({ issues: [] }) });
+
+      const result = await getAssignableUsersWithWorkload('TEST_PROJECT', { accountId: 'test-user' });
+
+      expect(result.success).toBe(true);
+      expect(result.data).toHaveLength(2);
+      expect(result.data.map((u: any) => u.accountId)).toEqual(['user1', 'user2']);
     });
 
     it('should surface API errors when assignable users and myself fallback both fail', async () => {

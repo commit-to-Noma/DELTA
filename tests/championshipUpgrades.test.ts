@@ -9,6 +9,8 @@ import { validateGovernanceSettings, getGovernanceSettings, saveGovernanceSettin
 import { fetchRelatedContext, fetchTeamworkGraphContext } from '../src/resolvers/teamworkGraph.js';
 // @ts-ignore
 import { __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
+// @ts-ignore
+import { saveSimulationRun } from '../src/resolvers/index.js';
 import { createHydraulicConfigFromCatchmentTestHelper } from './helpers/customConfigHelper';
 // @ts-ignore
 import { executeCustomSandboxAsync } from '../src/simulation/customSandbox';
@@ -77,6 +79,35 @@ describe('Upgrade 2: proactive trigger', () => {
     expect((await handleIssueCreatedTrigger(ev, { customJiraClient: client, simulationStatus: { status: 'NO_RUN' } })).status).toBe('ALREADY_COMMENTED');
     expect(calls).toBe(1);
     expect((await handleIssueCreatedTrigger({ issue: { key: 'PLAT-43', fields: { summary: 'New laptop' } } }, { customJiraClient: client })).status).toBe('IGNORED_NOT_FLOOD');
+  });
+  it('reads project-scoped simulation snapshot for PLAT-* issues instead of legacy global key', async () => {
+    __resetInMemoryStore();
+    await saveSimulationRun({
+      stormId: '50-year',
+      sector: 'Boston Longwood Medical Area (EPSG:26986)',
+      elapsedSimulationSeconds: 150,
+      totalWaterVolumeM3: 16000,
+      totalDrainedM3: 4000,
+      currentStorageM3: 12000,
+      maxWaterDepthM: 0.42,
+      impassableRoadsCount: 2,
+      atRiskFacilities: []
+    }, null, { accountId: 'acc-plat', extension: { project: { key: 'PLAT' } } }, 'PLAT');
+
+    let postedBody: any = null;
+    const client = {
+      requestJira: async (_url: string, opts: any) => {
+        postedBody = JSON.parse(opts.body);
+        return {};
+      }
+    };
+    const res = await handleIssueCreatedTrigger(
+      { issue: { key: 'PLAT-44', fields: { summary: 'Flood at culvert' } } },
+      { customJiraClient: client }
+    );
+    expect(res.status).toBe('COMMENTED');
+    expect(JSON.stringify(postedBody)).toContain('12,000 m³');
+    expect(JSON.stringify(postedBody)).toContain('0.42 m');
   });
 });
 

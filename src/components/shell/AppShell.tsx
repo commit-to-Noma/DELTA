@@ -48,7 +48,7 @@ const PRIMARY_STAGES: {
 ];
 
 const CatchmentSwitcher: React.FC = () => {
-  const { activeCatchmentId, setActiveCatchmentId } = useIncidentWorkspace();
+  const { activeCatchmentId, setActiveCatchmentId, setActiveStage } = useIncidentWorkspace();
   const [isOpen, setIsOpen] = useState(false);
 
   const catchmentOptions = [
@@ -82,7 +82,7 @@ const CatchmentSwitcher: React.FC = () => {
         aria-label={`Active district: ${activeOption.name}. Change district`}
         title="Each municipal EOC configures its own district—Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid."
       >
-        <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-storm-400" />
+        <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-storm-300" />
         <span className="text-storm-100 font-semibold truncate">
           {activeOption.shortName}
         </span>
@@ -109,7 +109,7 @@ const CatchmentSwitcher: React.FC = () => {
                   }`}
                 >
                   <div className="font-medium">{option.shortName}</div>
-                  <div className="text-xs text-storm-400 mt-0.5">{option.description}</div>
+                  <div className="text-xs text-storm-300 mt-0.5">{option.description}</div>
                 </button>
               ))}
               <div className="border-t border-onyx-800 mt-1 pt-1">
@@ -117,8 +117,12 @@ const CatchmentSwitcher: React.FC = () => {
                   type="button"
                   className="w-full text-left px-3 py-2.5 text-sm text-storm-300 hover:bg-onyx-850 hover:text-storm-100 transition-colors duration-150 ease-in-out flex items-center gap-2"
                   onClick={() => {
-                    // TODO: Implement custom catchment import
                     setIsOpen(false);
+                    (window as any).__deltaOpenCatchmentImport = true;
+                    setActiveStage('simulation');
+                    window.setTimeout(() => {
+                      window.dispatchEvent(new CustomEvent('delta:open-custom-catchment-import'));
+                    }, 80);
                   }}
                 >
                   <MapPin className="w-4 h-4 flex-shrink-0" />
@@ -178,7 +182,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-1.5 rounded-lg text-storm-400 hover:text-storm-100 hover:bg-onyx-800 transition-all duration-200 shadow-sm hover:shadow-md"
+            className="md:hidden p-1.5 rounded-lg text-storm-300 hover:text-storm-100 hover:bg-onyx-800 transition-all duration-200 shadow-sm hover:shadow-md"
             aria-label="Toggle workspace navigation"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -230,14 +234,14 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
         >
           <div className="p-3 border-b border-onyx-800 flex items-center justify-between">
             {!sidebarCollapsed && (
-              <span className="font-sans text-[10px] text-storm-400 tracking-widest uppercase">
+              <span className="font-sans text-[10px] text-storm-300 tracking-widest uppercase">
                 Operational Workflow
               </span>
             )}
             <button
               type="button"
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="p-1 rounded-lg hover:bg-onyx-800 text-storm-400 hover:text-storm-200 transition-all duration-200 mx-auto shadow-sm hover:shadow-md"
+              className="p-1 rounded-lg hover:bg-onyx-800 text-storm-300 hover:text-storm-200 transition-all duration-200 mx-auto shadow-sm hover:shadow-md"
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -257,7 +261,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   className={`w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-left transition-all duration-200 relative group ${
                     isActive
                       ? 'bg-onyx-800 text-white border border-onyx-700 shadow-inner'
-                      : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850/60 border border-transparent hover:border-onyx-750'
+                      : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850/60 border border-transparent hover:border-onyx-750'
                   }`}
                   title={sidebarCollapsed ? `${item.code} ${item.label}` : undefined}
                 >
@@ -266,7 +270,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   )}
                   <Icon
                     className={`w-4 h-4 flex-shrink-0 ${
-                      isActive ? 'text-safety-orange' : 'text-storm-400'
+                      isActive ? 'text-safety-orange' : 'text-storm-300'
                     }`}
                   />
                   {!sidebarCollapsed && (
@@ -281,7 +285,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                           </span>
                         )}
                       </div>
-                      <span className="font-sans text-[9px] text-storm-500 mt-1">
+                      <span className="font-sans text-[9px] text-storm-200 mt-1">
                         STEP {item.code}
                       </span>
                     </div>
@@ -293,7 +297,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             {/* Contextual Integration Section */}
             <div className="pt-3 mt-3 border-t border-onyx-800">
               {!sidebarCollapsed && (
-                <div className="px-2.5 pb-1.5 font-sans text-[9px] text-storm-500 uppercase tracking-widest">
+                <div className="px-2.5 pb-1.5 font-sans text-[9px] text-storm-200 uppercase tracking-widest">
                   Contextual Integration
                 </div>
               )}
@@ -303,13 +307,13 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                 className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-all duration-200 relative group ${
                   activeStage === 'issue-panel'
                     ? 'bg-onyx-800 text-white border border-onyx-700 shadow-inner'
-                    : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850/60 border border-transparent hover:border-onyx-750'
+                    : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850/60 border border-transparent hover:border-onyx-750'
                 }`}
                 title="Jira Issue Panel"
               >
                 <LayoutList
                   className={`w-4 h-4 flex-shrink-0 ${
-                    activeStage === 'issue-panel' ? 'text-safety-orange' : 'text-storm-400'
+                    activeStage === 'issue-panel' ? 'text-safety-orange' : 'text-storm-300'
                   }`}
                 />
                 {!sidebarCollapsed && (
@@ -322,12 +326,12 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           {/* Bottom Lockout Guardrail */}
           <div className="p-3 border-t border-onyx-800 bg-onyx-950/60 backdrop-blur-sm">
             {!sidebarCollapsed ? (
-              <div className="text-[10px] font-sans text-storm-400 space-y-1">
+              <div className="text-[10px] font-sans text-storm-300 space-y-1">
                 <div className="flex items-center gap-1.5 text-red-300 font-semibold">
                   <Lock className="w-3 h-3 text-red-400" />
                   <span>HUMAN-APPROVED DISPATCH</span>
                 </div>
-                <div className="text-storm-500">Jira Work Orders · Workflow Gate</div>
+                <div className="text-storm-200">Jira Work Orders · Workflow Gate</div>
               </div>
             ) : (
               <div className="flex justify-center" title="Human-approved Jira dispatch">
@@ -344,7 +348,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             <div className="relative w-64 bg-onyx-900 border-r border-onyx-800 flex flex-col h-full z-10 p-4">
               <div className="flex items-center justify-between mb-5">
                 <DeltaLogo size="sm" />
-                <button type="button" onClick={() => setMobileMenuOpen(false)} className="text-storm-400">
+                <button type="button" onClick={() => setMobileMenuOpen(false)} className="text-storm-300">
                   <X className="w-5 h-5" />
                 </button>
               </div>
@@ -363,10 +367,10 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                         isActive
                           ? 'bg-onyx-800 text-white border-l-2 border-safety-orange shadow-inner'
-                          : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850/60'
+                          : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850/60'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 ${isActive ? 'text-safety-orange' : 'text-storm-400'}`} />
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-safety-orange' : 'text-storm-300'}`} />
                       <span>{item.code}. {item.shortLabel}</span>
                     </button>
                   );
@@ -380,10 +384,10 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium border-t border-onyx-800 mt-2 pt-3 transition-all duration-200 ${
                     activeStage === 'issue-panel'
                       ? 'bg-onyx-800 text-white border-l-2 border-safety-orange shadow-inner'
-                      : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850/60'
+                      : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850/60'
                   }`}
                 >
-                  <LayoutList className="w-4 h-4 text-storm-400" />
+                  <LayoutList className="w-4 h-4 text-storm-300" />
                   <span>Jira Issue Panel</span>
                 </button>
               </nav>
@@ -396,7 +400,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
           {/* Current stage label only — navigation lives solely in the sidebar (deduped) */}
           <div className="px-4 py-2 border-b border-onyx-850 bg-onyx-900/50 flex items-center justify-between gap-2 text-[11px] font-sans flex-shrink-0 backdrop-blur-sm">
             <span className="uppercase text-storm-200 font-bold tracking-wider">{currentStageInfo.label}</span>
-            <span className="text-storm-500 hidden sm:inline text-[10px]">Use the sidebar to move between steps</span>
+            <span className="text-storm-200 hidden sm:inline text-[10px]">Use the sidebar to move between steps</span>
           </div>
 
           {/* Active Stage View */}
@@ -470,7 +474,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                     <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
                     <span>JIRA ISSUE PANEL CONTEXTUAL INTEGRATION</span>
                   </div>
-                  <div className="text-[11px] text-storm-400">
+                  <div className="text-[11px] text-storm-300">
                     Contextual panel preview · Scenario Hash:{' '}
                     <code className="text-cyan-300 font-mono">{activeScenarioHash || 'Computing'}</code>
                   </div>

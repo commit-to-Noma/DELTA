@@ -177,7 +177,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               compact
             />
 
-            <div className="flex items-center gap-2 text-[10px] font-sans text-storm-400">
+            <div className="flex items-center gap-2 text-[10px] font-sans text-storm-300">
               {isComputingEvaluation ? (
                 <span className="flex items-center gap-1.5 text-cyan-300">
                   <RefreshCw className="w-3 h-3 animate-spin" />
@@ -188,7 +188,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                   Preview: Baseline Depth ({evaluationResult.baseline.maxWaterDepthM.toFixed(2)}m peak)
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-400">
+                <span className="px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-300">
                   Bare-Earth Catchment Preview
                 </span>
               )}
@@ -244,7 +244,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                   )}
                 </div>
               ) : (
-                <span className="text-storm-400">
+                <span className="text-storm-300">
                   Hover or click any cell, hospital, road corridor, or drainage inlet to inspect catchment geometry.
                 </span>
               )}
@@ -273,8 +273,8 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               </span>
             </div>
 
-            <div className="text-[10px] font-sans text-storm-400 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 flex items-start gap-1.5">
-              <Info className="w-3.5 h-3.5 text-storm-400 flex-shrink-0 mt-0.5" />
+            <div className="text-[10px] font-sans text-storm-300 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 flex items-start gap-1.5">
+              <Info className="w-3.5 h-3.5 text-storm-300 flex-shrink-0 mt-0.5" />
               <span>
                 Configured planning scenario only — not a live weather alert, real-time gauge feed, or observed flood condition.
               </span>
@@ -296,15 +296,15 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
 
             <div className="grid grid-cols-3 gap-2 text-[11px] font-sans">
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <span className="text-[9px] text-storm-400 uppercase block">Total Depth</span>
+                <span className="text-[9px] text-storm-300 uppercase block">Total Depth</span>
                 <span className="text-white font-bold">{activeProfile.totalRainfallMm.toFixed(1)} mm</span>
               </div>
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <span className="text-[9px] text-storm-400 uppercase block">Duration</span>
+                <span className="text-[9px] text-storm-300 uppercase block">Duration</span>
                 <span className="text-white font-bold">{activeProfile.durationHours.toFixed(1)} hr</span>
               </div>
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <span className="text-[9px] text-storm-400 uppercase block">Scenario Hash</span>
+                <span className="text-[9px] text-storm-300 uppercase block">Scenario Hash</span>
                 <span className="text-cyan-300 font-bold truncate block">
                   {activeScenarioHash ? activeScenarioHash.slice(0, 10) : 'Computing...'}
                 </span>
@@ -349,7 +349,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                     </div>
                     <div className="text-storm-300 mt-0.5 font-sans">{d.name}</div>
                     {d.plainConsequence && <div className="text-storm-200 mt-0.5 font-sans">{d.plainConsequence}</div>}
-                    <div className="text-[10px] font-sans text-storm-400 mt-0.5">
+                    <div className="text-[10px] font-sans text-storm-300 mt-0.5">
                       Cell [{d.gridCell[0]}, {d.gridCell[1]}] · {d.nominalCapacityM3PerSec} → {d.effectiveCapacityM3PerSec} m³/s modelled sink
                     </div>
                   </div>
@@ -365,7 +365,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                 <Hospital className="w-3.5 h-3.5 text-cyan-400" />
                 Packaged Medical Facilities ({dataset.criticalFacilities.length})
               </span>
-              <span className="text-[10px] font-sans text-storm-400">OSM Sourced</span>
+              <span className="text-[10px] font-sans text-storm-300">OSM Sourced</span>
             </div>
 
             <div className="space-y-1">
@@ -385,7 +385,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                   >
                     <div className="min-w-0">
                       <div className="font-medium truncate font-sans">{fac.name}</div>
-                      <div className="text-[10px] font-sans text-storm-400">
+                      <div className="text-[10px] font-sans text-storm-300">
                         Cell [{fac.gridCell[0]}, {fac.gridCell[1]}] · Elev {dataset.elevationMatrix[fac.gridCell[0]][fac.gridCell[1]].toFixed(1)}m
                       </div>
                     </div>
@@ -414,19 +414,19 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
             {/* Road & Drainage Summary */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-onyx-800 text-[11px]">
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-400 uppercase">
+                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-300 uppercase">
                   <Route className="w-3 h-3 text-storm-300" />
                   Road Network
                 </div>
                 <div className="font-sans font-bold text-white mt-0.5">
                   {dataset.criticalRoads.length} Segments
                 </div>
-                <div className="text-[10px] text-storm-400 font-sans">
+                <div className="text-[10px] text-storm-300 font-sans">
                   {primaryArterialsCount} hospital-linked corridors
                 </div>
               </div>
               <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-400 uppercase">
+                <div className="flex items-center gap-1 font-sans text-[10px] text-storm-300 uppercase">
                   <Droplets className="w-3 h-3 text-cyan-400" />
                   Drainage Nodes
                 </div>
@@ -452,7 +452,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
               { label: 'Drainage Abstraction', value: 'CULVERT-01-BROOKLINE is modelled as an exploratory road-deck point sink on cell [17, 26] (12.5 m³/s screening heuristic), not a coupled 1D culvert barrel.' }
             ]}
           >
-            <div className="flex items-center gap-1.5 text-[10px] font-sans text-storm-400 pt-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-sans text-storm-300 pt-1">
               <Compass className="w-3 h-3" />
               <span>Screening outputs require field reconnaissance before any operational dispatch.</span>
             </div>

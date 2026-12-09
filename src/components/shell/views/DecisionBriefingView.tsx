@@ -36,6 +36,7 @@ import {
 import { AUTHORITATIVE_STRESS_PROFILES, plainStormHint, plainStormLabel } from '../../../simulation/interventionEngine';
 import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { StageIntro } from '../../common/StageIntro';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 import {
   generateDecisionBriefing,
   getOrComputeCrossProfileMatrix,
@@ -166,7 +167,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               Decision Briefing &amp; Records
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-storm-400">
+          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-mono text-storm-300">
             <span
               className={
                 activeDisruptions.length > 0 ? 'text-safety-orange' : 'text-emerald-300'
@@ -253,7 +254,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
             <div>
               <span className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider font-bold">Executive Decision Summary</span>
               <h2 className="text-base font-bold text-white mt-0.5">{executiveSummary.planName}</h2>
-              <p className="text-[11px] font-mono text-storm-400">
+              <p className="text-[11px] font-mono text-storm-300">
                 {executiveSummary.decisionId ? `Decision ${executiveSummary.decisionId} · ` : 'Not yet approved · '}
                 Signed: {executiveSummary.approver}
                 {briefing.governanceAndStaging.approvalTimestamp
@@ -302,7 +303,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 Publish Confluence audit in Step 2
               </button>
             )}
-            <details className="text-storm-400">
+            <details className="text-storm-300">
               <summary className="cursor-pointer">Evidence details</summary>
               <code className="mt-1 block max-w-full break-all text-[10px] text-purple-300">
                 Scenario hash: {executiveSummary.scenarioHash}
@@ -315,7 +316,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
       {/* Synchronized Scenario Selector + Section Tabs */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-mono text-storm-400 uppercase flex items-center gap-1">
+          <span className="text-[11px] font-mono text-storm-300 uppercase flex items-center gap-1">
             <Layers className="w-3.5 h-3.5 text-cyan-400" />
             Profile:
           </span>
@@ -361,7 +362,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               className={`px-2.5 py-1 rounded transition-colors ${
                 activeSubTab === tab.id
                   ? 'bg-onyx-800 text-white font-bold'
-                  : 'text-storm-400 hover:text-storm-200'
+                  : 'text-storm-300 hover:text-storm-200'
               }`}
             >
               {tab.label}
@@ -385,7 +386,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">
-                  <span className="text-[10px] font-mono text-storm-400 uppercase block">
+                  <span className="text-[10px] font-mono text-storm-300 uppercase block">
                     Scenario Screening Posture
                   </span>
                   <div className="mt-1 flex items-center gap-2">
@@ -405,7 +406,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 </div>
 
                 <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5">
-                  <span className="text-[10px] font-mono text-storm-400 uppercase block">
+                  <span className="text-[10px] font-mono text-storm-300 uppercase block">
                     Roads ≥30cm (Screening)
                   </span>
                   <span className="text-xl font-bold font-mono text-red-400 mt-1 block">
@@ -421,7 +422,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                     <Compass className="w-4 h-4 text-cyan-400" />
                     Critical Healthcare Access Screenings (5 Packaged Campuses)
                   </h3>
-                  <span className="text-[11px] font-mono text-storm-400">
+                  <span className="text-[11px] font-mono text-storm-300">
                     {briefing.baselineAssessment.compromisedHospitalCount} of {briefing.baselineAssessment.hospitals.length} screened at-risk
                   </span>
                 </div>
@@ -429,7 +430,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs font-mono">
                     <thead>
-                      <tr className="border-b border-onyx-800 text-storm-400 uppercase text-[10px]">
+                      <tr className="border-b border-onyx-800 text-storm-300 uppercase text-[10px]">
                         <th className="py-2 px-3">Hospital Facility</th>
                         <th className="py-2 px-3">Campus Elev</th>
                         <th className="py-2 px-3">Standing Depth</th>
@@ -464,7 +465,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                                 {h.compromisedCorridors.join(', ')}
                               </span>
                             ) : (
-                              <span className="text-storm-400">None (&lt;30cm)</span>
+                              <span className="text-storm-300">None (&lt;30cm)</span>
                             )}
                           </td>
                         </tr>
@@ -530,7 +531,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-400">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-300">
                           {plan.planType.replace('_', ' ')}
                         </span>
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-onyx-950 border border-onyx-700 text-storm-200 font-bold">
@@ -540,16 +541,16 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                       <h4 className="text-sm font-bold text-white mt-2">{plan.planName}</h4>
                       <div className="grid grid-cols-2 gap-2 my-3 pt-2 border-t border-onyx-800 font-mono text-xs">
                         <div>
-                          <span className="text-[9px] text-storm-400 uppercase block">Avoided Storage</span>
+                          <span className="text-[9px] text-storm-300 uppercase block">Avoided Storage</span>
                           <span className="text-emerald-400 font-bold">
                             {plan.avoidedSurfaceStorageM3 >= 0 ? '+' : ''}
                             {plan.avoidedSurfaceStorageM3.toLocaleString()} m³
                           </span>
                         </div>
                         <div>
-                          <span className="text-[9px] text-storm-400 uppercase block">Peak Depth Δ</span>
+                          <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
                           <span className="text-white font-bold">
-                            -{(plan.peakDepthReductionM * 100).toFixed(1)} cm
+                            {formatPeakDepthDeltaCm(plan.peakDepthReductionM)}
                           </span>
                         </div>
                       </div>
@@ -592,7 +593,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono">
                   <thead>
-                    <tr className="border-b border-onyx-800 text-storm-400 uppercase text-[10px]">
+                    <tr className="border-b border-onyx-800 text-storm-300 uppercase text-[10px]">
                       <th className="py-2 px-3">Rainfall Profile</th>
                       <th className="py-2 px-3">Category</th>
                       <th className="py-2 px-3">Plan Alpha</th>
@@ -657,11 +658,11 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-storm-400">Decision ID:</span>
+                    <span className="text-storm-300">Decision ID:</span>
                     <span className="text-white font-bold">{briefing.governanceAndStaging.decisionId || 'None'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-storm-400">Authority:</span>
+                    <span className="text-storm-300">Authority:</span>
                     <span className="text-storm-200">{briefing.governanceAndStaging.approvedBy || 'Duty Incident Commander'}</span>
                   </div>
                   <div className="pt-2 border-t border-onyx-800">
@@ -686,11 +687,11 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-storm-400">Work Order ID:</span>
+                    <span className="text-storm-300">Work Order ID:</span>
                     <span className="text-white font-bold">{briefing.governanceAndStaging.workOrderId || 'None bound'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-storm-400">Linked Jira Issue:</span>
+                    <span className="text-storm-300">Linked Jira Issue:</span>
                     <span className="text-safety-orange font-bold">{briefing.governanceAndStaging.linkedJiraIssueKey || 'None'}</span>
                   </div>
                   <div className="pt-2 border-t border-onyx-800">
@@ -707,7 +708,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
 
               <div className="bg-onyx-900 border border-onyx-800 rounded p-4 space-y-2">
                 <h4 className="text-xs font-bold font-mono text-storm-300 uppercase flex items-center gap-1.5">
-                  <Info className="w-4 h-4 text-storm-400" />
+                  <Info className="w-4 h-4 text-storm-300" />
                   Technical Limitations &amp; Engineering Disclosures
                 </h4>
                 <ul className="space-y-1.5 text-xs text-storm-300">
@@ -724,11 +725,11 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
           {briefing && (
             <Accordion title="Raw Audit Details" testId="accordion-raw-audit">
               <dl className="space-y-1.5 text-[11px] font-mono text-storm-300 pt-2">
-                <div className="flex justify-between gap-3"><dt className="text-storm-500">Briefing ID</dt><dd className="text-storm-100">{briefing.briefingId}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-storm-500">Scenario hash</dt><dd className="text-cyan-300 break-all text-right">{briefing.scenarioHash}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-storm-500">Active hash</dt><dd className="text-cyan-300 break-all text-right">{activeScenarioHash || '—'}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-storm-500">Export binding</dt><dd className={isExportSafe ? 'text-emerald-300' : 'text-amber-300'}>{isExportSafe ? 'Verified — export safe' : 'Pending verification'}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-storm-500">Posture</dt><dd className="text-storm-100">{briefing.incidentPosture}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Briefing ID</dt><dd className="text-storm-100">{briefing.briefingId}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Scenario hash</dt><dd className="text-cyan-300 break-all text-right">{briefing.scenarioHash}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Active hash</dt><dd className="text-cyan-300 break-all text-right">{activeScenarioHash || '—'}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Export binding</dt><dd className={isExportSafe ? 'text-emerald-300' : 'text-amber-300'}>{isExportSafe ? 'Verified — export safe' : 'Pending verification'}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Posture</dt><dd className="text-storm-100">{briefing.incidentPosture}</dd></div>
               </dl>
             </Accordion>
           )}

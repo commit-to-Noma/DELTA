@@ -14,8 +14,6 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
-  Play,
-  Pause,
   RotateCcw,
   StepForward,
   AlertOctagon,
@@ -101,6 +99,21 @@ export const FloodSimulationView: React.FC = () => {
   const [customPresetResult, setCustomPresetResult] = useState<CustomSandboxResult | null>(null);
   const [isRunningCustomPreset, setIsRunningCustomPreset] = useState(false);
   const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
+  const customPresetInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOpenImport = () => {
+      (window as any).__deltaOpenCatchmentImport = false;
+      customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      customPresetInputRef.current?.focus();
+      customPresetInputRef.current?.click();
+    };
+    if ((window as any).__deltaOpenCatchmentImport) {
+      handleOpenImport();
+    }
+    window.addEventListener('delta:open-custom-catchment-import', handleOpenImport);
+    return () => window.removeEventListener('delta:open-custom-catchment-import', handleOpenImport);
+  }, []);
 
   const { nx, ny } = dataset.metadata.grid;
   const planBeta = evaluationResult?.differentials?.['plan-beta'];
@@ -406,7 +419,7 @@ export const FloodSimulationView: React.FC = () => {
         </div>
         <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
         <span className="text-[11px] font-mono text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm</span>
-        <span className="text-[11px] text-storm-400">Step 1 sets the storm and disruptions · Step 2 compares plans</span>
+        <span className="text-[11px] text-storm-300">Step 1 sets the storm and disruptions · Step 2 compares plans</span>
       </div>
       {/* Compact Command Controls Bar */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -422,7 +435,7 @@ export const FloodSimulationView: React.FC = () => {
               className={`px-2.5 py-1 rounded transition-colors ${
                 stageMode === 'disruption-analysis'
                   ? 'bg-onyx-800 text-white font-bold'
-                  : 'text-storm-400 hover:text-storm-200'
+                  : 'text-storm-300 hover:text-storm-200'
               }`}
             >
               Spatial Disruption Replanning
@@ -433,7 +446,7 @@ export const FloodSimulationView: React.FC = () => {
               className={`px-2.5 py-1 rounded transition-colors ${
                 stageMode === 'live-playback'
                   ? 'bg-onyx-800 text-white font-bold'
-                  : 'text-storm-400 hover:text-storm-200'
+                  : 'text-storm-300 hover:text-storm-200'
               }`}
             >
               Live Solver Progression
@@ -445,13 +458,14 @@ export const FloodSimulationView: React.FC = () => {
             <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
             <select
               aria-label="Active storm profile"
+              title={activeProfile.name}
               value={activeProfileId}
               onChange={(e) => setActiveProfileId(e.target.value)}
-              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange max-w-[270px]"
+              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
             >
               {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {plainStormLabel(p)} — {p.name}
+                  {plainStormLabel(p)}
                 </option>
               ))}
             </select>
@@ -465,7 +479,7 @@ export const FloodSimulationView: React.FC = () => {
             onClick={handleSaveSnapshot}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-700 text-[11px] font-mono text-storm-200 transition-colors"
           >
-            <Save className="w-3.5 h-3.5 text-storm-400" />
+            <Save className="w-3.5 h-3.5 text-storm-300" />
             <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
           </button>
 
@@ -475,7 +489,7 @@ export const FloodSimulationView: React.FC = () => {
             disabled={isAutoSuggesting}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors ${
               isAutoSuggesting
-                ? 'bg-onyx-800 text-storm-500 cursor-not-allowed'
+                ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
                 : 'bg-cyan-700 hover:bg-cyan-600 text-white'
             }`}
           >
@@ -513,7 +527,7 @@ export const FloodSimulationView: React.FC = () => {
                   className={`px-2 py-0.5 rounded ${
                     mapDisplayMode === 'standard'
                       ? 'bg-cyan-950/90 text-cyan-200 font-bold border border-cyan-700/60'
-                      : 'text-storm-400 hover:text-storm-200'
+                      : 'text-storm-300 hover:text-storm-200'
                   }`}
                 >
                   Disrupted Depth
@@ -524,55 +538,26 @@ export const FloodSimulationView: React.FC = () => {
                   className={`px-2 py-0.5 rounded ${
                     mapDisplayMode === 'delta'
                       ? 'bg-amber-950/90 text-amber-200 font-bold border border-amber-700/60'
-                      : 'text-storm-400 hover:text-storm-200'
+                      : 'text-storm-300 hover:text-storm-200'
                   }`}
                 >
                   Nominal vs Disrupted Δh
                 </button>
               </div>
             ) : (
-              /* Compact Live Playback Transport Bar */
-              <div className="flex items-center gap-1.5 bg-onyx-950 border border-onyx-800 rounded px-2 py-1 text-[10px] font-mono">
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying((p) => !p)}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold ${
-                    isPlaying
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-emerald-700 hover:bg-emerald-600 text-white'
-                  }`}
-                >
-                  {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                  <span>{isPlaying ? 'Pause' : 'Play'}</span>
-                </button>
+              /* Compact Live Playback Status & Step Control */
+              <div className="flex items-center gap-2 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1 text-[10px] font-mono">
                 <button
                   type="button"
                   onClick={() => { advanceSimulation(1); syncHud(simStateRef.current, true); }}
-                  className="p-1 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
                   title="Step +10s"
                 >
                   <StepForward className="w-3 h-3" />
+                  <span>+10s</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleResetPlayback}
-                  className="p-1 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
-                  title="Reset simulation"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                </button>
-                <select
-                  aria-label="Playback speed"
-                  value={playbackSpeed}
-                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-                  className="bg-onyx-900 border border-onyx-700 rounded px-1.5 py-0.5 text-[10px] text-storm-200"
-                >
-                  <option value={1}>1x</option>
-                  <option value={5}>5x</option>
-                  <option value={20}>20x</option>
-                </select>
-                <span className="text-cyan-300 pl-1">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s</span>
-                <span className="text-storm-400">({currentLiveRate.toFixed(1)} mm/h)</span>
+                <span className="text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s</span>
+                <span className="text-storm-300">· {currentLiveRate.toFixed(1)} mm/h</span>
               </div>
             )}
           </div>
@@ -628,7 +613,7 @@ export const FloodSimulationView: React.FC = () => {
                           ? 'text-amber-300 font-bold'
                           : inspectorCell.deltaWaterDepthM > 0.005
                           ? 'text-emerald-300 font-bold'
-                          : 'text-storm-400'
+                          : 'text-storm-300'
                       }
                     >
                       {inspectorCell.deltaWaterDepthM < -0.005
@@ -645,7 +630,7 @@ export const FloodSimulationView: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <span className="text-storm-400">
+                <span className="text-storm-300">
                   Inspect any grid cell, drainage inlet, road corridor, or medical campus on the map.
                 </span>
               )}
@@ -661,12 +646,12 @@ export const FloodSimulationView: React.FC = () => {
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
               <button type="button" disabled={Boolean(customPreset || customPresetError)} onClick={() => setSandboxEnabled(v => !v)} aria-pressed={sandboxEnabled} className={`px-2 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'}`}>{customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}</button>
             </div>
-            <p className="text-[11px] text-storm-400 leading-snug">Golden Journey stays 1-click above. Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).</p>
+            <p className="text-[11px] text-storm-300 leading-snug">Golden Journey stays 1-click above. Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).</p>
             <div className="border-t border-onyx-700 pt-2 space-y-2">
               <div className="text-[10px] font-mono font-bold uppercase text-cyan-200">Custom catchment grid preset</div>
               <label className="block text-[10px] text-storm-300">
                 Import JSON or GeoJSON
-                <input type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
+                <input ref={customPresetInputRef} type="file" accept=".json,.geojson,application/json,application/geo+json" onChange={handleCustomPresetFile} disabled={isRunningCustomPreset} className="mt-1 block w-full text-[10px] disabled:opacity-50" aria-label="Import custom catchment preset" />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={loadSamplePreset} disabled={isRunningCustomPreset} className="px-2 py-1 rounded bg-onyx-800 border border-onyx-600 text-[10px] text-storm-100 disabled:opacity-50">Load non-Boston sample</button>
@@ -686,8 +671,8 @@ export const FloodSimulationView: React.FC = () => {
                 <button key={t} type="button" onClick={() => { setSandboxTool(t); setSandboxStrength(t === 'PUMP' ? 2 : t === 'BARRIER' ? 0.5 : 0.4); }} className={`px-2 py-1 rounded text-[10px] font-mono ${sandboxTool === t ? 'bg-safety-orange text-white font-bold' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>{t}</button>
               ))}
             </div>
-            <label className="block text-[10px] font-mono text-storm-400">Strength: {sandboxStrength} <input type="range" min={sandboxTool === 'PUMP' ? 0.5 : 0.2} max={sandboxTool === 'PUMP' ? 4 : sandboxTool === 'BARRIER' ? 1 : 0.6} step={0.1} value={sandboxStrength} onChange={e => setSandboxStrength(Number(e.target.value))} className="w-full" aria-label="Sandbox strength" /></label>
-            <label className="block text-[10px] font-mono text-storm-400">Rainfall ×{sandboxRainfallScale.toFixed(1)} <input type="range" min={0.5} max={1.5} step={0.1} value={sandboxRainfallScale} onChange={e => setSandboxRainfallScale(Number(e.target.value))} className="w-full" aria-label="Sandbox rainfall scale" /></label>
+            <label className="block text-[10px] font-mono text-storm-300">Strength: {sandboxStrength} <input type="range" min={sandboxTool === 'PUMP' ? 0.5 : 0.2} max={sandboxTool === 'PUMP' ? 4 : sandboxTool === 'BARRIER' ? 1 : 0.6} step={0.1} value={sandboxStrength} onChange={e => setSandboxStrength(Number(e.target.value))} className="w-full" aria-label="Sandbox strength" /></label>
+            <label className="block text-[10px] font-mono text-storm-300">Rainfall ×{sandboxRainfallScale.toFixed(1)} <input type="range" min={0.5} max={1.5} step={0.1} value={sandboxRainfallScale} onChange={e => setSandboxRainfallScale(Number(e.target.value))} className="w-full" aria-label="Sandbox rainfall scale" /></label>
             <div className="text-[11px] font-mono text-cyan-200 bg-onyx-950 border border-cyan-800/50 rounded px-2 py-1.5" role="status">{isComputingSandbox ? 'Sandbox recalculating on the 2D solver (can take about a minute first time)…' : sandboxResult ? sandboxResult.summary : 'No sandbox result yet.'}</div>
             {customActions.length > 0 && (
               <div className="space-y-1">
@@ -716,72 +701,89 @@ export const FloodSimulationView: React.FC = () => {
                 <button
                   type="button"
                   onClick={clearAllDisruptions}
-                  className="text-[10px] font-mono text-storm-400 hover:text-white underline"
+                  className="text-[10px] font-mono text-storm-300 hover:text-white underline"
                 >
                   Clear to Nominal
                 </button>
               )}
             </div>
 
-            <p className="text-[11px] text-storm-400 leading-snug">
+            <p className="text-[11px] text-storm-300 leading-snug">
               Toggling a disruption reruns the 2D hydraulic solver and automatically propagates to Intervention Planning and Decision Briefing.
             </p>
 
-            <div className="space-y-1.5">
-              {AUTHORITATIVE_DISRUPTIONS.map((d) => {
-                const isActive = activeDisruptionIds.includes(d.id);
-                const inletDelta = disruptionComparison?.affectedInletMetrics.find(
-                  (m) => m.disruptionId === d.id
-                );
+            {(() => {
+              const catchmentInletIds = new Set(
+                (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
+              );
+              const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
+                catchmentInletIds.has(d.targetInletId)
+              );
+              if (availableDisruptions.length === 0) {
                 return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => toggleDisruption(d.id)}
-                    aria-pressed={isActive}
-                    className={`w-full text-left p-2.5 rounded border transition-colors ${
-                      isActive
-                        ? 'bg-safety-orange/12 border-safety-orange text-white'
-                        : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:border-onyx-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                      <span className="font-bold flex items-center gap-1.5">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isActive ? 'bg-safety-orange' : 'bg-storm-600'
-                          }`}
-                        />
-                        {d.targetInletId}
-                      </span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                  <div className="p-3 rounded border border-onyx-800 bg-onyx-950 text-[11px] text-storm-300">
+                    No preset drainage disruptions are mapped for this catchment. Use the Click-Anywhere Sandbox above to test pumps or barriers on this grid.
+                  </div>
+                );
+              }
+              return (
+                <div className="space-y-1.5">
+                  {availableDisruptions.map((d) => {
+                    const isActive = activeDisruptionIds.includes(d.id);
+                    const inletDelta = disruptionComparison?.affectedInletMetrics.find(
+                      (m) => m.disruptionId === d.id
+                    );
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => toggleDisruption(d.id)}
+                        aria-pressed={isActive}
+                        className={`w-full text-left p-2.5 rounded border transition-colors ${
                           isActive
-                            ? 'bg-safety-orange/25 text-safety-orange'
-                            : 'bg-onyx-900 text-storm-500'
+                            ? 'bg-safety-orange/12 border-safety-orange text-white'
+                            : 'bg-onyx-950 border-onyx-800 text-storm-300 hover:border-onyx-700'
                         }`}
                       >
-                        {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-storm-300 mt-1">{d.name}</div>
-                    {d.plainConsequence && <div className="text-[11px] text-storm-100 mt-0.5">{d.plainConsequence}</div>}
-                    <div className="text-[10px] font-mono text-storm-400 mt-1 flex flex-wrap gap-x-2">
-                      <span>Cell [{d.gridCell[0]}, {d.gridCell[1]}]</span>
-                      <span>
-                        Cap: {d.nominalCapacityM3PerSec} → {isActive ? d.effectiveCapacityM3PerSec : d.nominalCapacityM3PerSec} m³/s
-                      </span>
-                      {inletDelta && (
-                        <span className="text-amber-300 font-semibold">
-                          Δh: {inletDelta.depthChangeM >= 0 ? '+' : ''}
-                          {(inletDelta.depthChangeM * 100).toFixed(1)}cm · -{inletDelta.drainageLossM3.toLocaleString()} m³
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                        <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="font-bold flex items-center gap-1.5">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isActive ? 'bg-safety-orange' : 'bg-storm-600'
+                              }`}
+                            />
+                            {d.targetInletId}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                              isActive
+                                ? 'bg-safety-orange/25 text-safety-orange'
+                                : 'bg-onyx-900 text-storm-200'
+                            }`}
+                          >
+                            {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-storm-300 mt-1">{d.name}</div>
+                        {d.plainConsequence && <div className="text-[11px] text-storm-100 mt-0.5">{d.plainConsequence}</div>}
+                        <div className="text-[10px] font-mono text-storm-300 mt-1 flex flex-wrap gap-x-2">
+                          <span>Cell [{d.gridCell[0]}, {d.gridCell[1]}]</span>
+                          <span>
+                            Cap: {d.nominalCapacityM3PerSec} → {isActive ? d.effectiveCapacityM3PerSec : d.nominalCapacityM3PerSec} m³/s
+                          </span>
+                          {inletDelta && (
+                            <span className="text-amber-300 font-semibold">
+                              Δh: {inletDelta.depthChangeM >= 0 ? '+' : ''}
+                              {(inletDelta.depthChangeM * 100).toFixed(1)}cm · -{inletDelta.drainageLossM3.toLocaleString()} m³
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
 
           {/* 2. Computed Solver Impact Summary */}
@@ -792,14 +794,14 @@ export const FloodSimulationView: React.FC = () => {
                   <Droplets className="w-3.5 h-3.5 text-cyan-400" />
                   Solver Impact vs. Nominal
                 </span>
-                <span className="text-[10px] font-mono text-storm-400">
+                <span className="text-[10px] font-mono text-storm-300">
                   Δt={disruptionComparison.dtMacroSeconds}s
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Surface Flood Volume Δ</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Surface Flood Volume Δ</span>
                   <span
                     className={`text-sm font-bold ${
                       disruptionComparison.delta.retainedWaterVolumeDeltaM3 > 0
@@ -812,19 +814,19 @@ export const FloodSimulationView: React.FC = () => {
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Lost Inlet Drainage</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Lost Inlet Drainage</span>
                   <span className="text-sm font-bold text-safety-orange">
                     {disruptionComparison.delta.lostDrainageVolumeM3.toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Adverse Rise (≥1cm)</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Adverse Rise (≥1cm)</span>
                   <span className="text-sm font-bold text-amber-300">
                     {disruptionComparison.delta.adverseCellCount} cells (+{(disruptionComparison.delta.peakAdverseDepthRiseM * 100).toFixed(1)}cm)
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Beneficial Drop (≥1cm)</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Beneficial Drop (≥1cm)</span>
                   <span className="text-sm font-bold text-emerald-300">
                     {disruptionComparison.delta.beneficialCellCount} cells (-{(disruptionComparison.delta.peakBeneficialDrawdownM * 100).toFixed(1)}cm)
                   </span>
@@ -834,7 +836,7 @@ export const FloodSimulationView: React.FC = () => {
               {/* Road & Hospital Screening Changes */}
               <div className="space-y-1.5 pt-2 border-t border-onyx-800 text-[11px]">
                 <div className="flex items-center justify-between font-mono">
-                  <span className="text-storm-400 flex items-center gap-1">
+                  <span className="text-storm-300 flex items-center gap-1">
                     <Route className="w-3 h-3" />
                     Roads ≥30cm (Screening):
                   </span>
@@ -855,7 +857,7 @@ export const FloodSimulationView: React.FC = () => {
                 )}
 
                 <div className="flex items-center justify-between font-mono">
-                  <span className="text-storm-400 flex items-center gap-1">
+                  <span className="text-storm-300 flex items-center gap-1">
                     <Hospital className="w-3 h-3" />
                     Hospitals Screened At-Risk:
                   </span>
@@ -880,23 +882,23 @@ export const FloodSimulationView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Surface Flood Volume (retained on grid)</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Surface Flood Volume (retained on grid)</span>
                   <span className="text-white font-bold">
                     {Math.round(hud.storage).toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Peak Depth</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Peak Depth</span>
                   <span className="text-cyan-300 font-bold">{(livePeakDepthM * 100).toFixed(1)} cm</span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Total Rainfall Input</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Total Rainfall Input</span>
                   <span className="text-storm-200 font-bold">
                     {Math.round(hud.rain).toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Inlet Drainage</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Inlet Drainage</span>
                   <span className="text-emerald-300 font-bold">
                     {Math.round(hud.drainage).toLocaleString()} m³
                   </span>

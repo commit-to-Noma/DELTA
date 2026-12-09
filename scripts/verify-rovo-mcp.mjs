@@ -61,11 +61,14 @@ if (names.length !== 8) throw new Error(`Expected eight Rovo actions; found ${na
 
 const mcpSection = requireMatch(manifest.match(/^  rovo:mcp:\n([\s\S]*?)^  trigger:/m), 'rovo:mcp tools');
 const mcpManifestNames = parseList(mcpSection.match(/tools:\n([\s\S]*)/)?.[1], 'rovo:mcp tools');
+const skillSection = requireMatch(manifest.match(/^  rovo:skill:\n([\s\S]*?)^  rovo:agent:/m), 'rovo:skill dependencies.tools');
+const skillToolNames = parseList(skillSection.match(/tools:\n([\s\S]*)/)?.[1], 'rovo:skill dependencies.tools');
 const agentSection = requireMatch(manifest.match(/^  rovo:agent:\n([\s\S]*?)^  action:/m), 'rovo:agent actions');
 const agentNames = parseList(agentSection.match(/actions:\n([\s\S]*)/)?.[1], 'rovo:agent actions');
 const mcpNames = mcp.tools.map((tool) => tool.name);
 
 assertEqual(mcpManifestNames, names, 'rovo:mcp action names');
+assertEqual(skillToolNames, names, 'rovo:skill dependencies.tools');
 assertEqual(agentNames, names, 'rovo:agent action names');
 assertEqual(mcpNames, names, 'mcp/tools.json tool names');
 

@@ -53,7 +53,18 @@ export const OperationalTicketsView: React.FC = () => {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [expandedProvenanceIds, setExpandedProvenanceIds] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, { issueKey: string; issueUrl?: string }>>({});
+  const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, {
+    issueKey: string;
+    issueUrl?: string;
+    specialistSubtasks?: Array<{
+      issueKey: string;
+      issueUrl?: string;
+      displayName: string;
+      specialtyName: string;
+      toolsToBring?: string[];
+    }>;
+    subtaskWarnings?: string[];
+  }>>({});
   const [dispatchState, setDispatchState] = useState<Record<string, { status: 'working' | 'error' | 'success'; message: string }>>({});
   
   // State for crew roster functionality
@@ -67,6 +78,15 @@ export const OperationalTicketsView: React.FC = () => {
   const [afterActionForms, setAfterActionForms] = useState<Record<string, any>>({});
   const [afterActionLoading, setAfterActionLoading] = useState<Record<string, boolean>>({});
   const [afterActionSaved, setAfterActionSaved] = useState<Record<string, boolean>>({});
+
+  const openJiraIssue = async (issueKey: string, fallbackUrl?: string) => {
+    try {
+      const { router } = await import('@forge/bridge');
+      router.open(`/browse/${issueKey}`);
+    } catch {
+      window.open(fallbackUrl || `${window.location.origin}/browse/${issueKey}`, '_blank');
+    }
+  };
   
   const handleDispatchLive = async (wo: OperationalWorkOrder) => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
@@ -74,9 +94,34 @@ export const OperationalTicketsView: React.FC = () => {
     try {
       const res: any = await invokeSafe('createDispatchTicket', { decisionId: wo.decisionId });
       if (res?.success && res.issueKey) {
-        setDispatchedLinks(prev => ({ ...prev, [wo.workOrderId]: { issueKey: res.issueKey, issueUrl: res.issueUrl || res.self } }));
-        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}` } }));
-        setActionNotice(`Live Jira issue ${res.issueKey} created for ${wo.workOrderId}.`);
+        const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];
+        const subtaskWarnings = Array.isArray(res.subtaskWarnings) ? res.subtaskWarnings : [];
+        const subCount = specialistSubtasks.length;
+        const subSuffix = subCount > 0 ? ` + ${subCount} specialist subtask${subCount === 1 ? '' : 's'}` : '';
+        setDispatchedLinks(prev => ({
+          ...prev,
+          [wo.workOrderId]: {
+            issueKey: res.issueKey,
+            issueUrl: res.issueUrl || res.self,
+            specialistSubtasks,
+            subtaskWarnings
+          }
+        }));
+        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}` } }));
+        setActionNotice(`Live Jira issue ${res.issueKey}${subSuffix} created for ${wo.workOrderId}.`);
+        try {
+          const linkRes: any = await invokeSafe('linkWorkOrderToIssue', {
+            workOrderId: wo.workOrderId,
+            issueKey: res.issueKey
+          });
+          if (linkRes?.success && linkRes.data) {
+            saveStoredWorkOrder(linkRes.data);
+            setWorkOrders(prev => prev.map(w => w.workOrderId === linkRes.data.workOrderId ? linkRes.data : w));
+          }
+        } catch {
+          // Non-fatal: Jira ticket is already created and linked in decision KVS
+        }
+        await refreshGovernanceRecords();
         setTimeout(() => setActionNotice(null), 12000);
       } else {
         const raw = res?.error?.message || res?.message || '';
@@ -360,19 +405,19 @@ export const OperationalTicketsView: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 text-storm-400 text-xs">
+                  <div className="flex items-center gap-3 text-storm-300 text-xs">
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-storm-500" />
+                      <Clock className="w-3.5 h-3.5 text-storm-200" />
                       {new Date(wo.createdAt).toLocaleDateString()} {new Date(wo.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
-                    <span className="text-storm-600">|</span>
+                    <span className="text-storm-300">|</span>
                     <span className="text-storm-300">
                       DECISION: <strong className="text-storm-100">{wo.decisionId}</strong>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleLocateOnMap(wo)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 hover:border-safety-orange text-[10px] font-mono text-cyan-300 hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 hover:border-safety-orange text-[10px] font-mono text-cyan-300 hover:text-white transition-colors whitespace-nowrap shrink-0"
                     >
                       <MapPin className="w-3 h-3 text-safety-orange" />
                       <span>Locate [{wo.targetLocation.gridCell[0]}, {wo.targetLocation.gridCell[1]}] on Map</span>
@@ -401,7 +446,7 @@ export const OperationalTicketsView: React.FC = () => {
                         {wo.jiraIntegration.linkedIssueKey}
                       </button>
                     ) : isDemoWorkOrder(wo) ? (
-                      <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold">Demo example</span>
+                      <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Demo example</span>
                     ) : wo.stage === 'PREPARED_DRAFT' ? (
                       <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Stage for commander review to dispatch</span>
                     ) : (
@@ -421,7 +466,7 @@ export const OperationalTicketsView: React.FC = () => {
                   {/* Provenance Strip & Toggle */}
                   <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-storm-500 uppercase font-bold text-[9.5px]">PROVENANCE CLASSIFICATIONS:</span>
+                      <span className="text-storm-200 uppercase font-bold text-[9.5px]">PROVENANCE CLASSIFICATIONS:</span>
                       <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-700 text-purple-300 text-[9px] font-bold">
                         LOCATION: {wo.targetLocation.locationClassification.replace(/_/g, ' ')}
                       </span>
@@ -453,7 +498,7 @@ export const OperationalTicketsView: React.FC = () => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-storm-400 font-bold uppercase text-[10px]">1. Location Placement</span>
+                            <span className="text-storm-300 font-bold uppercase text-[10px]">1. Location Placement</span>
                             <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px]">
                               {wo.provenanceManifest.targetLocation.classification}
                             </span>
@@ -465,7 +510,7 @@ export const OperationalTicketsView: React.FC = () => {
 
                         <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-storm-400 font-bold uppercase text-[10px]">2. Access Ingress</span>
+                            <span className="text-storm-300 font-bold uppercase text-[10px]">2. Access Ingress</span>
                             <span className="px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[9px]">
                               {wo.provenanceManifest.ingressCorridor.classification}
                             </span>
@@ -477,7 +522,7 @@ export const OperationalTicketsView: React.FC = () => {
 
                         <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-storm-400 font-bold uppercase text-[10px]">3. Hydraulic Rate / Sink</span>
+                            <span className="text-storm-300 font-bold uppercase text-[10px]">3. Hydraulic Rate / Sink</span>
                             <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px]">
                               {wo.provenanceManifest.hydraulicCapacityOrSink.classification}
                             </span>
@@ -489,7 +534,7 @@ export const OperationalTicketsView: React.FC = () => {
 
                         <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
                           <div className="flex items-center justify-between">
-                            <span className="text-storm-400 font-bold uppercase text-[10px]">4. Adverse Consequences</span>
+                            <span className="text-storm-300 font-bold uppercase text-[10px]">4. Adverse Consequences</span>
                             <span className="px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[9px]">
                               {wo.provenanceManifest.adverseConsequences.classification}
                             </span>
@@ -534,40 +579,40 @@ export const OperationalTicketsView: React.FC = () => {
 
                   {/* Target Coordinates and Ingress Grid */}
                   <div className="bg-onyx-950 rounded-lg p-3.5 border border-onyx-800 space-y-2.5">
-                    <div className="flex items-center justify-between text-storm-400 font-bold text-[10px] uppercase tracking-wider border-b border-onyx-850 pb-1.5">
+                    <div className="flex items-center justify-between text-storm-300 font-bold text-[10px] uppercase tracking-wider border-b border-onyx-850 pb-1.5">
                       <span className="flex items-center gap-1.5 text-cyan-400">
                         <MapPin className="w-3.5 h-3.5 text-safety-orange" />
                         TARGET FACILITY &amp; GEOSPATIAL COORDINATES
                       </span>
-                      <span className="text-storm-500">
+                      <span className="text-storm-200">
                         GRID CELL: [{wo.targetLocation.gridCell[0]}, {wo.targetLocation.gridCell[1]}]
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
                       <div className="bg-onyx-900/80 p-2 rounded border border-onyx-800">
-                        <span className="text-storm-500 block text-[9px] uppercase">TARGET SITE</span>
+                        <span className="text-storm-200 block text-[9px] uppercase">TARGET SITE</span>
                         <span className="text-storm-200 font-bold block truncate" title={wo.targetLocation.name}>
                           {wo.targetLocation.name}
                         </span>
                       </div>
 
                       <div className="bg-onyx-900/80 p-2 rounded border border-onyx-800">
-                        <span className="text-storm-500 block text-[9px] uppercase">WGS84 GEODETIC</span>
+                        <span className="text-storm-200 block text-[9px] uppercase">WGS84 GEODETIC</span>
                         <span className="text-cyan-300 font-mono font-bold block">
                           {wo.targetLocation.wgs84.lat.toFixed(5)}°N, {Math.abs(wo.targetLocation.wgs84.lon).toFixed(5)}°W
                         </span>
                       </div>
 
                       <div className="bg-onyx-900/80 p-2 rounded border border-onyx-800">
-                        <span className="text-storm-500 block text-[9px] uppercase">EPSG:26986 STATE PLANE</span>
+                        <span className="text-storm-200 block text-[9px] uppercase">EPSG:26986 STATE PLANE</span>
                         <span className="text-purple-300 font-mono font-bold block">
                           X: {wo.targetLocation.projected.x.toFixed(2)}, Y: {wo.targetLocation.projected.y.toFixed(2)}
                         </span>
                       </div>
 
                       <div className="bg-onyx-900/80 p-2 rounded border border-onyx-800">
-                        <span className="text-storm-500 block text-[9px] uppercase">INGRESS ROUTE</span>
+                        <span className="text-storm-200 block text-[9px] uppercase">INGRESS ROUTE</span>
                         <span className="text-emerald-300 font-mono font-bold block truncate" title={wo.targetLocation.accessCorridor}>
                           <Navigation className="w-3 h-3 inline mr-1 text-emerald-400" />
                           {wo.targetLocation.accessCorridor}
@@ -576,7 +621,7 @@ export const OperationalTicketsView: React.FC = () => {
                     </div>
 
                     {wo.targetLocation.provenanceNotice && (
-                      <div className="text-[10px] text-storm-400 italic pt-0.5">
+                      <div className="text-[10px] text-storm-300 italic pt-0.5">
                         * {wo.targetLocation.provenanceNotice}
                       </div>
                     )}
@@ -617,7 +662,7 @@ export const OperationalTicketsView: React.FC = () => {
 
                   {/* Chronological Tactical Task Protocol Checklist */}
                   <div className="bg-onyx-950 rounded-lg p-3.5 border border-onyx-800 space-y-2.5">
-                    <div className="flex items-center justify-between text-storm-400 font-bold text-[10px] uppercase tracking-wider border-b border-onyx-850 pb-1.5">
+                    <div className="flex items-center justify-between text-storm-300 font-bold text-[10px] uppercase tracking-wider border-b border-onyx-850 pb-1.5">
                       <span className="flex items-center gap-1.5 text-storm-200">
                         <CheckSquare className="w-3.5 h-3.5 text-cyan-400" />
                         OPERATIONAL PLANNING REVIEW CHECKLIST ({reviewedCount}/{totalTasks} REVIEWED)
@@ -653,13 +698,13 @@ export const OperationalTicketsView: React.FC = () => {
                             {t.isCompleted ? (
                               <CheckSquare className="w-4 h-4 text-emerald-400" />
                             ) : (
-                              <Square className="w-4 h-4 text-storm-500" />
+                              <Square className="w-4 h-4 text-storm-200" />
                             )}
                           </button>
 
                           <div className="space-y-1 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold px-1.5 py-0.2 bg-onyx-950 border border-onyx-700 rounded text-storm-400">
+                              <span className="text-[10px] font-bold px-1.5 py-0.2 bg-onyx-950 border border-onyx-700 rounded text-storm-300">
                                 STEP {t.stepNumber}
                               </span>
                               <span className={`font-bold text-xs ${t.isCompleted ? 'text-emerald-300' : 'text-storm-100'}`}>
@@ -682,7 +727,7 @@ export const OperationalTicketsView: React.FC = () => {
                       ))}
                     </div>
 
-                    <div className="text-[10px] text-storm-500 italic pt-1">
+                    <div className="text-[10px] text-storm-200 italic pt-1">
                       * Note: Checkbox indicates desk-side operational planning review for staging. Does NOT represent physical field execution or safety certification.
                     </div>
                   </div>
@@ -694,78 +739,189 @@ export const OperationalTicketsView: React.FC = () => {
                         <Layers className="w-3.5 h-3.5" />
                         SUPPORTING HYDRAULIC SIMULATION EVIDENCE
                       </span>
-                      <span className="text-storm-500 font-mono text-[9px]">
+                      <span className="text-storm-200 font-mono text-[9px]">
                         HASH: {wo.supportingSimulationEvidence.scenarioHash.slice(0, 15)}...
                       </span>
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px]">
                       <div className="p-2 bg-onyx-900 rounded border border-onyx-800">
-                        <span className="text-storm-500 block uppercase">AVOIDED STORAGE</span>
+                        <span className="text-storm-200 block uppercase">AVOIDED STORAGE</span>
                         <strong className="text-emerald-400 text-xs">+{wo.supportingSimulationEvidence.avoidedSurfaceVolumeM3} m³</strong>
                       </div>
 
                       <div className="p-2 bg-onyx-900 rounded border border-onyx-800">
-                        <span className="text-storm-500 block uppercase">PEAK DEPTH REDUCTION</span>
+                        <span className="text-storm-200 block uppercase">PEAK DEPTH REDUCTION</span>
                         <strong className="text-cyan-300 text-xs">{wo.supportingSimulationEvidence.peakDepthReductionM.toFixed(2)} m</strong>
                       </div>
 
                       <div className="p-2 bg-onyx-900 rounded border border-onyx-800">
-                        <span className="text-storm-500 block uppercase">STORM PROFILE</span>
+                        <span className="text-storm-200 block uppercase">STORM PROFILE</span>
                         <strong className="text-storm-200 truncate block">{wo.supportingSimulationEvidence.stormScenario}</strong>
                       </div>
 
                       <div className="p-2 bg-onyx-900 rounded border border-onyx-800">
-                        <span className="text-storm-500 block uppercase">PROTECTED CORRIDORS</span>
+                        <span className="text-storm-200 block uppercase">PROTECTED CORRIDORS</span>
                         <strong className="text-storm-200 truncate block">
-                          {wo.supportingSimulationEvidence.protectedRoads.join(', ')}
+                          {wo.supportingSimulationEvidence.protectedRoadCount === 0
+                            ? 'None improved in this screening run'
+                            : wo.supportingSimulationEvidence.protectedRoadCount == null
+                              ? 'Not verified in this work order'
+                              : wo.supportingSimulationEvidence.protectedRoads.length > 0
+                                ? wo.supportingSimulationEvidence.protectedRoads.join(', ')
+                                : `${wo.supportingSimulationEvidence.protectedRoadCount} improved; corridor names unavailable`}
                         </strong>
                       </div>
                     </div>
                   </div>
 
                   {/* Recommended Crew & Equipment */}
-                  <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2">
-                    <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5" />
-                      RECOMMENDED MULTI-AGENCY CREW & EQUIPMENT
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                        <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">LEAD AGENCY</div>
-                        <div className="text-xs text-storm-200">BWSC - 980 Harrison Ave</div>
+                  {(() => {
+                    const SPECIALTY_CATALOG: Record<string, { name: string; agency: string; brief: string; tools: string[] }> = {
+                      FLOOD_BARRIER: {
+                        name: 'Flood Barrier Crew',
+                        agency: 'Boston PWD / OEM',
+                        brief: 'Deploy rapid-modular flood barriers & sandbag weirs to protect critical access',
+                        tools: ['Rapid-deployable modular flood barriers', '500× sandbag pallet', 'Road-closure barricades', 'High-visibility detour signage']
+                      },
+                      MOBILE_PUMP: {
+                        name: 'Mobile Pump Operators',
+                        agency: 'BWSC',
+                        brief: 'Stage and operate 2.0 m³/s trailer-mounted diesel suction pump to draw down ponding',
+                        tools: ['2.0 m³/s trailer-mounted diesel suction pump', '150 m discharge lay-flat hose', 'Suction strainer basket', 'Fuel transfer drum']
+                      },
+                      HYDRO_JETTING: {
+                        name: 'Culvert Jet-Truck Operators',
+                        agency: 'BWSC',
+                        brief: 'Clear blocked drainage inlet using high-pressure Vactor hydro-jetting truck',
+                        tools: ['High-pressure Vactor hydro-jetting truck', 'CCTV pipe camera system', 'Catch-basin grapple attachment', 'Confined-space gas monitor']
+                      }
+                    };
+                    const planMeta = wo.planId === 'plan-alpha'
+                      ? { leadAgency: 'Boston PWD / OEM', crossAgency: 'BWSC Coordination', reqSpecialty: 'FLOOD_BARRIER' }
+                      : wo.planId === 'plan-beta'
+                      ? { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'MOBILE_PUMP' }
+                      : { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'HYDRO_JETTING' };
+
+                    const onDuty = crewRoster
+                      .filter((m) => m.onDuty)
+                      .map((m) => {
+                        const user = assignableUsers.find((u) => u.accountId === m.accountId);
+                        return { ...m, displayName: user?.displayName || m.displayName || m.accountId, openTicketCount: user?.openTicketCount || 0 };
+                      });
+
+                    const specDef = SPECIALTY_CATALOG[planMeta.reqSpecialty];
+                    const primaryMatches = onDuty
+                      .filter((m) => m.specialty === planMeta.reqSpecialty)
+                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
+                    const pickedPrimary = primaryMatches[0] || null;
+
+                    const crossKeyword = planMeta.crossAgency.split(/\s+/)[0];
+                    const crossMatches = onDuty
+                      .filter((m) => m.agency && m.agency.includes(crossKeyword) && m.accountId !== pickedPrimary?.accountId)
+                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
+                    const pickedCross = crossMatches[0] || null;
+
+                    return (
+                      <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5" />
+                            AUTO-ASSIGNED SPECIALISTS, TOOLS &amp; DEPLOYMENT BRIEF
+                          </div>
+                          <span className="text-[10px] font-mono text-storm-300">
+                            Target: {wo.urgency === 'P1_CRITICAL' ? 'Immediate deployment' : 'Priority staging'} · {wo.targetLocation.name}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">LEAD AGENCY</div>
+                            <div className="text-xs text-storm-200">{planMeta.leadAgency}</div>
+                          </div>
+
+                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">CROSS-AGENCY REQUEST</div>
+                            <div className="text-xs text-storm-200">{planMeta.crossAgency}</div>
+                          </div>
+                        </div>
+
+                        {/* Auto-Picked Specialists with Per-Role Tool Reminders */}
+                        <div className="bg-onyx-900 p-2.5 rounded border border-onyx-800 space-y-2">
+                          <div className="text-[9px] font-bold text-storm-300 uppercase">
+                            AUTO-PICKED ON-DUTY SPECIALISTS (LOWEST JIRA WORKLOAD)
+                          </div>
+                          {pickedPrimary || pickedCross ? (
+                            <div className="space-y-2">
+                              {pickedPrimary && specDef && (
+                                <div className="p-2 rounded bg-onyx-950 border border-emerald-800/60 space-y-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                    <span className="font-bold text-emerald-300">
+                                      @{pickedPrimary.displayName} <span className="text-storm-300 font-normal">· {specDef.name} ({pickedPrimary.agency})</span>
+                                    </span>
+                                    <span className="text-[10px] font-mono text-cyan-300">
+                                      Lead Assignee + Jira Subtask · {pickedPrimary.openTicketCount} open tickets
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-storm-200">{specDef.brief}</div>
+                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                    {specDef.tools.map((tool, i) => (
+                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                                        {tool}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {pickedCross && (
+                                <div className="p-2 rounded bg-onyx-950 border border-blue-800/60 space-y-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                                    <span className="font-bold text-blue-300">
+                                      @{pickedCross.displayName} <span className="text-storm-300 font-normal">· Cross-Agency Coordination Liaison ({pickedCross.agency})</span>
+                                    </span>
+                                    <span className="text-[10px] font-mono text-cyan-300">
+                                      Auto-creates Jira Subtask + @mention · {pickedCross.openTicketCount} open tickets
+                                    </span>
+                                  </div>
+                                  <div className="text-[11px] text-storm-200">Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter.</div>
+                                  <div className="flex flex-wrap gap-1 pt-0.5">
+                                    {['Two-way radio kit', 'Emergency response beacon', 'Agency liaison contact list'].map((tool, i) => (
+                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
+                                        {tool}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-amber-300">
+                              No on-duty {specDef?.name || 'specialist'} found in the Crew Roster below. Add an on-duty specialist to enable automatic Jira assignment &amp; @mention briefing on dispatch.
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
+                          <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">PLAN EQUIPMENT CHECKLIST</div>
+                          <div className="flex flex-wrap gap-1">
+                            {(wo.tacticalEquipment || []).map((item, idx) => (
+                              <span
+                                key={idx}
+                                className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300"
+                              >
+                                {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                      
-                      <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                        <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">CROSS-AGENCY REQUEST</div>
-                        <div className="text-xs text-storm-200">Boston PWD / OEM Coordination</div>
-                      </div>
-                    </div>
-                    
-                    <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                      <div className="text-[9px] font-bold text-storm-400 uppercase mb-1">ROLE-SPECIFIC EQUIPMENT CHECKLIST</div>
-                      <div className="flex flex-wrap gap-1">
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          High-pressure Vactor Truck
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          CCTV Pipe Camera
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                          Catch-basin Grapple
-                        </span>
-                        <span className="px-1.5 py-0.5 bg-amber-950/30 border border-amber-700 rounded text-[10px] text-amber-300">
-                          Confined-space Gas Monitor
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Incident Commander Review & Decision Linkage */}
                   <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-1.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px]">
-                      <span className="text-storm-400 font-bold uppercase flex items-center gap-1">
+                      <span className="text-storm-300 font-bold uppercase flex items-center gap-1">
                         <ShieldCheck className="w-3.5 h-3.5 text-safety-orange" />
                         DECISION AUTHORIZATION PROVENANCE:
                       </span>
@@ -779,8 +935,8 @@ export const OperationalTicketsView: React.FC = () => {
                   </div>
 
                   {/* Staged Execution & Jira Linking Bar */}
-                  <div className="pt-2 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="pt-2 border-t border-onyx-800 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2 w-full">
                       {wo.stage === 'PREPARED_DRAFT' && (
                         <button
                           onClick={() => handleAdvanceToStaged(wo)}
@@ -819,23 +975,55 @@ export const OperationalTicketsView: React.FC = () => {
                               ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET'
                               : `LIVE JIRA ISSUE BINDING: ${wo.jiraIntegration?.linkedIssueKey || ''}`}
                           </span>
-                          {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-500" />}
+                          {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-200" />}
                         </div>
                       )}
                       {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
                         ['DEC-2026-079', 'DEC-2026-080', 'DEC-2026-081'].includes(wo.decisionId)
-                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-400 font-bold text-xs whitespace-nowrap">EXAMPLE TEMPLATE — NOT A LIVE TICKET — approve in Step 2 to create a dispatchable work order</span>
+                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold text-xs whitespace-nowrap">EXAMPLE TEMPLATE — NOT A LIVE TICKET — approve in Step 2 to create a dispatchable work order</span>
                           : <button onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded font-bold text-xs whitespace-nowrap">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'DISPATCH LIVE JIRA ISSUE'}</button>
                       )}
                       {dispatchState[wo.workOrderId] && (
                         <span className={`text-xs font-bold ${dispatchState[wo.workOrderId].status === 'error' ? 'text-red-300' : dispatchState[wo.workOrderId].status === 'success' ? 'text-emerald-300' : 'text-cyan-300'}`}>{dispatchState[wo.workOrderId].message}</span>
                       )}
                       {dispatchedLinks[wo.workOrderId] && (
-                        dispatchedLinks[wo.workOrderId].issueUrl
-                          ? <a href={dispatchedLinks[wo.workOrderId].issueUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold text-xs">{dispatchedLinks[wo.workOrderId].issueKey}</a>
-                          : <span className="text-emerald-300 font-bold text-xs">{dispatchedLinks[wo.workOrderId].issueKey}</span>
+                        <button
+                          type="button"
+                          onClick={() => openJiraIssue(dispatchedLinks[wo.workOrderId].issueKey, dispatchedLinks[wo.workOrderId].issueUrl)}
+                          className="text-cyan-300 underline font-bold text-xs hover:text-cyan-200"
+                        >
+                          {dispatchedLinks[wo.workOrderId].issueKey}
+                        </button>
                       )}
                     </div>
+
+                    {dispatchedLinks[wo.workOrderId]?.specialistSubtasks && dispatchedLinks[wo.workOrderId].specialistSubtasks!.length > 0 && (
+                      <div className="w-full p-2.5 rounded bg-emerald-950/30 border border-emerald-800/70 space-y-1.5">
+                        <div className="text-[10px] font-bold text-emerald-300 uppercase tracking-wider">
+                          CREATED SPECIALIST SUBTASKS ({dispatchedLinks[wo.workOrderId].specialistSubtasks!.length})
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {dispatchedLinks[wo.workOrderId].specialistSubtasks!.map((sub) => (
+                            <button
+                              key={sub.issueKey}
+                              type="button"
+                              onClick={() => openJiraIssue(sub.issueKey, sub.issueUrl)}
+                              className="px-2 py-1 rounded bg-onyx-950 border border-emerald-700/80 hover:border-cyan-400 text-[11px] text-emerald-200 flex items-center gap-1.5 transition-colors"
+                            >
+                              <span className="font-bold text-cyan-300 underline">{sub.issueKey}</span>
+                              <span>· @{sub.displayName}</span>
+                              <span className="text-storm-300">({sub.specialtyName})</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {dispatchedLinks[wo.workOrderId]?.subtaskWarnings && dispatchedLinks[wo.workOrderId].subtaskWarnings!.length > 0 && (
+                      <div className="w-full p-2 rounded bg-amber-950/30 border border-amber-800/70 text-[11px] text-amber-200">
+                        {dispatchedLinks[wo.workOrderId].subtaskWarnings!.join(' ')}
+                      </div>
+                    )}
 
                     {/* After-Action Review Form */}
                     {wo.stage === 'JIRA_LINKED' && (
@@ -1061,9 +1249,9 @@ export const OperationalTicketsView: React.FC = () => {
                     )}
 
                     {/* Safety Notice / Truth Gate */}
-                    <div className="flex items-center gap-1.5 text-[10px] text-storm-400 bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800">
+                    <div className="flex items-center gap-1.5 text-[10px] text-storm-300 bg-onyx-950 px-2.5 py-1 rounded border border-onyx-800">
                       <Lock className="w-3 h-3 text-amber-400 flex-shrink-0" />
-                      <span>{dispatchedLinks[wo.workOrderId] ? `Dispatched: ${dispatchedLinks[wo.workOrderId].issueKey}` : `${wo.jiraIntegration.dispatchStatus}: Human-triggered live dispatch available`}</span>
+                      <span>{dispatchedLinks[wo.workOrderId] ? `Dispatched: ${dispatchedLinks[wo.workOrderId].issueKey}` : 'Manual dispatch only — Incident Commander approval required'}</span>
                     </div>
                   </div>
                 </div>
@@ -1091,7 +1279,7 @@ export const OperationalTicketsView: React.FC = () => {
           </div>
           <p className="text-storm-300 font-sans">Approved decisions create Jira issues; configured workflow rules verify the linked server-side decision record.</p>
           {!hasRealWorkOrders && (
-            <details className="pt-1 text-[11px] text-storm-400">
+            <details className="pt-1 text-[11px] text-storm-300">
               <summary className="cursor-pointer hover:text-storm-200">About example templates</summary>
               <p className="pt-1">Examples are not live Jira issues. Approve a decision in Step 2 to create a real work order.</p>
             </details>
@@ -1152,7 +1340,7 @@ export const OperationalTicketsView: React.FC = () => {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-storm-500" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-storm-200" />
           <input
             type="text"
             value={searchQuery}
@@ -1166,13 +1354,13 @@ export const OperationalTicketsView: React.FC = () => {
       {/* Work Orders List */}
       <div className="space-y-4">
         {isLoading ? (
-          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs">
+          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">
             Loading staged operational work orders...
           </div>
         ) : filteredWorkOrders.length === 0 ? (
-          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs space-y-2">
+          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs space-y-2">
             <p>No operational work orders found matching the selected filter criteria.</p>
-            <p className="text-[11px] text-storm-500">
+            <p className="text-[11px] text-storm-200">
               Approve a mitigation decision in Step 2 to create a Jira Work Order.
             </p>
           </div>
@@ -1182,7 +1370,7 @@ export const OperationalTicketsView: React.FC = () => {
             return (
               <>
                 {real.length === 0 && (
-                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-400 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
+                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
                 )}
                 {real.map((wo) => renderWorkOrderCard(wo))}
                 {demo.length > 0 && !hasRealWorkOrders && (
@@ -1206,7 +1394,7 @@ export const OperationalTicketsView: React.FC = () => {
             <Users className="w-4 h-4" />
             Multi-Agency Crew Roster & Duty Status
           </h3>
-          <button className="text-storm-400 hover:text-storm-200">
+          <button className="text-storm-300 hover:text-storm-200">
             {rosterExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
         </div>
@@ -1214,7 +1402,7 @@ export const OperationalTicketsView: React.FC = () => {
         {rosterExpanded && (
           <div className="mt-4 space-y-4">
             {crewLoading ? (
-              <div className="text-center py-4 text-storm-400">
+              <div className="text-center py-4 text-storm-300">
                 Loading crew data...
               </div>
             ) : (
@@ -1225,8 +1413,8 @@ export const OperationalTicketsView: React.FC = () => {
                     onClick={handleSaveCrewRoster}
                     disabled={crewSaving}
                     className={`px-3 py-1.5 text-xs font-mono rounded ${
-                      crewSaving 
-                        ? 'bg-onyx-700 text-storm-500 cursor-not-allowed' 
+                      crewSaving
+                        ? 'bg-onyx-700 text-storm-200 cursor-not-allowed'
                         : 'bg-blue-900/30 text-blue-300 border border-blue-700 hover:bg-blue-900/50'
                     }`}
                   >
@@ -1298,7 +1486,7 @@ export const OperationalTicketsView: React.FC = () => {
                                 className={`px-2 py-1 rounded text-xs ${
                                   member.onDuty 
                                     ? 'bg-emerald-900/30 text-emerald-300 border border-emerald-700' 
-                                    : 'bg-onyx-700 text-storm-400'
+                                    : 'bg-onyx-700 text-storm-300'
                                 }`}
                               >
                                 {member.onDuty ? 'ON DUTY' : 'OFF DUTY'}
@@ -1316,7 +1504,7 @@ export const OperationalTicketsView: React.FC = () => {
                                   {user.openTicketCount} open tickets
                                 </span>
                               ) : (
-                                <span className="text-storm-500">-</span>
+                                <span className="text-storm-200">-</span>
                               )}
                             </td>
                           </tr>
@@ -1333,7 +1521,7 @@ export const OperationalTicketsView: React.FC = () => {
                       <div key={user.accountId} className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-storm-200">
                           {user.displayName || user.accountId}
-                          <span className="ml-2 text-storm-500">{user.openTicketCount || 0} open tickets</span>
+                          <span className="ml-2 text-storm-200">{user.openTicketCount || 0} open tickets</span>
                         </span>
                         <button
                           onClick={() => {

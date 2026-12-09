@@ -60,17 +60,17 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
     // Initialize hydrological particle streams tracing downward gradients
     const particles: Particle[] = [];
-    const maxParticles = 65;
+    const maxParticles = 90;
 
     for (let i = 0; i < maxParticles; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        speed: 0.6 + Math.random() * 1.2,
+        speed: 0.7 + Math.random() * 1.3,
         life: Math.random() * 200,
         maxLife: 150 + Math.random() * 120,
-        length: 8 + Math.random() * 16,
-        alpha: 0.15 + Math.random() * 0.45,
+        length: 10 + Math.random() * 18,
+        alpha: 0.3 + Math.random() * 0.55,
       });
     }
 
@@ -82,7 +82,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
       // 1. Draw Technical Coordinate Grid
       const gridSize = 48;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
       ctx.lineWidth = 1;
 
       ctx.beginPath();
@@ -145,7 +145,8 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           }
         }
 
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+        const pulse = 0.28 + 0.08 * Math.sin(time * 2.5);
+        ctx.strokeStyle = `rgba(148, 163, 184, ${pulse.toFixed(3)})`;
         ctx.stroke();
       }
 
@@ -185,14 +186,14 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           // Draw streamlined water flow vector
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - dirX * (p.length * 0.8), p.y - dirY * (p.length * 0.8));
-          ctx.strokeStyle = `rgba(2, 132, 199, ${p.alpha * 0.8})`;
-          ctx.lineWidth = 1.2;
+          ctx.lineTo(p.x - dirX * (p.length * 0.9), p.y - dirY * (p.length * 0.9));
+          ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.95, p.alpha * 0.95)})`;
+          ctx.lineWidth = 1.5;
           ctx.stroke();
 
           // Particle leading head
-          ctx.fillStyle = 'rgba(255, 94, 30, 0.6)';
-          ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+          ctx.fillStyle = 'rgba(255, 94, 30, 0.85)';
+          ctx.fillRect(p.x - 1, p.y - 1, 2.5, 2.5);
         }
       }
 
@@ -275,7 +276,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
           className={`flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
             flowActive
               ? 'bg-hydro-500/20 text-blue-300 border border-hydro-500/40'
-              : 'text-storm-400 hover:text-storm-200'
+              : 'text-storm-200 hover:text-storm-50'
           }`}
           title="Toggle Hydrological Surface Flow Vectors"
         >
@@ -287,7 +288,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
         <button
           onClick={() => setContourDensity(contourDensity === 'standard' ? 'high' : 'standard')}
-          className="px-2 py-1 rounded text-storm-400 hover:text-storm-200 hover:bg-onyx-800 transition-colors"
+          className="px-2 py-1 rounded text-storm-200 hover:text-storm-50 hover:bg-onyx-800 transition-colors"
           title="Toggle Topographic Contour Interval"
         >
           CONTOURS: {contourDensity.toUpperCase()}
@@ -296,11 +297,11 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
 
       {/* Technical Coordinate & Hydrological Readout Strip */}
       {showCoordinates && (
-        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] font-mono text-storm-400 bg-onyx-950/85 backdrop-blur-sm px-3 py-1.5 rounded border border-onyx-800/80 pointer-events-none z-10">
+        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-storm-300 bg-onyx-950/95 backdrop-blur-sm px-3 py-1.5 rounded border border-onyx-700/80 pointer-events-none z-10">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-storm-300">
               <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
-              <span>TERRAIN DATUM: WGS84 / UTM-31N</span>
+              <span>REFERENCE CRS: EPSG:26986 (Boston Longwood)</span>
             </span>
             <span className="hidden sm:inline text-onyx-700">|</span>
             <span className="hidden sm:inline">
@@ -314,7 +315,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
               <span className="text-safety-orange font-semibold">{coords.elevation.toFixed(1)}m</span>
             </span>
             <span className="text-onyx-700">|</span>
-            <span className="text-storm-400">RESOLUTION: 1.0m DEM</span>
+            <span className="text-storm-300">SOLVER GRID: 25.2m × 34.0m (64×64)</span>
           </div>
         </div>
       )}

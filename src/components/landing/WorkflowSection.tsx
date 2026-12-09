@@ -33,8 +33,8 @@ export const WorkflowSection: React.FC = () => {
   ];
 
   return (
-    <section id="workflow" className="py-20 bg-onyx-950 border-b border-onyx-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section id="workflow" className="scroll-mt-16 py-20 bg-onyx-950 border-b border-onyx-800/80">
+      <div data-reveal className="delta-reveal max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16">
           <div>
@@ -46,7 +46,7 @@ export const WorkflowSection: React.FC = () => {
               From Terrain Elevation to Real Work in Jira
             </h2>
           </div>
-          <p className="text-sm font-mono text-storm-400 mt-4 md:mt-0 max-w-md">
+          <p className="text-sm font-mono text-storm-300 mt-4 md:mt-0 max-w-md">
             A continuous closed loop ensuring mathematical rigor, explainability, human command, and operational execution.
           </p>
         </div>
@@ -58,7 +58,7 @@ export const WorkflowSection: React.FC = () => {
             return (
               <div
                 key={step.num}
-                className="bg-onyx-900 rounded border border-onyx-800 p-6 relative flex flex-col justify-between group hover:border-onyx-700 transition-colors shadow-tactical"
+                className="bg-onyx-900 rounded border border-onyx-800 p-6 relative flex flex-col justify-between group hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical"
               >
                 {/* Step Index Watermark */}
                 <div className="absolute top-4 right-4 font-mono text-3xl font-bold text-onyx-800 group-hover:text-onyx-700 transition-colors select-none">
@@ -71,7 +71,7 @@ export const WorkflowSection: React.FC = () => {
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="font-mono text-[10px] text-storm-400 block tracking-wider uppercase">
+                      <span className="font-mono text-[10px] text-storm-300 block tracking-wider uppercase">
                         STAGE {step.num}
                       </span>
                       <h3 className="font-display font-bold text-lg text-storm-100 tracking-tight">
@@ -86,7 +86,7 @@ export const WorkflowSection: React.FC = () => {
                 </div>
 
                 <div className="pt-4 border-t border-onyx-800/80 flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-storm-400">{step.actor}</span>
+                  <span className="text-storm-300">{step.actor}</span>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-300">
                     {step.badge}
                   </span>

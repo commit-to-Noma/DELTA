@@ -83,11 +83,11 @@ export const SiteReadinessCard: React.FC<SiteReadinessCardProps> = ({
     <section className="rounded border border-onyx-700 bg-onyx-950 p-3 space-y-2" aria-label="Site readiness">
       <div className="flex items-center justify-between">
         <h2 className="text-[11px] font-bold uppercase tracking-wide text-storm-200">Site readiness</h2>
-        <button type="button" onClick={() => void refresh()} disabled={loading} className="text-storm-400 hover:text-white disabled:opacity-50" aria-label="Refresh site readiness">
+        <button type="button" onClick={() => void refresh()} disabled={loading} className="text-storm-300 hover:text-white disabled:opacity-50" aria-label="Refresh site readiness">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
-      {loading && <p className="text-[10px] text-storm-400">Checking Jira role and Confluence space…</p>}
+      {loading && <p className="text-[10px] text-storm-300">Checking Jira role and Confluence space…</p>}
       {error && <p className="text-[10px] text-amber-200" role="status">{error}</p>}
       {!loading && readiness && (
         <div className="space-y-2 text-[10px]">

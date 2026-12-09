@@ -492,12 +492,14 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     const displaySize = baseLayout.displaySize * view.zoom;
     const cellSize = displaySize / nx;
 
+    const isBostonCatchment = nx === 64 && ny === 64 && dataset.modelledDrainageInlets.some((inlet) => inlet.inletId === 'CULVERT-01-BROOKLINE');
+
     // 1. Background Fill
     ctx.fillStyle = '#080c10'; // Onyx-950
     ctx.fillRect(0, 0, width, height);
 
-    // 1b. Render Satellite Imagery Still (if enabled)
-    if (activeLayers.satellite && satelliteImage) {
+    // 1b. Render Satellite Imagery Still (Boston Longwood only)
+    if (activeLayers.satellite && satelliteImage && isBostonCatchment) {
       ctx.drawImage(satelliteImage, originX, originY, displaySize, displaySize);
     }
 
@@ -506,13 +508,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       for (let r = 0; r < ny; r++) {
         for (let c = 0; c < nx; c++) {
           const z = dataset.elevationMatrix[r][c];
-          ctx.fillStyle = activeLayers.satellite
+          ctx.fillStyle = activeLayers.satellite && isBostonCatchment
             ? 'rgba(0, 0, 0, 0.25)'
             : getElevationColor(z);
           ctx.fillRect(originX + c * cellSize, originY + r * cellSize, cellSize + 0.4, cellSize + 0.4);
         }
       }
-    } else if (!activeLayers.satellite) {
+    } else if (!activeLayers.satellite || !isBostonCatchment) {
       ctx.fillStyle = '#111822';
       ctx.fillRect(originX, originY, displaySize, displaySize);
     }
@@ -937,19 +939,35 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.arc(px, py, 3.5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Tactical Badge Callout
+        // Tactical Badge Callout (offset per plan to avoid overlapping hospital & neighbor badges)
         ctx.font = 'bold 8.5px monospace';
         const tagText = `[${planBadge}: ${wo.stage === 'JIRA_LINKED' ? 'JIRA' : wo.stage === 'COMMANDER_STAGED' ? 'STAGED' : 'DRAFT'}]`;
         const tagWidth = ctx.measureText(tagText).width;
+        const boxW = tagWidth + 6;
+        const boxH = 13;
+
+        let rawTagX = px - boxW / 2;
+        let rawTagY = py - cellSize * 1.6 - boxH;
+        if (wo.planId === 'plan-alpha') {
+          rawTagY = py + cellSize * 1.6 + 2;
+        } else if (wo.planId === 'plan-beta') {
+          rawTagX = px - boxW - 6;
+          rawTagY = py + cellSize * 1.6 + 2;
+        } else if (wo.planId === 'plan-gamma') {
+          rawTagX = px + 4;
+          rawTagY = py - cellSize * 1.6 - boxH - 1;
+        }
+        const tagX = Math.max(4, Math.min(width - boxW - 4, rawTagX));
+        const tagY = Math.max(4, Math.min(height - boxH - 4, rawTagY));
 
         ctx.fillStyle = 'rgba(8, 12, 16, 0.90)';
-        ctx.fillRect(px - tagWidth / 2 - 3, py - cellSize * 1.6 - 13, tagWidth + 6, 13);
+        ctx.fillRect(tagX, tagY, boxW, boxH);
         ctx.strokeStyle = targetColor;
         ctx.lineWidth = 0.8;
-        ctx.strokeRect(px - tagWidth / 2 - 3, py - cellSize * 1.6 - 13, tagWidth + 6, 13);
+        ctx.strokeRect(tagX, tagY, boxW, boxH);
 
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(tagText, px - tagWidth / 2, py - cellSize * 1.6 - 3);
+        ctx.fillText(tagText, tagX + 3, tagY + 10);
 
         ctx.restore();
       }

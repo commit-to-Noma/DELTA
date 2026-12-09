@@ -221,12 +221,14 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
       };
     });
     
-    // Enrich onDutyCrew with workload information
+    // Enrich onDutyCrew with workload information without wiping roster displayName
     const enrichedOnDutyCrew = onDutyCrew.map(member => {
-      const workloadInfo = workloadMap[member.accountId] || { openTicketCount: 0, displayName: '', emailAddress: '' };
+      const workloadInfo = workloadMap[member.accountId];
       return {
         ...member,
-        ...workloadInfo
+        openTicketCount: workloadInfo?.openTicketCount ?? member.openTicketCount ?? 0,
+        displayName: workloadInfo?.displayName || member.displayName || member.accountId,
+        emailAddress: workloadInfo?.emailAddress || member.emailAddress || ''
       };
     });
     
@@ -303,6 +305,9 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
         
         recommendation.recommendedCrew.push({
           specialty: specialtyId,
+          specialtyName: specialty.name,
+          roleBrief: specialty.description,
+          toolsToBring: [...specialty.equipmentChecklist],
           user: {
             accountId: recommendedSpecialist.accountId,
             displayName: recommendedSpecialist.displayName,
@@ -336,8 +341,16 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
           );
           
           if (!alreadyRecommended) {
+            const coordEquipment = [
+              'Two-way radio kit',
+              'Emergency response beacon',
+              'Agency liaison contact list'
+            ];
             recommendation.recommendedCrew.push({
               specialty: 'COORDINATION_LIAISON',
+              specialtyName: 'Cross-Agency Coordination Liaison',
+              roleBrief: 'Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter',
+              toolsToBring: [...coordEquipment],
               user: {
                 accountId: coordinationSpecialist.accountId,
                 displayName: coordinationSpecialist.displayName,
@@ -346,13 +359,8 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
               openTicketCount: coordinationSpecialist.openTicketCount || 0,
               agency: coordinationSpecialist.agency
             });
-            
+
             // Add general coordination equipment if not already present
-            const coordEquipment = [
-              'Two-way radio kit',
-              'Emergency response beacon',
-              'Agency liaison contact list'
-            ];
             coordEquipment.forEach(item => {
               if (!recommendation.equipmentChecklist.includes(item)) {
                 recommendation.equipmentChecklist.push(item);
@@ -397,8 +405,18 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
       const usersResponse = await api.asUser().requestJira(
         route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=25`
       );
-      users = await usersResponse.json();
-      if (!Array.isArray(users)) users = [];
+      const rawUsers = await usersResponse.json();
+      if (Array.isArray(rawUsers)) {
+        const seenIds = new Set();
+        users = rawUsers.filter((u) => {
+          if (!u?.accountId || seenIds.has(u.accountId)) return false;
+          if (u.accountType && u.accountType !== 'atlassian') return false;
+          const displayName = typeof u.displayName === 'string' ? u.displayName : '';
+          if (/\bbot\b|bitbucket|service[\s_-]*account|\bautomation\b/i.test(displayName)) return false;
+          seenIds.add(u.accountId);
+          return true;
+        });
+      }
     } catch (error) {
       console.warn('[DELTA] Assignable-user search failed; falling back to current Jira user:', error);
     }
@@ -426,8 +444,17 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
       };
     }
     
-    // For each user, get their open ticket count
-    const usersWithWorkload = await Promise.all(users.map(async (user) => {
+    // Fetch open issue counts across all assignable users in a single JQL call
+    // (/rest/api/3/search/jql does not return `total`, so we count issues per assignee in JS).
+    const openCountByAccountId = new Map();
+    let workloadFailed = false;
+    const quotedAccountIds = users
+      .map((u) => u?.accountId)
+      .filter(Boolean)
+      .map((id) => `"${String(id).replace(/"/g, '\\"')}"`)
+      .join(', ');
+
+    if (quotedAccountIds) {
       try {
         const searchResponse = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
           method: 'POST',
@@ -435,27 +462,38 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            jql: `assignee = "${user.accountId}" AND status != Done AND status != Cancelled ORDER BY created DESC`,
-            maxResults: 0 // We only need the count
+            jql: `project = "${projectKey}" AND assignee in (${quotedAccountIds}) AND statusCategory != Done`,
+            fields: ['assignee'],
+            maxResults: 100
           })
         });
-        
+
         const searchResult = await searchResponse.json();
-        const openTicketCount = searchResult.total || 0;
-        
-        return {
-          ...user,
-          openTicketCount
-        };
+        const issues = Array.isArray(searchResult?.issues) ? searchResult.issues : [];
+        for (const issue of issues) {
+          const assigneeId = issue?.fields?.assignee?.accountId;
+          if (assigneeId) {
+            openCountByAccountId.set(assigneeId, (openCountByAccountId.get(assigneeId) || 0) + 1);
+          }
+        }
       } catch (error) {
-        console.warn(`Failed to fetch workload for user ${user.accountId}:`, error);
-        return {
-          ...user,
-          openTicketCount: null,
-          workloadStatus: 'UNAVAILABLE'
-        };
+        workloadFailed = true;
+        console.warn('[DELTA] Failed to fetch project workload via JQL:', error);
       }
-    }));
+    }
+
+    const usersWithWorkload = users.map((user) => (
+      workloadFailed
+        ? {
+            ...user,
+            openTicketCount: null,
+            workloadStatus: 'UNAVAILABLE'
+          }
+        : {
+            ...user,
+            openTicketCount: openCountByAccountId.get(user.accountId) || 0
+          }
+    ));
     
     return {
       success: true,

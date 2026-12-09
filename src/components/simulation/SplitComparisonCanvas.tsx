@@ -156,7 +156,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'side-by-side'
                 ? 'bg-onyx-800 text-white font-bold shadow-inner'
-                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
+                : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <Columns className="w-3 h-3 text-cyan-400" />
@@ -168,7 +168,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'curtain'
                 ? 'bg-onyx-800 text-white font-bold shadow-inner'
-                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
+                : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <SlidersHorizontal className="w-3 h-3 text-safety-orange" />
@@ -180,7 +180,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded transition-colors ${
               comparisonMode === 'swipe'
                 ? 'bg-onyx-800 text-white font-bold'
-                : 'text-storm-400 hover:text-storm-200'
+                : 'text-storm-300 hover:text-storm-200'
             }`}
           >
             <Layers className="w-3 h-3 text-purple-400" />
@@ -192,7 +192,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'delta'
                 ? 'bg-onyx-800 text-white font-bold shadow-inner'
-                : 'text-storm-400 hover:text-storm-200 hover:bg-onyx-850'
+                : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850'
             }`}
           >
             <Layers className="w-3 h-3 text-emerald-400" />
@@ -200,7 +200,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           </button>
         </div>
 
-        <div className="text-[10px] font-mono text-storm-400">
+        <div className="text-[10px] font-mono text-storm-300">
           Convention: <span className="text-storm-200">Δh = h_baseline − h_plan</span>{' '}
           (<span className="text-emerald-400">+ drawdown</span> · <span className="text-amber-400">− adverse ponding</span>)
         </div>
@@ -215,7 +215,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
               <span className="font-bold text-storm-200 uppercase tracking-wider">
                 {baselineLabel}
               </span>
-              <span className="text-storm-400">IDENTICAL STORM &amp; DISRUPTIONS</span>
+              <span className="text-storm-300">IDENTICAL STORM &amp; DISRUPTIONS</span>
             </div>
             <div className="flex-1 relative min-h-[340px]">
               <GeographicSimulationCanvas
@@ -268,7 +268,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'curtain' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative flex-1 min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {/* Base Layer: Selected Intervention Plan (Full width, visible on right side of curtain) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas
@@ -324,7 +324,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
           {/* Curtain Slider Control */}
           <div className="flex items-center gap-3 bg-onyx-950 border border-onyx-800 rounded-lg px-3 py-2 text-[10px] font-mono shadow-sm">
-            <span className="text-storm-400 flex items-center gap-1">
+            <span className="text-storm-300 flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-storm-400"></span>
               Baseline ({curtainPercent}%)
             </span>
@@ -369,7 +369,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'swipe' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative flex-1 min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {/* Base Layer: Selected Intervention Plan (Full width) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas
@@ -425,7 +425,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
           {/* Curtain Slider Control */}
           <div className="flex items-center gap-3 bg-onyx-950 border border-onyx-800 rounded px-3 py-1.5 text-[10px] font-mono">
-            <span className="text-storm-400">Baseline ({curtainPercent}%)</span>
+            <span className="text-storm-300">Baseline ({curtainPercent}%)</span>
             <input
               type="range"
               aria-label="Baseline versus intervention swipe slider"
@@ -448,7 +448,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
               <span className="text-safety-orange font-bold">
                 CELL [{cellReading.row}, {cellReading.col}]
               </span>
-              <span className="text-storm-400">
+              <span className="text-storm-300">
                 Elev {cellReading.elevationM.toFixed(2)}m
               </span>
               <span className="text-storm-200">
@@ -481,14 +481,14 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
                   Δh = {(cellReading.signedDeltaM * 100).toFixed(1)} cm ({(Math.abs(cellReading.signedDeltaM) * 100).toFixed(1)} cm MORE water under plan)
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded bg-onyx-900 border border-onyx-700 text-storm-400">
+                <span className="px-2 py-0.5 rounded bg-onyx-900 border border-onyx-700 text-storm-300">
                   Δh = {(cellReading.signedDeltaM * 100).toFixed(1)} cm (No material change)
                 </span>
               )}
             </div>
           </div>
         ) : (
-          <div className="text-storm-400">
+          <div className="text-storm-300">
             Hover or click any cell on either map to inspect synchronized Baseline depth, Intervention depth, and signed Δh = h_baseline − h_plan.
           </div>
         )}

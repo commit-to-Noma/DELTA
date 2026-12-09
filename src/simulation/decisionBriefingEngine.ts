@@ -434,12 +434,31 @@ export function generateDecisionBriefing(
   // 6. Cross-Scenario Matrix (compute or retrieve cached for exact disruption configuration)
   const activeDisruptionIds = meta.activeDisruptionIds ?? ['disruption-brookline-culvert'];
   const matrix = crossProfileMatrix ?? getOrComputeCrossProfileMatrix(dataset, 20.0, 240.0, activeDisruptionIds);
+  const benchmarkCount = matrix.filter((profile) => profile.isRegionalBenchmark).length;
+  const syntheticProfileCount = matrix.length - benchmarkCount;
+  const planGammaTopRankCount = matrix.filter((profile) => {
+    const gammaStorage = profile.plans['plan-gamma'].avoidedStorageM3;
+    const otherBestStorage = Math.max(
+      profile.plans['plan-alpha'].avoidedStorageM3,
+      profile.plans['plan-beta'].avoidedStorageM3
+    );
+    return Number.isFinite(gammaStorage) && Number.isFinite(otherBestStorage) && gammaStorage >= otherBestStorage;
+  }).length;
+  const planAlphaAdverseProfileCount = matrix.filter(
+    (profile) => profile.plans['plan-alpha'].adverseCellCount > 0
+  ).length;
 
   const keyInsights: string[] = [
-    `Evaluation covers 1 NOAA Atlas 14 regional benchmark (Station 19-0770, 104.2 mm) and ${matrix.length - 1} exploratory synthetic stress profiles.`,
-    'Plan Gamma (Culvert Jetting) consistently delivers the greatest volume reduction across all profiles with zero adverse spatial deflection.',
-    'Plan Alpha (Francis St Barrier) produces localized deflection surcharge in adjacent cells across convective events.',
-    'Plan Beta (Mobile Pump) shows high percentage utilization but is extraction-rate capped at 2.0 m³/s.'
+    matrix.length === 0
+      ? 'No cross-profile comparison results were supplied; robustness claims are unavailable.'
+      : `Evaluation covers ${benchmarkCount} NOAA Atlas 14 regional benchmark${benchmarkCount === 1 ? '' : 's'} and ${syntheticProfileCount} exploratory synthetic stress profile${syntheticProfileCount === 1 ? '' : 's'}.`,
+    matrix.length === 0
+      ? 'No plan rankings are available across profiles.'
+      : `Plan Gamma has the highest modeled avoided storage in ${planGammaTopRankCount} of ${matrix.length} evaluated profiles (ties included).`,
+    matrix.length === 0
+      ? 'No Plan Alpha cross-profile adverse-deflection results are available.'
+      : `Plan Alpha shows adverse spatial deflection in ${planAlphaAdverseProfileCount} of ${matrix.length} evaluated profiles.`,
+    'Plan Beta pump is modeled with a 2.0 m³/s extraction-rate cap.'
   ];
 
   // 7. Governance Staging

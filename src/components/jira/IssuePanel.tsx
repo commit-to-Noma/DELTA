@@ -19,7 +19,12 @@ import {
   getStoredWorkOrders, 
   saveStoredWorkOrder
 } from '../../simulation/workOrderEngine';
-import { buildPanelDecisionSummary, issuePanelState, storedConfluenceAuditUrl } from '../../simulation/phase2Ux';
+import {
+  buildPanelDecisionSummary,
+  issuePanelState,
+  simulationMatchesEvaluation,
+  storedConfluenceAuditUrl
+} from '../../simulation/phase2Ux';
 import { HydraulicPayoffCard } from '../common/HydraulicPayoffCard';
 
 interface IssuePanelProps {
@@ -66,18 +71,23 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
   const [issueKey, setIssueKey] = useState<string>(initialIssueKey || '');
   const [snapshot, setSnapshot] = useState<any>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
+
+  const fetchSnapshot = async (isMounted?: () => boolean) => {
+    setSnapshotError(null);
+    try {
+      const result: any = await invokeSafe('getSimulationSnapshotForPanel');
+      if (isMounted && !isMounted()) return;
+      if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
+      setSnapshot(result);
+    } catch (error) {
+      if (isMounted && !isMounted()) return;
+      setSnapshotError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   useEffect(() => {
     let active = true;
-    invokeSafe('getSimulationSnapshotForPanel')
-      .then((result: any) => {
-        if (!active) return;
-        if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
-        setSnapshot(result);
-      })
-      .catch((error) => {
-        if (!active) return;
-        setSnapshotError(error instanceof Error ? error.message : String(error));
-      });
+    fetchSnapshot(() => active);
     return () => { active = false; };
   }, []);
   const [linkedDecision, setLinkedDecision] = useState<LinkedDecision | null>(null);
@@ -220,16 +230,9 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
     ? snapshot.simulation.data
     : null;
   const snapshotEvaluation = snapshot?.evaluation?.data;
-  const evaluationScenario = snapshotEvaluation?.canonicalScenario;
-  const runDisruptions = Array.isArray(snapshotRun?.activeDisruptionIds) ? [...snapshotRun.activeDisruptionIds].sort() : null;
-  const evaluationDisruptions = Array.isArray(evaluationScenario?.activeDisruptionIds) ? [...evaluationScenario.activeDisruptionIds].sort() : null;
   const snapshotMatchesEvaluation = Boolean(
-    snapshot?.simulation?.status === 'COMPLETED_RUN' &&
     snapshot?.evaluation?.status === 'COMPLETED_EVALUATION' &&
-    snapshotRun?.stormId === evaluationScenario?.stormId &&
-    runDisruptions &&
-    evaluationDisruptions &&
-    JSON.stringify(runDisruptions) === JSON.stringify(evaluationDisruptions)
+    simulationMatchesEvaluation(snapshotRun, snapshotEvaluation)
   );
   const planBeta = snapshotMatchesEvaluation
     ? snapshotEvaluation?.differentials?.['plan-beta']
@@ -246,9 +249,11 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           <div>
             <div className="font-bold text-sm tracking-wide text-gray-900 flex items-center gap-2">
               <span>DELTA HYDRAULIC DECISION CONTEXT</span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
-                {issueKey}
-              </span>
+              {issueKey && (
+                <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
+                  {issueKey}
+                </span>
+              )}
             </div>
             <div className="text-[10px] text-gray-500 font-sans">
               2D Diffusive-Wave Hydrodynamic Screening Ledger
@@ -258,7 +263,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => fetchLinkedDecision(issueKey)}
+            onClick={() => {
+              fetchLinkedDecision(issueKey);
+              fetchSnapshot();
+            }}
             disabled={isLoading}
             className="px-2.5 py-1 rounded bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1 transition-colors text-[11px]"
             title="Refresh decision context"
@@ -310,17 +318,30 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
         />
       ) : (
         <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px]" data-testid="flood-impact-snapshot">
-          <div className="mb-2 font-bold uppercase tracking-wider text-gray-800">Live catchment risk summary</div>
+          <div className="mb-2 font-bold uppercase tracking-wider text-gray-800">Saved simulation snapshot</div>
           {snapshotRun ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <span>Baseline peak depth<br /><strong className="text-blue-700">{snapshotRun.maxWaterDepthM ?? '—'} m</strong></span>
-              <span>Baseline storage<br /><strong className="text-blue-700">{Math.round(snapshotRun.currentStorageM3 || 0).toLocaleString()} m³</strong></span>
-              <span>Plan Beta avoided volume<br /><strong className="text-green-700">
-                {planBeta?.avoidedSurfaceVolumeM3 != null
-                  ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
-                  : 'No matching comparison'}
-              </strong></span>
-            </div>
+            <>
+              <div className="mb-2 text-gray-500">
+                Saved at T+{Number.isFinite(snapshotRun.elapsedSimulationSeconds)
+                  ? `${Math.round(snapshotRun.elapsedSimulationSeconds)}s`
+                  : 'time unavailable'}
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <span>Saved-run peak depth<br /><strong className="text-blue-700">
+                  {Number.isFinite(snapshotRun.maxWaterDepthM) ? `${snapshotRun.maxWaterDepthM} m` : '—'}
+                </strong></span>
+                <span>Saved-run surface storage<br /><strong className="text-blue-700">
+                  {Number.isFinite(snapshotRun.currentStorageM3)
+                    ? `${Math.round(snapshotRun.currentStorageM3).toLocaleString()} m³`
+                    : '—'}
+                </strong></span>
+                <span>Plan Beta avoided volume<br /><strong className="text-green-700">
+                  {planBeta?.avoidedSurfaceVolumeM3 != null
+                    ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
+                    : 'No matching comparison'}
+                </strong></span>
+              </div>
+            </>
           ) : (
             <div className="text-gray-500">
               {snapshot?.simulation?.status === 'STALE_RUN'
@@ -330,7 +351,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           )}
           {snapshotRun && !snapshotMatchesEvaluation && (
             <p className="mt-1 text-[10px] text-gray-500">
-              Plan Beta metrics are hidden until the saved storm profile and disruption set match this simulation.
+              Plan Beta metrics are hidden until the saved run and evaluation have the same canonical scenario and disruption set.
             </p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
@@ -583,7 +604,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               <div className="bg-gray-50 p-2 rounded border border-yellow-200 flex items-start gap-2 text-[10px] text-yellow-700 font-sans">
                 <Lock className="w-3.5 h-3.5 text-yellow-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-yellow-700">LIVE_DISPATCH_LOCKED:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
+                  <strong className="text-yellow-700">Manual Dispatch Policy:</strong> Autonomous live ticket dispatch is locked by server safety policy. Requires verbal Incident Commander radio order.
                 </div>
               </div>
               </div>
@@ -599,10 +620,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               <div className="font-bold text-yellow-700 uppercase">NO DECISION RECORD LINKED</div>
               <p className="text-gray-700 text-[11px] font-sans pt-0.5">
                 This Jira incident issue is not currently linked to an approved DELTA mitigation decision in Forge KVS.
-                Review the live catchment risk summary above, then link a decision or open the Ops Center to run the storm.
+                Review the saved simulation snapshot above, then link a decision or open the Ops Center to run the storm.
               </p>
               <p className="text-gray-700 text-[11px] font-sans pt-1">
-                Open the DELTA project page, run a simulation, and click Save Snapshot to attach live flood metrics to this issue.
+                Open DELTA Engine, run a simulation, and click Save Snapshot to make the latest project run available in this panel.
               </p>
             </div>
           </div>

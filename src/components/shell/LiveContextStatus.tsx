@@ -26,7 +26,7 @@ export const LiveContextStatus: React.FC = () => {
   }, []);
 
   return (
-    <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-400" title="Live Atlassian context">
+    <div className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-300" title="Live Atlassian context">
       <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
       <span className="text-storm-200">{projectKey ? `Project ${projectKey}` : 'Project —'}</span>
       <span>·</span><span>{authLabel}</span>

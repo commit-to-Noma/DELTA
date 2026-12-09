@@ -50,6 +50,7 @@ import {
 } from '../../simulation/SplitComparisonCanvas';
 import { CanvasLayerDock } from '../../simulation/CanvasLayerDock';
 import { prepareWorkOrderFromDecision, saveStoredWorkOrder } from '../../../simulation/workOrderEngine';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 
 interface InterventionsViewProps {
   onNavigateToDecisions?: () => void;
@@ -204,7 +205,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         );
       default:
         return (
-          <span className="px-1.5 py-0.5 rounded bg-onyx-800 text-storm-400 border border-onyx-700 text-[9px] font-mono font-bold">
+          <span className="px-1.5 py-0.5 rounded bg-onyx-800 text-storm-300 border border-onyx-700 text-[9px] font-mono font-bold">
             INCONCLUSIVE
           </span>
         );
@@ -340,14 +341,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
             <select
               aria-label="Intervention evaluation rainfall profile"
+              title={activeProfile.name}
               value={activeProfileId}
               onChange={(e) => setActiveProfileId(e.target.value)}
               disabled={isComputingEvaluation}
-              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange max-w-[260px]"
+              className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
             >
               {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {plainStormLabel(p)} — {p.name}
+                  {plainStormLabel(p)}
                 </option>
               ))}
             </select>
@@ -447,18 +449,18 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
               {diff ? (
                 <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono">
-                  <span className={diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-400'}>
+                  <span className={diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-300'}>
                     {diff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
                     {diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided
                   </span>
-                  <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-400'}>
+                  <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}>
                     {diff.spatialDeflection.adverseCellCount > 0
                       ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm rise (${diff.spatialDeflection.adverseCellCount} cells)`
                       : '0 adverse cells'}
                   </span>
                 </div>
               ) : (
-                <div className="text-[10px] font-mono text-storm-500 mt-1.5">
+                <div className="text-[10px] font-mono text-storm-200 mt-1.5">
                   {isComputingEvaluation
                     ? `Computing ${evaluationProgress?.scenarioLabel || 'scenarios'}…`
                     : evaluationCancelled
@@ -562,7 +564,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     style={{ width: `${Math.min(100, Math.max(0, evaluationProgress?.overallPercent ?? 0))}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-storm-400">
+                <p className="text-[11px] text-storm-300">
                   Running all four hydraulic scenarios with shared rainfall and drainage conditions.
                 </p>
               </div>
@@ -623,27 +625,28 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
               <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Avoided Storage</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Avoided Storage</span>
                   <span className="text-sm font-bold text-emerald-400">
                     {selectedDiff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
                     {selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Peak Depth Δ</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
                   <span className="text-sm font-bold text-white">
-                    {selectedDiff.peakDepthReductionM >= 0 ? '-' : '+'}
-                    {(Math.abs(selectedDiff.peakDepthReductionM) * 100).toFixed(1)} cm
+                    {Math.abs(selectedDiff.peakDepthReductionM) * 100 < 0.05
+                      ? '0.0 cm'
+                      : `${selectedDiff.peakDepthReductionM > 0 ? '-' : '+'}${(Math.abs(selectedDiff.peakDepthReductionM) * 100).toFixed(1)} cm`}
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Intervention Sink</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Intervention Sink</span>
                   <span className="text-sm font-bold text-cyan-300">
                     {selectedDiff.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-400 uppercase block">Net Road Screening Δ</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Net Road Screening Δ</span>
                   <span className="text-sm font-bold text-storm-100">
                     {selectedDiff.roadTransitions.netProtectedRoadCount >= 0 ? '+' : ''}
                     {selectedDiff.roadTransitions.netProtectedRoadCount} corridors
@@ -652,7 +655,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
 
               {/* Drainage Attribution Breakdown */}
-              <div className="text-[10px] font-mono text-storm-400 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 space-y-0.5">
+              <div className="text-[10px] font-mono text-storm-300 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 space-y-0.5">
                 <div>
                   Background Inlets: <span className="text-storm-200">{selectedDiff.inletDrainageAccounting.backgroundInletDrainageM3.toLocaleString()} m³</span>
                 </div>
@@ -722,19 +725,19 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="px-3.5 pb-3 pt-1 border-t border-onyx-800 space-y-2 text-[11px]">
                   <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
                     <div className="bg-onyx-950 border border-onyx-800 rounded p-1.5 text-center">
-                      <span className="text-storm-400 block">Avoided ≥30cm</span>
+                      <span className="text-storm-300 block">Avoided ≥30cm</span>
                       <span className="text-emerald-400 font-bold text-xs">
                         {selectedDiff.temporalThresholds.avoided30cmRoadCount}
                       </span>
                     </div>
                     <div className="bg-onyx-950 border border-onyx-800 rounded p-1.5 text-center">
-                      <span className="text-storm-400 block">Delayed ≥30cm</span>
+                      <span className="text-storm-300 block">Delayed ≥30cm</span>
                       <span className="text-cyan-300 font-bold text-xs">
                         {selectedDiff.temporalThresholds.delayed30cmRoadCount}
                       </span>
                     </div>
                     <div className="bg-onyx-950 border border-onyx-800 rounded p-1.5 text-center">
-                      <span className="text-storm-400 block">Earlier/New</span>
+                      <span className="text-storm-300 block">Earlier/New</span>
                       <span className="text-amber-300 font-bold text-xs">
                         {selectedDiff.temporalThresholds.acceleratedOrNewlyCrossed30cmRoadCount}
                       </span>
@@ -750,7 +753,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                         >
                           <span className="text-storm-200 truncate">{c.assetName}</span>
                           <span className="flex-shrink-0 text-right">
-                            <span className="text-storm-400">
+                            <span className="text-storm-300">
                               {formatSecondsCompact(c.baselineCrossingSeconds)} → {formatSecondsCompact(c.planCrossingSeconds)}
                             </span>{' '}
                             <span
@@ -761,7 +764,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                                   ? 'text-cyan-300'
                                   : c.outcome === 'ACCELERATED' || c.outcome === 'NEWLY_CROSSED'
                                   ? 'text-amber-300'
-                                  : 'text-storm-400'
+                                  : 'text-storm-300'
                               }`}
                             >
                               [{c.outcome === 'DELAYED' && c.deltaSeconds ? `+${formatSecondsCompact(c.deltaSeconds)}` : c.outcome}]
@@ -771,12 +774,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                       ))}
                     </div>
                   ) : (
-                    <div className="text-[10px] font-mono text-storm-400 bg-onyx-950 border border-onyx-850 rounded px-2.5 py-2">
+                    <div className="text-[10px] font-mono text-storm-300 bg-onyx-950 border border-onyx-850 rounded px-2.5 py-2">
                       No critical road segments crossed the 30 cm screening tier during this simulated horizon.
                     </div>
                   )}
 
-                  <p className="text-[10px] text-storm-400 leading-snug">
+                  <p className="text-[10px] text-storm-300 leading-snug">
                     {selectedDiff.temporalThresholds.disclosure}
                   </p>
                 </div>
@@ -808,7 +811,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     </div>
                   ))}
                 </div>
-                <div className="text-[10px] text-storm-400 pt-1 border-t border-onyx-800">
+                <div className="text-[10px] text-storm-300 pt-1 border-t border-onyx-800">
                   Culvert CULVERT-01-BROOKLINE is modelled as a road-deck point sink on cell [17, 26] (12.5 m³/s screening heuristic).
                 </div>
               </div>
@@ -840,18 +843,20 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   
                   // Format the lead explanation based on key metrics
                   let leadExplanation = '';
-                  if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
+                  if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN') {
+                    leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak-depth reduction, ${recommendedDiff.protectedRoadCount} road corridors improved in the 30 cm depth screen), but overall impact is INCONCLUSIVE for this scenario. These results do not verify field access.`;
+                  } else if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
                     if (recommendedDiff.peakDepthReductionM > 0.05) {
-                      leadExplanation = `${recommendedPlan.name} removed ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of floodwater and reduced peak flooding by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm, helping keep critical roads passable.`;
+                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ and peak depth by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm. This screening does not verify road or vehicle access.`;
                     } else {
-                      leadExplanation = `${recommendedPlan.name} prevented ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ of flood accumulation in the catchment.`;
+                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³. This screening does not verify road or vehicle access.`;
                     }
                   } else if (recommendedDiff.protectedRoadCount > 0) {
-                    leadExplanation = `${recommendedPlan.name} kept ${recommendedDiff.protectedRoadCount} critical road${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} above the 30cm impassability threshold.`;
+                    leadExplanation = `${recommendedPlan.name} moved ${recommendedDiff.protectedRoadCount} critical road corridor${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} below DELTA's 30 cm depth-screening threshold. This does not certify passability.`;
                   } else if (recommendedDiff.improvedHospitalCount > 0) {
-                    leadExplanation = `${recommendedPlan.name} improved access to ${recommendedDiff.improvedHospitalCount} hospital${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''} during the emergency.`;
+                    leadExplanation = `${recommendedPlan.name} improved modeled inundation screening at ${recommendedDiff.improvedHospitalCount} hospital site${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''}. This does not certify route or facility access.`;
                   } else {
-                    leadExplanation = `${recommendedPlan.name} delivered the strongest overall hydraulic performance.`;
+                    leadExplanation = `${recommendedPlan.name} delivered the strongest modeled hydraulic result in this scenario.`;
                   }
                   
                   return (
@@ -883,8 +888,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   }
                   
                   return (
-                    <div key={planId} className="text-storm-400 pl-2 border-l border-onyx-700">
-                      <span className="text-storm-300">{plan.name}</span> ranked lower due to {reason}.
+                    <div key={planId} className="text-storm-300 pl-2 border-l border-onyx-700">
+                      <span className="text-storm-300">{plan.name}</span> ranked lower because it {reason}.
                     </div>
                   );
                 })}
@@ -906,7 +911,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsApprovalModalOpen(false)}
-                className="text-storm-400 hover:text-white"
+                className="text-storm-300 hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -921,25 +926,25 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <div className="bg-onyx-950 border border-onyx-800 rounded p-3 space-y-1.5 text-[11px]">
               <div className="text-white font-bold">{selectedPlanDef.name}</div>
               <div className="text-storm-300">Profile: {evaluationResult.simulationMetadata.profileLabel}</div>
-              <div className="text-storm-400">
+              <div className="text-storm-300">
                 Disruptions: {evaluationResult.simulationMetadata.disruptionId} · Hash:{' '}
                 <span className="text-cyan-300">{activeScenarioHash}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 pt-1.5">
                 <div>
-                  <span className="text-storm-500 block">Avoided Volume</span>
+                  <span className="text-storm-200 block">Avoided Volume</span>
                   <span className="text-emerald-400 font-bold">
                     +{selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
                   </span>
                 </div>
                 <div>
-                  <span className="text-storm-500 block">Peak Depth Δ</span>
+                  <span className="text-storm-200 block">Peak Depth Δ</span>
                   <span className="text-white font-bold">
-                    -{(selectedDiff.peakDepthReductionM * 100).toFixed(1)} cm
+                    {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-storm-500 block">Adverse Cells</span>
+                  <span className="text-storm-200 block">Adverse Cells</span>
                   <span className="text-amber-300 font-bold">
                     {selectedDiff.spatialDeflection.adverseCellCount}
                   </span>

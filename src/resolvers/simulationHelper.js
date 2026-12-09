@@ -97,6 +97,20 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
     }
     
     // Prepare the hydraulic configuration
+    const numCells = nx * ny;
+    const defaultInfilMmPerHour = modifiedCatchment.metadata?.infiltrationRateMmPerHour ?? 2.0;
+    const infiltrationRate = new Float64Array(numCells);
+    infiltrationRate.fill((defaultInfilMmPerHour / 1000) / 3600);
+
+    const drainageInlets = (modifiedCatchment.modelledDrainageInlets || []).map((inlet) => ({
+      index: inlet.gridIndex ?? inlet.index,
+      capacityM3PerSec: inlet.designCapacityM3PerSec ?? inlet.capacityM3PerSec ?? 0,
+      blockageRatio: inlet.inletId === 'CULVERT-01-BROOKLINE'
+        ? blockagePercentage / 100.0
+        : (inlet.blockageRatio ?? inlet.defaultBlockageRatio ?? 0),
+      inletId: inlet.inletId
+    }));
+
     const config = {
       nx: nx,
       ny: ny,
@@ -104,8 +118,8 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
       dy: dy,
       elevation: elevationArray,
       manningN: modifiedCatchment.metadata?.manningN || 0.025,
-      infiltrationRate: null, // Not available in this dataset
-      drainageInlets: modifiedCatchment.modelledDrainageInlets || [],
+      infiltrationRate,
+      drainageInlets,
       openBoundaryIndices: [] // Not available in this dataset
     };
     
@@ -148,43 +162,28 @@ function executeWhatIfSimulation(rainfallScale, blockagePercentage) {
       drainageByInletId: finalState.accounting.drainageByInletId || {}
     };
     
-    // Add hospital corridor passability assessment
-    // Check actual hospital cells in the dataset rather than catchment-wide maximum
-    let hospitalRouteMaxDepth = 0;
-    
-    // Find hospital-related cells in the dataset and check their water depths
-    if (modifiedCatchment.hospitalCells && Array.isArray(modifiedCatchment.hospitalCells)) {
-      // Check water depth at each hospital cell
-      for (const cellIndex of modifiedCatchment.hospitalCells) {
-        if (cellIndex >= 0 && cellIndex < finalState.waterDepth.length) {
-          const depth = finalState.waterDepth[cellIndex];
-          if (depth > hospitalRouteMaxDepth) {
-            hospitalRouteMaxDepth = depth;
-          }
-        }
-      }
+    const hospitalCells = Array.isArray(modifiedCatchment.hospitalCells)
+      ? modifiedCatchment.hospitalCells.filter((index) =>
+        Number.isInteger(index) && index >= 0 && index < finalState.waterDepth.length)
+      : [];
+
+    if (hospitalCells.length === 0) {
+      results.hospitalCellScreening = {
+        status: 'UNAVAILABLE',
+        reason: 'Catchment data does not provide hospital cell locations.'
+      };
     } else {
-      // Fallback: use a representative sampling of central grid cells as hospital area
-      // This assumes a central hospital area in the Boston Longwood dataset
-      const centerX = Math.floor(nx / 2);
-      const centerY = Math.floor(ny / 2);
-      const sampleRadius = Math.min(nx, ny) / 8; // Sample a central area
-      
-      for (let y = Math.max(0, centerY - sampleRadius); y <= Math.min(ny - 1, centerY + sampleRadius); y++) {
-        for (let x = Math.max(0, centerX - sampleRadius); x <= Math.min(nx - 1, centerX + sampleRadius); x++) {
-          const index = y * nx + x;
-          if (index < finalState.waterDepth.length) {
-            const depth = finalState.waterDepth[index];
-            if (depth > hospitalRouteMaxDepth) {
-              hospitalRouteMaxDepth = depth;
-            }
-          }
-        }
-      }
+      const maxDepthM = hospitalCells.reduce(
+        (maximum, index) => Math.max(maximum, finalState.waterDepth[index]),
+        0
+      );
+      results.hospitalCellScreening = {
+        status: 'SCREENED',
+        maxDepthM,
+        thresholdM: 0.30,
+        belowThreshold: maxDepthM < 0.30
+      };
     }
-    
-    results.hospitalCorridorMaximumDepthM = hospitalRouteMaxDepth;
-    results.hospitalCorridorPassability = hospitalRouteMaxDepth < 0.30; // Passable if depth < 30cm
     
     return {
       success: true,

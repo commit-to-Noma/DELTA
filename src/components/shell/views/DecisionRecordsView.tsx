@@ -21,6 +21,7 @@ import {
   saveStoredWorkOrder, 
   OperationalWorkOrder 
 } from '../../../simulation/workOrderEngine';
+import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
 
 interface StoredDecisionRecord {
   decisionId: string;
@@ -109,9 +110,9 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
             ? `+${r.differentialMetrics.avoidedSurfaceVolumeM3.toLocaleString()} m³`
             : r.physicalMetrics?.inundationReduction;
           const depthDelta = r.differentialMetrics?.peakDepthReductionM !== undefined
-            ? `-${(r.differentialMetrics.peakDepthReductionM * 100).toFixed(1)} cm`
+            ? formatPeakDepthDeltaCm(r.differentialMetrics.peakDepthReductionM)
             : r.differentialMetrics?.maxDepthReductionM !== undefined
-            ? `-${(r.differentialMetrics.maxDepthReductionM * 100).toFixed(1)} cm`
+            ? formatPeakDepthDeltaCm(r.differentialMetrics.maxDepthReductionM)
             : undefined;
           const corridors = r.differentialMetrics?.protectedRoadNames && r.differentialMetrics.protectedRoadNames.length > 0
             ? r.differentialMetrics.protectedRoadNames.join(', ')
@@ -255,6 +256,9 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
   };
 
   const allRecords = kvsRecords;
+  const isDebugMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('deltaDebug') === '1';
 
   return (
     <div className="space-y-6 font-sans">
@@ -265,64 +269,66 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
           <div className="font-bold text-storm-100 uppercase tracking-wider flex items-center gap-2">
             <span>APPEND-ONLY APPLICATION KVS RECORD</span>
             <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">
-              WORKSTREAM 4 OPERATIONAL
+              FORGE KVS AUDIT RECORD
             </span>
           </div>
           <p className="text-storm-300 font-sans">
             Every operational decision authorized in DELTA is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. Responders and municipal oversight officers can review the canonical scenario inputs, evaluated hydraulic differential metrics, engineering rationale, and authorizing Incident Commander identity.
           </p>
-          <div className="text-[10px] text-storm-500 font-mono pt-1">
+          <div className="text-[10px] text-storm-200 font-mono pt-1">
             * Concurrency model: Last-Write-Wins (LWW) at key level. Application-level checks prevent duplicate ID overwrites; this is not a cryptographic ledger.
           </div>
         </div>
       </div>
 
-      {/* Phase 0.7.2 Smoke Test Controls Banner */}
-      <div className="bg-onyx-900 border border-safety-border/60 p-4 rounded shadow-tactical font-mono text-xs space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
-            <span className="font-bold text-storm-100 uppercase">
-              PHASE 0.7.2 KVS PERSISTENCE BENCHMARK
-            </span>
+      {/* Debug-only KVS Persistence Benchmark Controls (?deltaDebug=1) */}
+      {isDebugMode && (
+        <div className="bg-onyx-900 border border-safety-border/60 p-4 rounded shadow-tactical font-mono text-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
+              <span className="font-bold text-storm-100 uppercase">
+                KVS PERSISTENCE BENCHMARK (DEBUG)
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={fetchKvsRecords}
+                disabled={isLoading}
+                className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
+              </button>
+
+              <button
+                id="btn-execute-kvs-smoke-test"
+                onClick={handleExecuteSmokeTestWrite}
+                disabled={writeStatus.type === 'loading'}
+                className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={fetchKvsRecords}
-              disabled={isLoading}
-              className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
-            </button>
+          {writeStatus.type === 'success' && (
+            <div className="p-2.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              <span>{writeStatus.message}</span>
+            </div>
+          )}
 
-            <button
-              id="btn-execute-kvs-smoke-test"
-              onClick={handleExecuteSmokeTestWrite}
-              disabled={writeStatus.type === 'loading'}
-              className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
-            </button>
-          </div>
+          {writeStatus.type === 'error' && (
+            <div className="p-2.5 rounded bg-red-950/80 border border-red-800 text-red-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+              <span>{writeStatus.message}</span>
+            </div>
+          )}
         </div>
-
-        {writeStatus.type === 'success' && (
-          <div className="p-2.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span>{writeStatus.message}</span>
-          </div>
-        )}
-
-        {writeStatus.type === 'error' && (
-          <div className="p-2.5 rounded bg-red-950/80 border border-red-800 text-red-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
-            <span>{writeStatus.message}</span>
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Audit Record Table */}
       <div className="bg-onyx-900 rounded border border-onyx-800 overflow-hidden shadow-tactical">
@@ -336,6 +342,14 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
 
           <div className="flex items-center gap-3">
             <button
+              onClick={fetchKvsRecords}
+              disabled={isLoading}
+              className="px-3 py-1.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200 border border-onyx-700 flex items-center gap-1.5 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
+            </button>
+            <button
               onClick={onNavigateToTickets}
               className="text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1.5 transition-colors"
             >
@@ -347,10 +361,10 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
 
         <div className="divide-y divide-onyx-800">
           {allRecords.length === 0 ? (
-            <div className="p-8 text-center text-storm-400 font-mono text-xs space-y-2">
-              <ShieldCheck className="w-8 h-8 text-storm-600 mx-auto" />
+            <div className="p-8 text-center text-storm-300 font-mono text-xs space-y-2">
+              <ShieldCheck className="w-8 h-8 text-storm-300 mx-auto" />
               <div className="font-bold text-storm-200 uppercase">NO DECISION RECORDS IN FORGE KVS</div>
-              <p className="text-storm-400 max-w-md mx-auto">
+              <p className="text-storm-300 max-w-md mx-auto">
                 No records currently exist in live Forge App Storage. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
                 Use the smoke test write above or approve an intervention in Step 2 to record the first decision.
               </p>
@@ -373,7 +387,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                       </span>
                     )}
                   </div>
-                  <div className="text-storm-400 text-[11px]">{rec.timestamp}</div>
+                  <div className="text-storm-300 text-[11px]">{rec.timestamp}</div>
                 </div>
 
                 <div className="font-sans text-sm text-storm-100 font-medium">
@@ -394,34 +408,34 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 text-[11px] text-storm-300">
                   <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
-                    <span className="text-storm-500 block text-[9px] uppercase">AUTHORIZING INCIDENT COMMANDER</span>
+                    <span className="text-storm-200 block text-[9px] uppercase">AUTHORIZING INCIDENT COMMANDER</span>
                     <span className="text-storm-200">{rec.author}</span>
                   </div>
 
                   <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
-                    <span className="text-storm-500 block text-[9px] uppercase">HYDRAULIC DIFFERENTIAL</span>
+                    <span className="text-storm-200 block text-[9px] uppercase">HYDRAULIC DIFFERENTIAL</span>
                     <span className="text-emerald-400 font-bold">{rec.deltaSummary}</span>
                     {rec.peakDepthDelta && (
-                      <span className="text-storm-400 block text-[10px]">Peak depth reduction: {rec.peakDepthDelta}</span>
+                      <span className="text-storm-300 block text-[10px]">Peak depth reduction: {rec.peakDepthDelta}</span>
                     )}
                   </div>
 
                   <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800 flex flex-col justify-between">
                     <div>
-                      <span className="text-storm-500 block text-[9px] uppercase">JIRA ISSUE LINKAGE</span>
+                      <span className="text-storm-200 block text-[9px] uppercase">JIRA ISSUE LINKAGE</span>
                       <span className="text-storm-300 font-bold">{rec.jsmTicketId}</span>
                     </div>
                   </div>
                 </div>
 
                 {rec.protectedCorridors && (
-                  <div className="text-[11px] text-storm-400 pt-1">
-                    <span className="text-storm-500">Restored Corridors:</span> <span className="text-storm-200">{rec.protectedCorridors}</span>
+                  <div className="text-[11px] text-storm-300 pt-1">
+                    <span className="text-storm-200">Restored Corridors:</span> <span className="text-storm-200">{rec.protectedCorridors}</span>
                   </div>
                 )}
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-onyx-800/80">
-                  <div className="text-[10px] text-storm-500 truncate">
+                  <div className="text-[10px] text-storm-200 truncate">
                     CANONICAL HASH: <code className="text-purple-300 font-mono">{rec.hash}</code>
                   </div>
 
@@ -452,14 +466,14 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                   <div className="font-bold text-sm text-storm-100 uppercase tracking-wider flex items-center gap-2">
                     <span>OPERATIONAL WORK ORDER PREPARATION // {selectedWorkOrder.workOrderId}</span>
                   </div>
-                  <div className="text-[11px] text-storm-400">
+                  <div className="text-[11px] text-storm-300">
                     Municipal Field Crew Staging &amp; JSM Bridge Execution
                   </div>
                 </div>
               </div>
               <button
                 onClick={() => setIsWorkOrderModalOpen(false)}
-                className="text-storm-400 hover:text-white transition-colors"
+                className="text-storm-300 hover:text-white transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -488,7 +502,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
             {/* Work Order Staging Badges Strip */}
             <div className="bg-onyx-950 p-3 rounded border border-onyx-800 flex flex-wrap items-center justify-between gap-3 text-[11px]">
               <div className="flex items-center gap-2">
-                <span className="text-storm-400">STAGE:</span>
+                <span className="text-storm-300">STAGE:</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                   selectedWorkOrder.stage === 'COMMANDER_STAGED'
                     ? 'bg-emerald-950 text-emerald-300 border border-emerald-700'
@@ -497,13 +511,13 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                   {selectedWorkOrder.stage.replace(/_/g, ' ')}
                 </span>
                 <span className="text-onyx-700">|</span>
-                <span className="text-storm-400">URGENCY:</span>
+                <span className="text-storm-300">URGENCY:</span>
                 <span className="px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800 text-[10px] font-bold">
                   {selectedWorkOrder.urgency.replace(/_/g, ' ')}
                 </span>
               </div>
 
-              <div className="text-storm-400 text-[11px]">
+              <div className="text-storm-300 text-[11px]">
                 Linked Decision: <strong className="text-safety-orange font-bold">{selectedWorkOrder.decisionId}</strong>
               </div>
             </div>
@@ -528,19 +542,19 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               <div className="text-storm-100 font-bold text-xs">{selectedWorkOrder.targetLocation.name}</div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-[11px] text-storm-300">
                 <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                  <span className="text-storm-500 block text-[9px]">GEODETIC (WGS84):</span>
+                  <span className="text-storm-200 block text-[9px]">GEODETIC (WGS84):</span>
                   <span className="text-storm-200 font-bold font-mono">
                     {selectedWorkOrder.targetLocation.wgs84.lat.toFixed(5)}°N, {Math.abs(selectedWorkOrder.targetLocation.wgs84.lon).toFixed(5)}°W
                   </span>
                 </div>
                 <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                  <span className="text-storm-500 block text-[9px]">PROJECTED (EPSG:26986):</span>
+                  <span className="text-storm-200 block text-[9px]">PROJECTED (EPSG:26986):</span>
                   <span className="text-storm-200 font-bold font-mono">
                     X:{selectedWorkOrder.targetLocation.projected.x.toFixed(1)}m, Y:{selectedWorkOrder.targetLocation.projected.y.toFixed(1)}m
                   </span>
                 </div>
                 <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                  <span className="text-storm-500 block text-[9px]">GRID CELL RETICLE:</span>
+                  <span className="text-storm-200 block text-[9px]">GRID CELL RETICLE:</span>
                   <span className="text-storm-200 font-bold font-mono">
                     Row {selectedWorkOrder.targetLocation.gridCell[0]}, Col {selectedWorkOrder.targetLocation.gridCell[1]}
                   </span>
@@ -548,14 +562,14 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               </div>
 
               {selectedWorkOrder.targetLocation.provenanceNotice && (
-                <div className="text-[10px] text-storm-400 bg-onyx-900/60 p-2 rounded border border-onyx-850 italic">
+                <div className="text-[10px] text-storm-300 bg-onyx-900/60 p-2 rounded border border-onyx-850 italic">
                   * {selectedWorkOrder.targetLocation.provenanceNotice}
                 </div>
               )}
 
-              <div className="text-[11px] text-storm-400 pt-0.5 flex items-center justify-between">
+              <div className="text-[11px] text-storm-300 pt-0.5 flex items-center justify-between">
                 <span>
-                  <span className="text-storm-500">Designated Ingress Corridor:</span>{' '}
+                  <span className="text-storm-200">Designated Ingress Corridor:</span>{' '}
                   <strong className="text-storm-200">{selectedWorkOrder.targetLocation.accessCorridor}</strong>
                 </span>
                 <span className="px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[9px] font-bold">
@@ -606,7 +620,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                 </span>
               </div>
               <div className="text-storm-300 text-[11px]">
-                <span className="text-storm-500">Operational Crew Consideration:</span> <strong className="text-storm-100">{selectedWorkOrder.crewRequirement}</strong>
+                <span className="text-storm-200">Operational Crew Consideration:</span> <strong className="text-storm-100">{selectedWorkOrder.crewRequirement}</strong>
               </div>
               <div className="space-y-1 pt-1">
                 {selectedWorkOrder.tacticalEquipment.map((eq, idx) => (
@@ -635,7 +649,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                       <span className="font-bold text-storm-200 text-xs">
                         Step {task.stepNumber}: {task.title}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-onyx-950 text-storm-400 border border-onyx-800">
+                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-onyx-950 text-storm-300 border border-onyx-800">
                         {task.isCompleted ? 'REVIEWED' : 'PENDING'}
                       </span>
                     </div>
@@ -651,29 +665,29 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                   </div>
                 ))}
               </div>
-              <div className="text-[10px] text-storm-500 italic">
+              <div className="text-[10px] text-storm-200 italic">
                 * Note: Checkbox indicates desk-side operational planning review. Does NOT represent physical field verification or task execution.
               </div>
             </div>
 
             {/* Supporting Hydraulic Simulation Evidence */}
             <div className="bg-onyx-950 p-3 rounded border border-onyx-800 space-y-1.5 text-[11px]">
-              <div className="text-storm-400 font-bold uppercase text-[10px] flex items-center justify-between">
+              <div className="text-storm-300 font-bold uppercase text-[10px] flex items-center justify-between">
                 <span>SUPPORTING HYDRAULIC SIMULATION EVIDENCE:</span>
                 <span className="px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-700 text-[9px] font-bold">DERIVED</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-storm-300">
                 <div>Avoided Storage: <strong className="text-emerald-400">+{selectedWorkOrder.supportingSimulationEvidence.avoidedSurfaceVolumeM3} m³</strong></div>
-                <div>Peak Depth Delta: <strong className="text-emerald-400">-{(selectedWorkOrder.supportingSimulationEvidence.peakDepthReductionM * 100).toFixed(1)} cm</strong></div>
+                <div>Peak Depth Delta: <strong className="text-emerald-400">{formatPeakDepthDeltaCm(selectedWorkOrder.supportingSimulationEvidence.peakDepthReductionM)}</strong></div>
                 <div>Protected Roads: <strong className="text-storm-200">{selectedWorkOrder.supportingSimulationEvidence.protectedRoads.length} corridors</strong></div>
               </div>
-              <div className="text-[10px] text-storm-500 pt-0.5">
+              <div className="text-[10px] text-storm-200 pt-0.5">
                 Evaluated against: {selectedWorkOrder.supportingSimulationEvidence.stormScenario}
               </div>
             </div>
 
             {/* Desk-Side Planning & Live Dispatch Safety Notice */}
-            <div className="p-2.5 rounded bg-onyx-950 text-storm-400 text-[10px] font-mono border border-onyx-800 space-y-1">
+            <div className="p-2.5 rounded bg-onyx-950 text-storm-300 text-[10px] font-mono border border-onyx-800 space-y-1">
               <div><strong className="text-cyan-400">PLANNING STAGING BOUNDARY:</strong> {selectedWorkOrder.humanReview.stagingNotice}</div>
               <div><strong className="text-amber-400">LIVE DISPATCH SAFETY POLICY:</strong> {selectedWorkOrder.jiraIntegration.safetyNotice}</div>
             </div>
