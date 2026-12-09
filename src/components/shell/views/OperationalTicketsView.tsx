@@ -72,7 +72,7 @@ export const OperationalTicketsView: React.FC = () => {
   const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
   const [crewLoading, setCrewLoading] = useState<boolean>(true);
   const [crewSaving, setCrewSaving] = useState<boolean>(false);
-  const [rosterExpanded, setRosterExpanded] = useState<boolean>(true);
+  const [rosterExpanded, setRosterExpanded] = useState<boolean>(false);
   
   // State for after-action review functionality
   const [afterActionForms, setAfterActionForms] = useState<Record<string, any>>({});
@@ -1386,18 +1386,24 @@ export const OperationalTicketsView: React.FC = () => {
       
       {/* Multi-Agency Crew Roster Panel */}
       <div className="mt-6 bg-onyx-900 border border-onyx-800 rounded-lg p-4">
-        <div 
-          className="flex items-center justify-between cursor-pointer"
+        <button
+          type="button"
+          aria-expanded={rosterExpanded}
           onClick={() => setRosterExpanded(!rosterExpanded)}
+          className="w-full flex items-center justify-between text-left"
         >
-          <h3 className="font-mono text-sm font-bold text-storm-200 flex items-center gap-2">
-            <Users className="w-4 h-4" />
-            Multi-Agency Crew Roster & Duty Status
-          </h3>
-          <button className="text-storm-300 hover:text-storm-200">
+          <span className="font-mono text-sm font-bold text-storm-200 flex items-center gap-2">
+            <Users className="w-4 h-4 text-cyan-400" />
+            <span>Multi-Agency Crew Roster &amp; Duty Status</span>
+            <span className="px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 text-[10px] font-mono text-cyan-300 font-semibold">
+              {crewRoster.filter((m) => m.onDuty).length} on duty
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-cyan-300 font-semibold">
+            <span>{rosterExpanded ? 'Collapse' : 'Expand'}</span>
             {rosterExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-        </div>
+          </span>
+        </button>
         
         {rosterExpanded && (
           <div className="mt-4 space-y-4">
