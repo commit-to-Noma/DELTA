@@ -8,9 +8,9 @@ export const WorkflowSection: React.FC = () => {
       title: 'SIMULATE',
       actor: 'DELTA Hydrology Engine',
       badge: 'DETERMINISTIC',
-      desc: 'Run flood‑runoff simulation against a standardized storm hydrograph and view results on the map.',
+      desc: 'Run flood-runoff simulation against a standardized storm hydrograph and view results on the map.',
       icon: PlayCircle,
-      accent: 'border-blue-500/40 text-blue-400 bg-blue-950/30',
+      accent: 'border-onyx-700 text-hydro-500 bg-onyx-950',
     },
     {
       num: '02',
@@ -19,16 +19,16 @@ export const WorkflowSection: React.FC = () => {
       badge: 'ACCOUNTABLE AI',
       desc: 'Compare scenarios, review Rovo explanations, and approve the chosen intervention.',
       icon: UserCheck,
-      accent: 'border-purple-500/40 text-purple-400 bg-purple-950/30',
+      accent: 'border-onyx-700 text-storm-100 bg-onyx-950',
     },
     {
       num: '03',
       title: 'DISPATCH',
       actor: 'Jira Service Management',
       badge: 'CLOSED LOOP',
-      desc: 'Trigger operational work orders for field crews; all tasks are human‑approved.',
+      desc: 'Trigger operational work orders for field crews; all tasks are human-approved.',
       icon: SendHorizontal,
-      accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/30',
+      accent: 'border-onyx-700 text-hydro-500 bg-onyx-950',
     },
   ];
 
@@ -38,8 +38,8 @@ export const WorkflowSection: React.FC = () => {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-safety-orange tracking-widest uppercase mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
+            <div className="flex items-center gap-2 text-xs font-mono text-storm-200 tracking-widest uppercase mb-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-storm-300" />
               <span>03 // THE ENGINE + RECORD</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-storm-50 tracking-tight">
@@ -71,7 +71,7 @@ export const WorkflowSection: React.FC = () => {
                       <Icon className="w-4 h-4" />
                     </div>
                     <div>
-                      <span className="font-mono text-[10px] text-storm-300 block tracking-wider uppercase">
+                      <span className="font-mono text-xs text-storm-300 block tracking-wider uppercase">
                         STAGE {step.num}
                       </span>
                       <h3 className="font-display font-bold text-lg text-storm-100 tracking-tight">
@@ -85,9 +85,9 @@ export const WorkflowSection: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-onyx-800/80 flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-storm-300">{step.actor}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-300">
+                <div className="pt-4 border-t border-onyx-800/80 flex items-center justify-between font-mono text-xs">
+                  <span className="text-storm-200">{step.actor}</span>
+                  <span className="text-xs px-2 py-0.5 rounded bg-onyx-950 border border-onyx-800 text-storm-200">
                     {step.badge}
                   </span>
                 </div>
@@ -97,15 +97,15 @@ export const WorkflowSection: React.FC = () => {
         </div>
 
         {/* Bottom Banner */}
-        <div className="mt-12 p-4 rounded bg-onyx-900 border border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-300">
+        <div className="mt-12 p-4 rounded bg-onyx-900 border border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-200">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-safety-orange" />
+            <span className="w-2 h-2 rounded-full bg-hydro-500" />
             <span>ACCOUNTABILITY PRINCIPLE:</span>
             <span className="text-storm-100">
               The engine recalculates; Rovo explains; human decides. The engine NEVER self-approves or dispatches tasks autonomously.
             </span>
           </div>
-          <span className="text-safety-orange font-semibold whitespace-nowrap">
+          <span className="text-storm-100 font-semibold whitespace-nowrap">
             HUMAN-IN-THE-LOOP LOCKED
           </span>
         </div>
