@@ -422,7 +422,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                 </span>
               </summary>
               {overviewOpen && (
-                <div className="min-h-[65vh] border-t border-onyx-800 p-3">
+                <div className="min-h-[65vh] border-t border-onyx-800 p-4">
                   <OverviewDistrictView onNavigateToSimulation={() => {
                     setActiveStage('simulation');
                     setOverviewOpen(false);
@@ -432,14 +432,14 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             </details>
 
             {activeStage === 'simulation' && (
-              <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-lg transition-all duration-300">
+              <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                 <FloodSimulationView />
               </div>
             )}
 
             {activeStage === 'interventions' && (
               <div className="space-y-4">
-                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-lg transition-all duration-300">
+                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                   <InterventionsView onNavigateToDecisions={openBriefingDetails} />
                 </div>
                 <details
@@ -456,7 +456,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                     </span>
                   </summary>
                   {briefingOpen && (
-                    <div className="min-h-[65vh] border-t border-onyx-800 p-3">
+                    <div className="min-h-[65vh] border-t border-onyx-800 p-4">
                       <Suspense fallback={<div>Loading decision records...</div>}>
                         <DecisionBriefingView
                           onNavigateToTab={(tab: string) => {
@@ -473,7 +473,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             )}
 
             {activeStage === 'operations' && (
-              <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-lg transition-all duration-300">
+              <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                 <OperationalTicketsView />
               </div>
             )}
@@ -490,7 +490,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                     <code className="text-cyan-300 font-mono">{activeScenarioHash || 'Computing'}</code>
                   </div>
                 </div>
-                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-lg transition-all duration-300">
+                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                   <IssuePanel onOpenFullApp={() => setActiveStage('interventions')} />
                 </div>
               </div>

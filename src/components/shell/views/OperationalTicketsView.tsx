@@ -405,7 +405,7 @@ export const OperationalTicketsView: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 text-storm-300 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-storm-300 text-xs">
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-storm-200" />
                       {new Date(wo.createdAt).toLocaleDateString()} {new Date(wo.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
