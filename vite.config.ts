@@ -12,6 +12,7 @@ export default defineConfig({
           if (id.includes('bostonLongwoodCatchment.json')) return 'catchment-data';
           if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) return 'vendor-react';
           if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
+          if (id.includes('@forge/')) return undefined;
           if (id.includes('node_modules')) return 'vendor';
           return undefined;
         }

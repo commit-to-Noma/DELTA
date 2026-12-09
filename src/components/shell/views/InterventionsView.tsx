@@ -14,6 +14,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ShieldCheck,
   ArrowRight,
@@ -913,23 +914,30 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         </div>
       </div>
 
-      {/* Human Commander Decision Authorization Modal */}
-      {isApprovalModalOpen && evaluationResult && selectedDiff && (
-        <div className="fixed inset-0 z-50 bg-onyx-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-onyx-900 border border-onyx-700 rounded-lg max-w-xl w-full p-5 space-y-4 font-mono text-xs shadow-2xl">
-            <div className="flex items-center justify-between border-b border-onyx-800 pb-3">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <ShieldCheck className="w-5 h-5 text-safety-orange" />
-                <span>Approve Decision &amp; Record It</span>
+      {/* Human Commander Decision Authorization Modal (portaled to body so backdrop-blur ancestors never trap fixed positioning) */}
+      {isApprovalModalOpen && evaluationResult && selectedDiff && (() => {
+        const modalNode = (
+          <div
+            className="fixed inset-0 z-50 bg-onyx-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="approve-decision-modal-title"
+          >
+            <div className="bg-onyx-900 border border-onyx-700 rounded-lg max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 font-mono text-xs shadow-2xl">
+              <div className="flex items-center justify-between border-b border-onyx-800 pb-3">
+                <div id="approve-decision-modal-title" className="flex items-center gap-2 text-sm font-bold text-white">
+                  <ShieldCheck className="w-5 h-5 text-safety-orange" />
+                  <span>Approve Decision &amp; Record It</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close approval modal"
+                  onClick={() => setIsApprovalModalOpen(false)}
+                  className="text-storm-300 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsApprovalModalOpen(false)}
-                className="text-storm-300 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
             {approvalError && (
               <div className="bg-red-950/60 border border-red-700 rounded p-2.5 text-red-200 text-[11px]">
@@ -1023,7 +1031,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+        return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
+      })()}
     </div>
   );
 };

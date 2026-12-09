@@ -309,6 +309,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const evaluationControllerRef = useRef<AbortController | null>(null);
 
   const [currentEvaluationEntry, setCurrentEvaluationEntry] = useState<CachedEvaluationEntry | null>(null);
+  const lastSyncedEvaluationRef = useRef<MultiScenarioEvaluationResult | null>(null);
   const [isComputingEvaluation, setIsComputingEvaluation] = useState<boolean>(false);
   const [evaluationError, setEvaluationError] = useState<string | null>(null);
   const [evaluationProgress, setEvaluationProgress] = useState<ScenarioEvaluationProgress | null>(null);
@@ -408,12 +409,15 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     ? currentEvaluationEntry!.result
     : null;
 
-  // Auto-sync selectedPlanId to the #1 ranked / recommended plan when evaluationResult completes
+  // Auto-sync selectedPlanId to the #1 ranked / recommended plan ONLY when a new evaluationResult arrives
   useEffect(() => {
-    if (evaluationResult?.ranking?.recommendedPlanId && selectedPlanId !== evaluationResult.ranking.recommendedPlanId) {
-      setSelectedPlanId(evaluationResult.ranking.recommendedPlanId as PlanId);
+    if (evaluationResult && evaluationResult !== lastSyncedEvaluationRef.current) {
+      lastSyncedEvaluationRef.current = evaluationResult;
+      if (evaluationResult.ranking?.recommendedPlanId) {
+        setSelectedPlanId(evaluationResult.ranking.recommendedPlanId as PlanId);
+      }
     }
-  }, [evaluationResult, selectedPlanId, setSelectedPlanId]);
+  }, [evaluationResult, setSelectedPlanId]);
 
   const activeScenarioHash = isEvaluationFreshForConfig(currentEvaluationEntry, scenarioConfigKey)
     ? currentEvaluationEntry!.scenarioHash

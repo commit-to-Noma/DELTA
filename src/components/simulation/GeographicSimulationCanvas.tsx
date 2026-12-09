@@ -1144,13 +1144,16 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     ctx.lineWidth = 1;
     ctx.strokeRect(originX, originY, displaySize, displaySize);
 
-    // Coordinate tick labels on border
+    // Coordinate tick labels on border (kept inside visible canvas when left margin is tight)
+    const yLabelX = originX >= 64 ? originX - 60 : Math.max(4, originX + 4);
+    const yTopY = originY >= 16 ? originY + 10 : Math.max(12, originY + 12);
+    const yBottomY = Math.min(height - 58, originY + displaySize - 4);
     ctx.font = '9px monospace';
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
-    ctx.fillText(`X:${Math.round(xmin)}m`, originX, originY - 6);
-    ctx.fillText(`X:${Math.round(xmax)}m`, originX + displaySize - 55, originY - 6);
-    ctx.fillText(`Y:${Math.round(ymax)}m`, originX - 60, originY + 10);
-    ctx.fillText(`Y:${Math.round(ymin)}m`, originX - 60, originY + displaySize);
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.78)';
+    ctx.fillText(`X:${Math.round(xmin)}m`, Math.max(4, originX), Math.max(10, originY - 4));
+    ctx.fillText(`X:${Math.round(xmax)}m`, Math.min(width - 60, originX + displaySize - 55), Math.max(10, originY - 4));
+    ctx.fillText(`Y:${Math.round(ymax)}m`, yLabelX, yTopY);
+    ctx.fillText(`Y:${Math.round(ymin)}m`, yLabelX, yBottomY);
 
     // North Arrow & Compass
     const compX = originX + displaySize - 18;
@@ -1167,11 +1170,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     ctx.fillStyle = '#f8fafc';
     ctx.fillText('N', compX - 3, compY - 12);
 
-    // Metric Scale Bar (400 meters)
+    // Metric Scale Bar (400 meters) — positioned above the bottom-left telemetry pill
     const scaleBarM = 400;
     const scaleBarPx = (scaleBarM / 1600.0) * displaySize;
-    const scaleX = originX + 12;
-    const scaleY = originY + displaySize - 12;
+    const scaleX = Math.max(10, originX + 12);
+    const scaleY = interactiveViewport
+      ? Math.min(originY + displaySize - 12, height - 52)
+      : originY + displaySize - 12;
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
     ctx.fillRect(scaleX - 4, scaleY - 14, scaleBarPx + 8, 20);

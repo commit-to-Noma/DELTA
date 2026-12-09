@@ -10,7 +10,7 @@
  *   - Negative (-): Additional water under intervention (adverse local ponding)
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { Columns, SlidersHorizontal, Layers, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import type { BostonCatchmentDataset, CriticalFacility, RoadSegment } from '../../data/catchmentLoader';
 import { gridToLatLon } from '../../data/catchmentLoader';
@@ -120,6 +120,17 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 }) => {
   const [syncedHover, setSyncedHover] = useState<{ row: number; col: number } | null>(null);
   const [curtainPercent, setCurtainPercent] = useState<number>(50);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const draggingDividerRef = useRef<boolean>(false);
+
+  const updateDividerFromPointer = (clientX: number) => {
+    const el = splitContainerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.round(Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)));
+    setCurtainPercent(pct);
+  };
 
   const activeCellCoords = syncedHover || selectedCell;
 
@@ -268,7 +279,19 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'curtain' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div
+            ref={splitContainerRef}
+            onPointerMove={(e) => {
+              if (draggingDividerRef.current) updateDividerFromPointer(e.clientX);
+            }}
+            onPointerUp={() => {
+              draggingDividerRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingDividerRef.current = false;
+            }}
+            className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden"
+          >
             {/* Base Layer: Selected Intervention Plan (Full width, visible on right side of curtain) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas
@@ -307,17 +330,33 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
               />
             </div>
 
-            {/* Vertical Divider Line */}
+            {/* Draggable Vertical Divider Line */}
             <div
-              className="absolute top-0 bottom-0 w-0.5 bg-safety-orange pointer-events-none z-10"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Drag to compare baseline and intervention"
+              onPointerDown={(e) => {
+                draggingDividerRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateDividerFromPointer(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (draggingDividerRef.current) updateDividerFromPointer(e.clientX);
+              }}
+              onPointerUp={() => {
+                draggingDividerRef.current = false;
+              }}
+              className="absolute top-0 bottom-0 w-3 -ml-1.5 cursor-col-resize z-20 flex justify-center"
               style={{ left: `${curtainPercent}%` }}
-            />
+            >
+              <div className="w-0.5 h-full bg-safety-orange" />
+            </div>
 
             {/* Corner Labels */}
-            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
+            <div className="absolute top-2 left-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
               LEFT: {baselineLabel}
             </div>
-            <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
+            <div className="absolute top-2 right-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
               RIGHT: {planShortLabel}
             </div>
           </div>
@@ -369,7 +408,19 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {comparisonMode === 'swipe' && (
         <div className="flex flex-col gap-2 flex-1 min-h-[430px]">
-          <div className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          <div
+            ref={splitContainerRef}
+            onPointerMove={(e) => {
+              if (draggingDividerRef.current) updateDividerFromPointer(e.clientX);
+            }}
+            onPointerUp={() => {
+              draggingDividerRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingDividerRef.current = false;
+            }}
+            className="relative mx-auto aspect-square w-full max-w-[440px] min-h-[390px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden"
+          >
             {/* Base Layer: Selected Intervention Plan (Full width) */}
             <div className="absolute inset-0">
               <GeographicSimulationCanvas
@@ -410,15 +461,31 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
             {/* Draggable Divider Handle */}
             <div
-              className="absolute top-0 bottom-0 w-1 bg-white cursor-col-resize z-20 shadow-lg"
-              style={{ left: `calc(${curtainPercent}% - 1px)` }}
-            />
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Drag to swipe between baseline and intervention"
+              onPointerDown={(e) => {
+                draggingDividerRef.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                updateDividerFromPointer(e.clientX);
+              }}
+              onPointerMove={(e) => {
+                if (draggingDividerRef.current) updateDividerFromPointer(e.clientX);
+              }}
+              onPointerUp={() => {
+                draggingDividerRef.current = false;
+              }}
+              className="absolute top-0 bottom-0 w-3 -ml-1.5 cursor-col-resize z-20 flex justify-center"
+              style={{ left: `${curtainPercent}%` }}
+            >
+              <div className="w-1 h-full bg-white shadow-lg" />
+            </div>
 
             {/* Corner Labels */}
-            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
+            <div className="absolute top-2 left-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
               LEFT: {baselineLabel}
             </div>
-            <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
+            <div className="absolute top-2 right-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
               RIGHT: {planShortLabel}
             </div>
           </div>

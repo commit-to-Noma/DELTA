@@ -1440,7 +1440,43 @@ export const OperationalTicketsView: React.FC = () => {
                         return (
                           <tr key={index} className="border-b border-onyx-800/50">
                             <td className="py-2 text-storm-200">
-                              {user ? `${user.displayName}` : member.accountId}
+                              {user ? (
+                                `${user.displayName}`
+                              ) : assignableUsers.length > 0 ? (
+                                <select
+                                  aria-label="Select specialist user"
+                                  value={member.accountId || ''}
+                                  onChange={(e) => {
+                                    const picked = assignableUsers.find((u) => u.accountId === e.target.value);
+                                    const updatedRoster = [...crewRoster];
+                                    updatedRoster[index].accountId = e.target.value;
+                                    updatedRoster[index].displayName = picked?.displayName || e.target.value;
+                                    setCrewRoster(updatedRoster);
+                                  }}
+                                  className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
+                                >
+                                  <option value="">Select User</option>
+                                  {assignableUsers.map((u) => (
+                                    <option key={u.accountId} value={u.accountId}>
+                                      {u.displayName}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <input
+                                  type="text"
+                                  aria-label="Specialist name or Jira accountId"
+                                  value={member.displayName || member.accountId || ''}
+                                  onChange={(e) => {
+                                    const updatedRoster = [...crewRoster];
+                                    updatedRoster[index].displayName = e.target.value;
+                                    updatedRoster[index].accountId = e.target.value;
+                                    setCrewRoster(updatedRoster);
+                                  }}
+                                  placeholder="Enter specialist name or accountId"
+                                  className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs w-48 placeholder-storm-500"
+                                />
+                              )}
                             </td>
                             <td className="py-2 text-storm-300">
                               <select
