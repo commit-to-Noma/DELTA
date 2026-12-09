@@ -448,8 +448,12 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   onToggle={(event) => setBriefingOpen(event.currentTarget.open)}
                   className="rounded-lg border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-sm transition-all duration-300 hover:border-onyx-700"
                 >
-                  <summary className="cursor-pointer px-3 py-2.5 text-[11px] font-sans font-bold uppercase tracking-wider text-storm-300 hover:text-white transition-colors duration-200 rounded-t-lg">
-                    Decision records, audit &amp; export
+                  <summary className="list-none flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 hover:text-white transition-colors duration-200 rounded-t-lg">
+                    <span>Decision records, audit &amp; export</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-cyan-300">
+                      <span>{briefingOpen ? 'Collapse' : 'Expand'}</span>
+                      {briefingOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </span>
                   </summary>
                   {briefingOpen && (
                     <div className="min-h-[65vh] border-t border-onyx-800 p-3">

@@ -127,7 +127,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
   const [comparisonMode, setComparisonMode] = useState<ComparisonViewMode>('side-by-side');
   const [showFullComparisonDrawer, setShowFullComparisonDrawer] = useState<boolean>(false);
-  const [showTemporalSection, setShowTemporalSection] = useState<boolean>(true);
+  const [showTemporalSection, setShowTemporalSection] = useState<boolean>(false);
 
   // Commander Approval Modal State
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState<boolean>(false);
@@ -237,8 +237,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       disruptionId: evaluationResult.simulationMetadata.disruptionId,
       activeDisruptionIds: evaluationResult.simulationMetadata.activeDisruptionIds,
       briefingScenarioHash: activeScenarioHash,
-      cellResolutionM: 25.0,
-      gridDimensions: '64x64',
+      cellResolutionM: dataset.metadata.grid.dx,
+      gridDimensions: `${dataset.metadata.grid.nx}x${dataset.metadata.grid.ny}`,
       infiltrationRateMmPerHour: 2.0,
       manningN: 0.025,
       sector: `${dataset.catchmentName} (${dataset.metadata.spatialReference.authoritativeProjectedCRS})`,
@@ -490,7 +490,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
       {/* Confirmation Banner after Approval */}
       {approvedRecord && (
-        <div className="bg-emerald-950/40 border border-emerald-700/60 rounded px-3.5 py-2 flex items-center justify-between gap-3 text-xs font-mono text-emerald-200">
+        <div className="bg-emerald-950/40 border border-emerald-700/60 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-emerald-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
             <span>
@@ -498,13 +498,23 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               <strong>{approvedRecord.chosenPlan?.name}</strong>.
             </span>
           </div>
-          <button
-            type="button"
-            onClick={handleProceedToBriefing}
-            className="text-emerald-300 hover:text-white underline font-bold"
-          >
-            Open decision record details →
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleProceedToBriefing}
+              className="text-emerald-300 hover:text-white underline font-bold"
+            >
+              View decision record
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveStage('operations')}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors"
+            >
+              <span>Dispatch in Jira (Step 3)</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -634,9 +644,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
                   <span className="text-sm font-bold text-white">
-                    {Math.abs(selectedDiff.peakDepthReductionM) * 100 < 0.05
-                      ? '0.0 cm'
-                      : `${selectedDiff.peakDepthReductionM > 0 ? '-' : '+'}${(Math.abs(selectedDiff.peakDepthReductionM) * 100).toFixed(1)} cm`}
+                    {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
@@ -706,19 +714,100 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             </div>
           )}
 
+          {/* Why #1 Won / Why Others Lost Card */}
+          {evaluationResult && (
+            <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
+              <div className="flex items-center gap-2 mb-2.5">
+                <Trophy className="w-4 h-4 text-amber-400" />
+                <span className="font-bold text-sm text-white">Why This Plan Ranks First</span>
+              </div>
+              
+              <div className="space-y-2 text-[11px]">
+                {/* Leading Plan Explanation */}
+                {(() => {
+                  const recommendedPlanId = evaluationResult.ranking.recommendedPlanId as PlanId;
+                  const recommendedPlan = AUTHORITATIVE_INTERVENTIONS[recommendedPlanId];
+                  const recommendedDiff = evaluationResult.differentials[recommendedPlanId];
+                  
+                  if (!recommendedPlan || !recommendedDiff) {
+                    return (
+                      <div className="text-storm-300">
+                        No conclusive ranking available for the current scenario.
+                      </div>
+                    );
+                  }
+                  
+                  let leadExplanation = '';
+                  if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN') {
+                    leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak-depth reduction, ${recommendedDiff.protectedRoadCount} road corridors improved in the 30 cm depth screen), but overall impact is INCONCLUSIVE for this scenario. These results do not verify field access.`;
+                  } else if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
+                    if (recommendedDiff.peakDepthReductionM > 0.05) {
+                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ and peak depth by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm. This screening does not verify road or vehicle access.`;
+                    } else {
+                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³. This screening does not verify road or vehicle access.`;
+                    }
+                  } else if (recommendedDiff.protectedRoadCount > 0) {
+                    leadExplanation = `${recommendedPlan.name} moved ${recommendedDiff.protectedRoadCount} critical road corridor${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} below DELTA's 30 cm depth-screening threshold. This does not certify passability.`;
+                  } else if (recommendedDiff.improvedHospitalCount > 0) {
+                    leadExplanation = `${recommendedPlan.name} improved modeled inundation screening at ${recommendedDiff.improvedHospitalCount} hospital site${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''}. This does not certify route or facility access.`;
+                  } else {
+                    leadExplanation = `${recommendedPlan.name} delivered the strongest modeled hydraulic result in this scenario.`;
+                  }
+                  
+                  return (
+                    <div className="text-storm-100">
+                      {leadExplanation}
+                    </div>
+                  );
+                })()}
+                
+                {/* Other Plans Explanation */}
+                {(['plan-alpha', 'plan-beta', 'plan-gamma'] as PlanId[]).map((planId) => {
+                  if (planId === evaluationResult.ranking.recommendedPlanId) return null;
+                  
+                  const plan = AUTHORITATIVE_INTERVENTIONS[planId];
+                  const diff = evaluationResult.differentials[planId];
+                  
+                  if (!plan || !diff) return null;
+                  
+                  let reason = '';
+                  if (diff.avoidedSurfaceVolumeM3 < 10) {
+                    reason = 'provided minimal flood reduction';
+                  } else if (diff.spatialDeflection?.adverseCellCount > 0) {
+                    reason = `caused localized flooding in ${diff.spatialDeflection.adverseCellCount} area${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
+                  } else if (diff.protectedRoadCount < 1) {
+                    reason = 'failed to protect emergency access routes';
+                  } else {
+                    reason = 'underperformed on key hydraulic metrics';
+                  }
+                  
+                  return (
+                    <div key={planId} className="text-storm-300 pl-2 border-l border-onyx-700">
+                      <span className="text-storm-300">{plan.name}</span> ranked lower because it {reason}.
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* 2. Discrete Time-to-Threshold Screening Analysis (Strictly Solver-Derived) */}
           {selectedDiff?.temporalThresholds && (
             <div className="bg-onyx-900 border border-onyx-800 rounded">
               <button
                 type="button"
                 onClick={() => setShowTemporalSection((v) => !v)}
+                aria-expanded={showTemporalSection}
                 className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-mono text-storm-200 hover:text-white"
               >
                 <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
                   <Clock className="w-3.5 h-3.5 text-cyan-400" />
                   Screening Threshold Timing (Δt={selectedDiff.temporalThresholds.dtMacroSeconds}s)
                 </span>
-                {showTemporalSection ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                <span className="inline-flex items-center gap-1 text-[10px] text-cyan-300 font-semibold shrink-0">
+                  <span>{showTemporalSection ? 'Collapse' : 'Expand'}</span>
+                  {showTemporalSection ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </span>
               </button>
 
               {showTemporalSection && (
@@ -792,12 +881,16 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <button
               type="button"
               onClick={() => setShowFullComparisonDrawer((v) => !v)}
+              aria-expanded={showFullComparisonDrawer}
               className="w-full px-3.5 py-2.5 flex items-center justify-between text-[11px] font-mono text-storm-300 hover:text-white"
             >
               <span className="font-bold uppercase tracking-wider">
                 Comparative Evidence &amp; Limitations
               </span>
-              {showFullComparisonDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <span className="inline-flex items-center gap-1 text-[10px] text-cyan-300 font-semibold shrink-0">
+                <span>{showFullComparisonDrawer ? 'Collapse' : 'Expand'}</span>
+                {showFullComparisonDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </span>
             </button>
             {showFullComparisonDrawer && evaluationResult && (
               <div className="px-3.5 pb-3 pt-1 border-t border-onyx-800 space-y-2 text-[11px] text-storm-300">
@@ -817,85 +910,6 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             )}
           </div>
-          
-          {/* Why #1 Won / Why Others Lost Card */}
-          {evaluationResult && (
-            <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
-              <div className="flex items-center gap-2 mb-2.5">
-                <Trophy className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm text-white">Why This Plan Ranks First</span>
-              </div>
-              
-              <div className="space-y-2 text-[11px]">
-                {/* Leading Plan Explanation */}
-                {(() => {
-                  const recommendedPlanId = evaluationResult.ranking.recommendedPlanId as PlanId;
-                  const recommendedPlan = AUTHORITATIVE_INTERVENTIONS[recommendedPlanId];
-                  const recommendedDiff = evaluationResult.differentials[recommendedPlanId];
-                  
-                  if (!recommendedPlan || !recommendedDiff) {
-                    return (
-                      <div className="text-storm-300">
-                        No conclusive ranking available for the current scenario.
-                      </div>
-                    );
-                  }
-                  
-                  // Format the lead explanation based on key metrics
-                  let leadExplanation = '';
-                  if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN') {
-                    leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak-depth reduction, ${recommendedDiff.protectedRoadCount} road corridors improved in the 30 cm depth screen), but overall impact is INCONCLUSIVE for this scenario. These results do not verify field access.`;
-                  } else if (recommendedDiff.avoidedSurfaceVolumeM3 > 50) {
-                    if (recommendedDiff.peakDepthReductionM > 0.05) {
-                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ and peak depth by ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm. This screening does not verify road or vehicle access.`;
-                    } else {
-                      leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³. This screening does not verify road or vehicle access.`;
-                    }
-                  } else if (recommendedDiff.protectedRoadCount > 0) {
-                    leadExplanation = `${recommendedPlan.name} moved ${recommendedDiff.protectedRoadCount} critical road corridor${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} below DELTA's 30 cm depth-screening threshold. This does not certify passability.`;
-                  } else if (recommendedDiff.improvedHospitalCount > 0) {
-                    leadExplanation = `${recommendedPlan.name} improved modeled inundation screening at ${recommendedDiff.improvedHospitalCount} hospital site${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''}. This does not certify route or facility access.`;
-                  } else {
-                    leadExplanation = `${recommendedPlan.name} delivered the strongest modeled hydraulic result in this scenario.`;
-                  }
-                  
-                  return (
-                    <div className="text-storm-100">
-                      {leadExplanation}
-                    </div>
-                  );
-                })()}
-                
-                {/* Other Plans Explanation */}
-                {(['plan-alpha', 'plan-beta', 'plan-gamma'] as PlanId[]).map((planId) => {
-                  if (planId === evaluationResult.ranking.recommendedPlanId) return null;
-                  
-                  const plan = AUTHORITATIVE_INTERVENTIONS[planId];
-                  const diff = evaluationResult.differentials[planId];
-                  
-                  if (!plan || !diff) return null;
-                  
-                  // Generate concise explanation for why this plan ranked lower
-                  let reason = '';
-                  if (diff.avoidedSurfaceVolumeM3 < 10) {
-                    reason = 'provided minimal flood reduction';
-                  } else if (diff.spatialDeflection?.adverseCellCount > 0) {
-                    reason = `caused localized flooding in ${diff.spatialDeflection.adverseCellCount} area${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
-                  } else if (diff.protectedRoadCount < 1) {
-                    reason = 'failed to protect emergency access routes';
-                  } else {
-                    reason = 'underperformed on key hydraulic metrics';
-                  }
-                  
-                  return (
-                    <div key={planId} className="text-storm-300 pl-2 border-l border-onyx-700">
-                      <span className="text-storm-300">{plan.name}</span> ranked lower because it {reason}.
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -920,6 +934,19 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             {approvalError && (
               <div className="bg-red-950/60 border border-red-700 rounded p-2.5 text-red-200 text-[11px]">
                 {approvalError}
+              </div>
+            )}
+
+            {evaluationResult.ranking.recommendedPlanId && selectedPlanId !== evaluationResult.ranking.recommendedPlanId && (
+              <div className="bg-amber-950/50 border border-amber-600/80 rounded p-2.5 text-amber-200 text-[11px] space-y-1">
+                <div className="font-bold text-amber-300 uppercase">
+                  Commander Override — Non-#1 Plan Selected
+                </div>
+                <p className="font-sans leading-snug">
+                  The solver ranked{' '}
+                  <strong>{AUTHORITATIVE_INTERVENTIONS[evaluationResult.ranking.recommendedPlanId as PlanId]?.name}</strong>{' '}
+                  #1 for this scenario. Document your engineering rationale below before recording this override.
+                </p>
               </div>
             )}
 
