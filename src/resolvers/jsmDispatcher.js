@@ -585,6 +585,13 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     console.warn(`Jira search reconciliation warning: ${searchErr.message}`);
   }
 
+  // Exclude specialist subtasks from parent dispatch reconciliation
+  existingJiraIssues = (Array.isArray(existingJiraIssues) ? existingJiraIssues : []).filter((issue) => {
+    if (issue?.fields?.issuetype?.subtask === true) return false;
+    const labels = issue?.labels || issue?.fields?.labels || [];
+    return !Array.isArray(labels) || !labels.includes('delta-specialist-task');
+  });
+
   // 6a. Reconciliation Case A: Multiple matching issues detected
   if (existingJiraIssues.length > 1) {
     const conflictingKeys = existingJiraIssues.map((i) => i.key).join(', ');
@@ -867,7 +874,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
             summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
             priority: { name: priority },
             ...(member?.user?.accountId ? { assignee: { accountId: member.user.accountId } } : {}),
-            labels: ['delta-specialist-task', operationId, specialtySlug],
+            labels: ['delta-specialist-task', `parent-${operationId}`, specialtySlug],
             description: buildSpecialistSubtaskAdf({
               member,
               decisionRecord: decision,

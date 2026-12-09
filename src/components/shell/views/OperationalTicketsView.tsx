@@ -109,6 +109,18 @@ export const OperationalTicketsView: React.FC = () => {
         }));
         setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}` } }));
         setActionNotice(`Live Jira issue ${res.issueKey}${subSuffix} created for ${wo.workOrderId}.`);
+        try {
+          const linkRes: any = await invokeSafe('linkWorkOrderToIssue', {
+            workOrderId: wo.workOrderId,
+            issueKey: res.issueKey
+          });
+          if (linkRes?.success && linkRes.data) {
+            saveStoredWorkOrder(linkRes.data);
+            setWorkOrders(prev => prev.map(w => w.workOrderId === linkRes.data.workOrderId ? linkRes.data : w));
+          }
+        } catch {
+          // Non-fatal: Jira ticket is already created and linked in decision KVS
+        }
         await refreshGovernanceRecords();
         setTimeout(() => setActionNotice(null), 12000);
       } else {

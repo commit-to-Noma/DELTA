@@ -221,12 +221,14 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
       };
     });
     
-    // Enrich onDutyCrew with workload information
+    // Enrich onDutyCrew with workload information without wiping roster displayName
     const enrichedOnDutyCrew = onDutyCrew.map(member => {
-      const workloadInfo = workloadMap[member.accountId] || { openTicketCount: 0, displayName: '', emailAddress: '' };
+      const workloadInfo = workloadMap[member.accountId];
       return {
         ...member,
-        ...workloadInfo
+        openTicketCount: workloadInfo?.openTicketCount ?? member.openTicketCount ?? 0,
+        displayName: workloadInfo?.displayName || member.displayName || member.accountId,
+        emailAddress: workloadInfo?.emailAddress || member.emailAddress || ''
       };
     });
     

@@ -880,8 +880,12 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(sub1.fields.parent).toEqual({ key: 'EMERG-888' });
     expect(sub1.fields.issuetype).toEqual({ name: 'Subtask' });
     expect(sub1.fields.assignee).toEqual({ accountId: 'acc-pump-1' });
+    expect(sub1.fields.labels).toContain('delta-specialist-task');
+    expect(sub1.fields.labels).toContain('parent-delta-disp-dec-2026-0050-plan-beta');
+    expect(sub1.fields.labels).not.toContain('delta-disp-dec-2026-0050-plan-beta');
     const sub1Adf = JSON.stringify(sub1.fields.description);
     expect(sub1Adf).toContain('"id":"acc-pump-1"');
+    expect(sub1Adf).toContain('"@Alex Pump"');
     expect(sub1Adf).not.toContain('"id":"acc-oem-1"');
     expect(sub1Adf).toContain('2.0 m³/s trailer-mounted diesel suction pump');
     expect(sub1Adf).toContain('Next 25 minutes');
@@ -894,6 +898,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(sub2.fields.assignee).toEqual({ accountId: 'acc-oem-1' });
     const sub2Adf = JSON.stringify(sub2.fields.description);
     expect(sub2Adf).toContain('"id":"acc-oem-1"');
+    expect(sub2Adf).toContain('"@Sam Coordinator"');
     expect(sub2Adf).not.toContain('"id":"acc-pump-1"');
     expect(sub2Adf).toContain('Two-way radio kit');
     expect(sub2Adf).toContain('Next 25 minutes');
