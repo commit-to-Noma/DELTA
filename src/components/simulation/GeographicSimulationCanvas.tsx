@@ -117,6 +117,7 @@ interface GeographicSimulationCanvasProps {
   waterDepthRef?: React.RefObject<Float64Array | null>;
   showViewportControls?: boolean;
   interactiveViewport?: boolean;
+  blockedInletIds?: string[];
 }
 
 export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProps> = ({
@@ -142,6 +143,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   waterDepthRef,
   showViewportControls = true,
   interactiveViewport = true,
+  blockedInletIds = [],
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -693,33 +695,63 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       }
     }
 
-    // 7. Render Modelled Drainage Inlets (Culverts & Sump)
+    // 7. Render Modelled Drainage Inlets (ANSI/NAPSG Storm Grates & Blocked Drain Hazard Markers)
     if (activeLayers.drainage) {
       for (const inlet of dataset.modelledDrainageInlets) {
         const [r, c] = inlet.gridCell;
         const px = originX + (c + 0.5) * cellSize;
         const py = originY + (r + 0.5) * cellSize;
+        const isBlocked = blockedInletIds.includes(inlet.inletId);
 
-        const isBrooklineCulvert = inlet.inletId === 'CULVERT-01-BROOKLINE' || (r === 17 && c === 26);
+        ctx.save();
+        if (isBlocked) {
+          // Blocked drain: high-contrast Red hazard circle + crisp white X (ANSI/INCITS 415-2006 Hazard)
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.35)';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(10, cellSize * 1.4), 0, Math.PI * 2);
+          ctx.fill();
 
-        // Outer glow
-        ctx.fillStyle = isBrooklineCulvert ? 'rgba(249, 115, 22, 0.35)' : 'rgba(6, 182, 212, 0.25)';
-        ctx.beginPath();
-        ctx.arc(px, py, cellSize * 1.8, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
 
-        // Core marker (diamond shape)
-        ctx.fillStyle = isBrooklineCulvert ? '#f97316' : '#06b6d4';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(px, py - 5);
-        ctx.lineTo(px + 5, py);
-        ctx.lineTo(px, py + 5);
-        ctx.lineTo(px - 5, py);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py - 3);
+          ctx.lineTo(px + 3, py + 3);
+          ctx.moveTo(px + 3, py - 3);
+          ctx.lineTo(px - 3, py + 3);
+          ctx.stroke();
+        } else {
+          // Nominal open drain: steel-blue square storm-grate icon
+          const gHalf = 5.5;
+          ctx.fillStyle = 'rgba(2, 132, 199, 0.25)';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(8, cellSize * 1.15), 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(px - gHalf, py - gHalf, gHalf * 2, gHalf * 2);
+          ctx.strokeRect(px - gHalf, py - gHalf, gHalf * 2, gHalf * 2);
+
+          // 3 vertical storm grate bars
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 1.1;
+          for (const dx of [-2.4, 0, 2.4]) {
+            ctx.beginPath();
+            ctx.moveTo(px + dx, py - gHalf + 2);
+            ctx.lineTo(px + dx, py + gHalf - 2);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
       }
     }
 
@@ -774,19 +806,22 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           ctx.strokeRect(px - 9, py - 9, 18, 18);
         }
 
-        // Campus Badge: Structurally dry building is marked with blue/emerald badge
-        ctx.fillStyle = hospitalExp.isBuildingDry ? '#1e40af' : '#b91c1c';
+        // Campus Badge: ANSI/INCITS 415-2006 / NAPSG Blue square with bold white "H" (red if building wet)
+        ctx.fillStyle = hospitalExp.isBuildingDry ? '#1d4ed8' : '#b91c1c';
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5;
 
-        const bSize = 6.5;
+        const bSize = 7;
         ctx.fillRect(px - bSize, py - bSize, bSize * 2, bSize * 2);
         ctx.strokeRect(px - bSize, py - bSize, bSize * 2, bSize * 2);
 
-        // White cross inside badge
+        ctx.save();
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(px - 1, py - 4, 2, 8);
-        ctx.fillRect(px - 4, py - 1, 8, 2);
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('H', px, py + 0.5);
+        ctx.restore();
 
         if (px >= 0 && px <= width && py >= 0 && py <= height) {
           const label = width < 960 
@@ -930,25 +965,67 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
 
         // Outer Reticle Ring
         ctx.strokeStyle = targetColor;
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(px, py, cellSize * 1.5, 0, Math.PI * 2);
+        ctx.arc(px, py, Math.max(10, cellSize * 1.45), 0, Math.PI * 2);
         ctx.stroke();
 
-        // Crosshairs
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(px - cellSize * 1.8, py);
-        ctx.lineTo(px + cellSize * 1.8, py);
-        ctx.moveTo(px, py - cellSize * 1.8);
-        ctx.lineTo(px, py + cellSize * 1.8);
-        ctx.stroke();
-
-        // Center Core Pill
-        ctx.fillStyle = targetColor;
-        ctx.beginPath();
-        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        // Standard ANSI/NAPSG Equipment / Action Icon
+        if (wo.planId === 'plan-alpha') {
+          // Orange flood barrier barricade bar with white diagonal hazard stripes
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.fillRect(px - 7, py - 4, 14, 8);
+          ctx.strokeRect(px - 7, py - 4, 14, 8);
+          ctx.beginPath();
+          ctx.moveTo(px - 4, py + 4);
+          ctx.lineTo(px, py - 4);
+          ctx.moveTo(px + 1, py + 4);
+          ctx.lineTo(px + 5, py - 4);
+          ctx.stroke();
+        } else if (wo.planId === 'plan-gamma') {
+          // Emerald operational diamond with directional flow arrow
+          ctx.fillStyle = '#059669';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(px, py - 7);
+          ctx.lineTo(px + 7, py);
+          ctx.lineTo(px, py + 7);
+          ctx.lineTo(px - 7, py);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py);
+          ctx.lineTo(px + 3, py);
+          ctx.moveTo(px + 1, py - 2.5);
+          ctx.lineTo(px + 3.5, py);
+          ctx.lineTo(px + 1, py + 2.5);
+          ctx.stroke();
+        } else {
+          // Cyan Mobile Pump badge with "P" + upward outflow chevron
+          ctx.fillStyle = '#0891b2';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9.5px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('P', px, py + 0.5);
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py - 9);
+          ctx.lineTo(px, py - 12);
+          ctx.lineTo(px + 3, py - 9);
+          ctx.stroke();
+        }
 
         // Tactical Badge Callout (offset per plan to avoid overlapping hospital & neighbor badges)
         ctx.font = 'bold 8.5px monospace';
@@ -1025,90 +1102,58 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           }
         }
         
-        // Draw vector icon based on action type
+        // Draw clean ANSI/NAPSG vector icon based on action type
         ctx.save();
-        ctx.strokeStyle = color;
-        ctx.fillStyle = color;
-        ctx.lineWidth = 2;
-        
         if (a.type === 'PUMP') {
-          // Circular impeller / extraction ring mark
+          ctx.fillStyle = '#0891b2';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(px, py, cellSize * 0.8, 0, Math.PI * 2);
+          ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
-          
-          // Inner extraction symbol
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('P', px, py + 0.5);
+
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.arc(px, py, cellSize * 0.4, 0, Math.PI * 2);
+          ctx.moveTo(px - 3.5, py - 9.5);
+          ctx.lineTo(px, py - 13);
+          ctx.lineTo(px + 3.5, py - 9.5);
           ctx.stroke();
-          
-          // Arrows indicating extraction
-          for (let i = 0; i < 4; i++) {
-            const angle = (i * Math.PI) / 2;
-            const startX = px + Math.cos(angle) * cellSize * 0.5;
-            const startY = py + Math.sin(angle) * cellSize * 0.5;
-            const endX = px + Math.cos(angle) * cellSize * 1.1;
-            const endY = py + Math.sin(angle) * cellSize * 1.1;
-            
-            ctx.beginPath();
-            ctx.moveTo(startX, startY);
-            ctx.lineTo(endX, endY);
-            
-            // Arrowhead
-            const arrowAngle = Math.atan2(endY - startY, endX - startX);
-            ctx.lineTo(
-              endX - Math.cos(arrowAngle - Math.PI / 6) * cellSize * 0.3,
-              endY - Math.sin(arrowAngle - Math.PI / 6) * cellSize * 0.3
-            );
-            ctx.moveTo(endX, endY);
-            ctx.lineTo(
-              endX - Math.cos(arrowAngle + Math.PI / 6) * cellSize * 0.3,
-              endY - Math.sin(arrowAngle + Math.PI / 6) * cellSize * 0.3
-            );
-            ctx.stroke();
-          }
         } else if (a.type === 'BARRIER') {
-          // Stacked chevron/trapezoid barricade mark
-          const height = cellSize * 1.2;
-          const width = cellSize * 1.6;
-          
-          // Draw 3 stacked chevrons
-          for (let i = 0; i < 3; i++) {
-            const offsetY = (i - 1) * (height / 3);
-            
-            ctx.beginPath();
-            ctx.moveTo(px - width / 2, py - height / 2 + offsetY);
-            ctx.lineTo(px, py - height / 4 + offsetY);
-            ctx.lineTo(px + width / 2, py - height / 2 + offsetY);
-            ctx.lineTo(px + width / 2, py + height / 2 + offsetY);
-            ctx.lineTo(px, py + height / 4 + offsetY);
-            ctx.lineTo(px - width / 2, py + height / 2 + offsetY);
-            ctx.closePath();
-            ctx.stroke();
-          }
-        } else if (a.type === 'BLOCKAGE') {
-          // High-pressure directional clearance mark
-          const size = cellSize * 1.2;
-          
-          // Diamond shape
+          ctx.fillStyle = '#f97316';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(px - 8, py - 4.5, 16, 9);
+          ctx.strokeRect(px - 8, py - 4.5, 16, 9);
           ctx.beginPath();
-          ctx.moveTo(px, py - size / 2);
-          ctx.lineTo(px + size / 2, py);
-          ctx.lineTo(px, py + size / 2);
-          ctx.lineTo(px - size / 2, py);
-          ctx.closePath();
+          ctx.moveTo(px - 4.5, py + 4.5);
+          ctx.lineTo(px - 0.5, py - 4.5);
+          ctx.moveTo(px + 1, py + 4.5);
+          ctx.lineTo(px + 5, py - 4.5);
           ctx.stroke();
-          
-          // Inner directional arrows
+        } else {
+          // BLOCKAGE: Red hazard circle + white X
+          ctx.fillStyle = '#dc2626';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(px - size / 3, py);
-          ctx.lineTo(px + size / 3, py);
-          ctx.moveTo(px + size / 3 - 3, py - 3);
-          ctx.lineTo(px + size / 3, py);
-          ctx.lineTo(px + size / 3 - 3, py + 3);
+          ctx.arc(px, py, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px - 3, py - 3);
+          ctx.lineTo(px + 3, py + 3);
+          ctx.moveTo(px + 3, py - 3);
+          ctx.lineTo(px - 3, py + 3);
           ctx.stroke();
         }
-        
         ctx.restore();
       }
     }
@@ -1203,6 +1248,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     activeLayers,
     activePlanId,
     baselineWaterDepth,
+    blockedInletIds,
     dataset,
     getElevationColor,
     getHospitalExposure,

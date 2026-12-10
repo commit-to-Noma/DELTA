@@ -197,7 +197,7 @@ export const FloodSimulationView: React.FC = () => {
       // Get the current water depth based on the current simulation state
       const currentWaterDepth = stageMode === 'disruption-analysis'
         ? disruptionComparison?.disrupted.waterDepth ?? new Float64Array(nx * ny)
-        : simState.waterDepth;
+        : simStateRef.current.waterDepth;
       
       // Compute optimal placements
       const optimalPlacements = computeOptimalSandboxPlacements(
@@ -222,11 +222,6 @@ export const FloodSimulationView: React.FC = () => {
         setAutoSuggestNotice(`Auto-Suggested protective mitigations: ${summary}`);
       } else {
         setAutoSuggestNotice('No flooded cells above threshold yet — run the storm or enable a drain blockage first.');
-      }
-
-      // Enable sandbox mode if not already enabled
-      if (!sandboxEnabled) {
-        setSandboxEnabled(true);
       }
     } catch (error) {
       console.error('Auto-suggest failed:', error);
@@ -262,7 +257,6 @@ export const FloodSimulationView: React.FC = () => {
 
   const [simState, setSimState] = useState<SimulationState>(() => createHydraulicState(liveHydraulicConfig));
   const simStateRef = useRef<SimulationState>(simState);
-  simStateRef.current = simState;
 
   // Render decoupling: solver advances in refs; canvas polls liveDepthRef, HUD state updates ~6 Hz.
   const liveDepthRef = useRef<Float64Array>(simState.waterDepth);
@@ -309,7 +303,7 @@ export const FloodSimulationView: React.FC = () => {
         }
         const rate = getRainfallRateAtElapsed(activeProfile, state.totalTimeSeconds);
         state = stepHydraulics(state, {
-          dtMacroSeconds: 10.0,
+          dtMacroSeconds: 30.0,
           rainfallRateMmPerHour: rate
         });
       }
@@ -320,10 +314,21 @@ export const FloodSimulationView: React.FC = () => {
 
   useEffect(() => {
     if (!isPlaying || stageMode !== 'live-playback') return;
-    const interval = setInterval(() => {
-      advanceSimulation(playbackSpeed);
-    }, 80);
-    return () => clearInterval(interval);
+    let cancelled = false;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    const stepsPerTick = playbackSpeed === 20 ? 4 : playbackSpeed === 5 ? 2 : 1;
+    const runTick = () => {
+      if (cancelled) return;
+      advanceSimulation(stepsPerTick);
+      if (!cancelled) {
+        timerId = setTimeout(runTick, 40);
+      }
+    };
+    timerId = setTimeout(runTick, 40);
+    return () => {
+      cancelled = true;
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, [isPlaying, stageMode, playbackSpeed, advanceSimulation]);
 
   const handleResetPlayback = () => {
@@ -338,7 +343,7 @@ export const FloodSimulationView: React.FC = () => {
       const activeDepth =
         stageMode === 'disruption-analysis' && disruptionComparison
           ? disruptionComparison.disrupted.waterDepth
-          : simState.waterDepth;
+          : simStateRef.current.waterDepth;
       let peak = 0;
       for (let i = 0; i < activeDepth.length; i++) {
         if (activeDepth[i] > peak) peak = activeDepth[i];
@@ -385,12 +390,17 @@ export const FloodSimulationView: React.FC = () => {
 
   // Water arrays bound to the canvas
   const zeroDepth = useMemo(() => new Float64Array(nx * ny), [nx, ny]);
+  const hasCustomActions = Boolean(customActions.length);
+  const blockedInletIds = useMemo(
+    () => activeDisruptions.map((d) => d.targetInletId),
+    [activeDisruptions]
+  );
   const canvasWaterDepth =
-    sandboxEnabled && !customPreset && sandboxResult
+    hasCustomActions && !customPreset && sandboxResult
       ? sandboxResult.custom.waterDepth
       : stageMode === 'disruption-analysis'
       ? disruptionComparison?.disrupted.waterDepth ?? zeroDepth
-      : simState.waterDepth;
+      : simStateRef.current.waterDepth;
 
   // In Disruption Analysis Delta mode, pass nominal unobstructed depth as baseline:
   // delta = h_nominal - h_disrupted -> negative values show water depth INCREASE caused by disruption!
@@ -502,19 +512,17 @@ export const FloodSimulationView: React.FC = () => {
                   <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleAutoSuggest}
-                  disabled={isAutoSuggesting}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors ${
-                    isAutoSuggesting
-                      ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
-                      : 'bg-cyan-700 hover:bg-cyan-600 text-white'
-                  }`}
+                <span
+                  data-testid="step2-baseline-badge"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-200"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
-                  <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
-                </button>
+                  <span className="text-storm-400">Step 2 Baseline:</span>
+                  <span className="text-cyan-300 font-semibold">{plainStormLabel(activeProfile)}</span>
+                  <span className="text-storm-400">·</span>
+                  <span className={activeDisruptionIds.length ? 'text-safety-orange font-semibold' : 'text-storm-300'}>
+                    {activeDisruptionIds.length} blocked drain{activeDisruptionIds.length === 1 ? '' : 's'}
+                  </span>
+                </span>
 
                 <button
                   type="button"
@@ -609,7 +617,17 @@ export const FloodSimulationView: React.FC = () => {
           <button type="button" aria-pressed={playbackSpeed === 20} onClick={() => setPlaybackSpeed(20)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 20 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>20×</button>
         </div>
         <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
-        <span className="text-[11px] font-mono text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm</span>
+        <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
+          <div className="w-24 sm:w-32 h-2 bg-onyx-950 border border-onyx-700 rounded-full overflow-hidden shrink-0" aria-hidden="true">
+            <div
+              className="h-full bg-cyan-400 transition-all duration-150"
+              style={{ width: `${Math.min(100, (hud.elapsed / Math.max(1, activeProfile.durationSeconds)) * 100)}%` }}
+            />
+          </div>
+          <span className="text-[11px] font-mono text-cyan-300">
+            T+{Math.round(hud.elapsed / 60)}m / {Math.round(activeProfile.durationSeconds / 60)}m · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm
+          </span>
+        </div>
       </div>
 
       {/* Map-First Operational Split (8 / 12 Dominant Map + 4 / 12 Disruption & Inspector Rail) */}
@@ -655,12 +673,12 @@ export const FloodSimulationView: React.FC = () => {
                   type="button"
                   onClick={() => { advanceSimulation(1); syncHud(simStateRef.current, true); }}
                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-onyx-800 hover:bg-onyx-700 text-storm-200"
-                  title="Step +10s"
+                  title="Step +60s"
                 >
                   <StepForward className="w-3 h-3" />
-                  <span>+10s</span>
+                  <span>+1m</span>
                 </button>
-                <span className="text-cyan-300">T+{Math.round(hud.elapsed)}s / {activeProfile.durationSeconds}s</span>
+                <span className="text-cyan-300">T+{Math.round(hud.elapsed / 60)}m / {Math.round(activeProfile.durationSeconds / 60)}m</span>
                 <span className="text-storm-300">· {currentLiveRate.toFixed(1)} mm/h</span>
               </div>
             )}
@@ -668,6 +686,42 @@ export const FloodSimulationView: React.FC = () => {
 
           {/* Interactive Geospatial Canvas */}
           <div className="relative flex-1 min-h-[520px] h-[560px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+            {sandboxEnabled && !customPreset && !customPresetError && (
+              <div
+                data-testid="placement-mode-banner"
+                className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 bg-cyan-950/95 border border-cyan-400 rounded-full px-3.5 py-1 text-[11px] font-mono text-white shadow-lg"
+              >
+                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                <span>PLACEMENT MODE ON · Click map to place {sandboxTool}</span>
+                <button
+                  type="button"
+                  onClick={() => setSandboxEnabled(false)}
+                  className="px-2 py-0.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[10px]"
+                >
+                  Done Placing
+                </button>
+              </div>
+            )}
+
+            {hasCustomActions && !customPreset && (
+              <div
+                data-testid="sandbox-active-chip"
+                className="absolute top-2 left-2 z-20 flex items-center gap-2 bg-onyx-950/92 border border-cyan-700/70 rounded px-2.5 py-1 text-[10px] font-mono text-cyan-200"
+              >
+                <span>What-If Sandbox ({customActions.length})</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCustomActions();
+                    setAutoSuggestNotice(null);
+                  }}
+                  className="text-amber-300 hover:text-white font-bold underline"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
             {stageMode === 'disruption-analysis' && isComputingDisruption && (
               <div className="absolute inset-0 z-20 bg-onyx-950/75 flex items-center justify-center">
                 <div className="bg-onyx-900 border border-onyx-700 rounded px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-cyan-300">
@@ -683,6 +737,7 @@ export const FloodSimulationView: React.FC = () => {
               baselineWaterDepth={canvasBaselineDepth}
               viewMode={effectiveCanvasViewMode}
               activeLayers={canvasLayers}
+              blockedInletIds={blockedInletIds}
               selectedCell={selectedCell}
               selectedRoadId={selectedRoadId}
               selectedFacilityId={selectedFacilityId}
@@ -948,20 +1003,35 @@ export const FloodSimulationView: React.FC = () => {
           <div className="px-3.5 pb-3.5 pt-2 border-t border-onyx-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
-              <button
-                type="button"
-                disabled={Boolean(customPreset || customPresetError)}
-                onClick={() => setSandboxEnabled((v) => !v)}
-                aria-pressed={sandboxEnabled}
-                className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${
-                  sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
-                }`}
-              >
-                {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAutoSuggest}
+                  disabled={isAutoSuggesting || Boolean(customPreset || customPresetError)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-mono font-bold transition-colors disabled:opacity-50 ${
+                    isAutoSuggesting
+                      ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
+                      : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+                  }`}
+                >
+                  <RefreshCw className={`w-3 h-3 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+                  <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(customPreset || customPresetError)}
+                  onClick={() => setSandboxEnabled((v) => !v)}
+                  aria-pressed={sandboxEnabled}
+                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${
+                    sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
+                  }`}
+                >
+                  {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
+                </button>
+              </div>
             </div>
             <p className="text-[11px] text-storm-300 leading-snug">
-              Turn sandbox ON, pick a tool, then click any map cell. Pump = point sink, barrier = raised cells, blockage = raised impermeable block (screening representations).
+              Optional What-If Sandbox — test ad-hoc pumps, barriers, or blockages here without overwriting Step 2&apos;s 3 standard plans. Turn sandbox ON only when you want map clicks to place items.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
