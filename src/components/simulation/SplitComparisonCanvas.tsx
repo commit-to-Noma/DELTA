@@ -219,14 +219,14 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {/* Viewport Area */}
       {comparisonMode === 'side-by-side' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          {/* Left: Baseline */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 items-stretch">
+          {/* Left: Current Situation (No Action) */}
           <div className="relative bg-onyx-950 rounded border border-onyx-800 overflow-hidden flex flex-col">
-            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
-              <span className="font-bold text-storm-200 uppercase tracking-wider">
-                {baselineLabel}
+            <div className="h-8 px-2.5 bg-onyx-900/90 border-b border-onyx-800 flex items-center justify-between gap-2 text-[10px] font-mono">
+              <span className="font-bold text-storm-200 uppercase tracking-wider truncate whitespace-nowrap">
+                {baselineLabel === 'Baseline (No Intervention)' ? 'CURRENT SITUATION (NO ACTION)' : baselineLabel}
               </span>
-              <span className="text-storm-300">IDENTICAL STORM &amp; DISRUPTIONS</span>
+              <span className="text-storm-300 shrink-0 whitespace-nowrap">NO MITIGATION</span>
             </div>
             <div className="relative w-full aspect-square max-h-[420px] mx-auto">
               <GeographicSimulationCanvas
@@ -246,13 +246,13 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             </div>
           </div>
 
-          {/* Right: Selected Plan */}
+          {/* Right: Selected Plan (Projected) */}
           <div className="relative bg-onyx-950 rounded border border-cyan-900/60 overflow-hidden flex flex-col">
-            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
-              <span className="font-bold text-cyan-300 uppercase tracking-wider">
-                {planShortLabel}
+            <div className="h-8 px-2.5 bg-onyx-900/90 border-b border-onyx-800 flex items-center justify-between gap-2 text-[10px] font-mono">
+              <span className="font-bold text-cyan-300 uppercase tracking-wider truncate whitespace-nowrap">
+                AFTER {planShortLabel} (PROJECTED)
               </span>
-              <span className="text-amber-300">Adverse Rise Hatched</span>
+              <span className="text-amber-300 shrink-0 whitespace-nowrap">ADVERSE RISE HATCHED</span>
             </div>
             <div className="relative w-full aspect-square max-h-[420px] mx-auto">
               <GeographicSimulationCanvas

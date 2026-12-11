@@ -553,7 +553,7 @@ function getScheduleRateAtElapsed(schedule: RainfallScheduleInput, elapsedSecond
  */
 // Screening solves run on a 2x-coarsened grid (4x fewer cells, larger stable
 // sub-steps) and are upsampled back to full resolution for display deltas.
-function coarsenHydraulicConfig(config: HydraulicGridConfig, factor: number): HydraulicGridConfig {
+export function coarsenHydraulicConfig(config: HydraulicGridConfig, factor: number): HydraulicGridConfig {
   const nx = Math.floor(config.nx / factor);
   const ny = Math.floor(config.ny / factor);
   const elevation = new Float64Array(nx * ny);
@@ -587,7 +587,7 @@ function coarsenHydraulicConfig(config: HydraulicGridConfig, factor: number): Hy
   };
 }
 
-function upsampleDepth(depth: Float64Array, nx: number, ny: number, factor: number): Float64Array {
+export function upsampleDepth(depth: Float64Array, nx: number, ny: number, factor: number): Float64Array {
   const coarseNx = Math.floor(nx / factor);
   const out = new Float64Array(nx * ny);
   for (let r = 0; r < ny; r++) {

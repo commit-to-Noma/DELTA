@@ -228,7 +228,8 @@ export function executeCrossProfileRobustnessEvaluation(
       profile,
       profile.rainfallIntensityMmPerHour ?? (profile.totalRainfallMm / profile.durationHours),
       dtMacro,
-      activeDisruptionIds
+      activeDisruptionIds,
+      { maxSubStepSeconds: 5.0, coarsenFactor: 2 }
     );
 
     const plansSummary: Record<'plan-alpha' | 'plan-beta' | 'plan-gamma', CrossProfilePlanSummary> = {

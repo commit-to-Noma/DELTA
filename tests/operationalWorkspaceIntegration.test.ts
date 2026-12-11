@@ -117,7 +117,7 @@ describe('DELTA Full Operational Workspace Integration', () => {
     expect(shellSrc).toContain("label: '2. Decide'");
     expect(shellSrc).toContain("label: '3. Dispatch'");
     expect(shellSrc).toContain('Catchment overview &amp; data notes');
-    expect(shellSrc).toContain('Decision records, audit &amp; export');
+    expect(shellSrc).toContain('Audit, Stress Matrix &amp; Export');
     expect(shellSrc).not.toContain('Incident Intelligence');
     expect(shellSrc).not.toContain('Simulation & Disruption');
     expect(shellSrc).not.toContain('Intervention Planning');

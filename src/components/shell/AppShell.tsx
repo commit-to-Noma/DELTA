@@ -1,4 +1,4 @@
-import React, { useRef, useState, lazy, Suspense } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { DeltaLogo } from '../common/DeltaLogo';
 import {
   MapPin,
@@ -151,15 +151,11 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
-  const [briefingOpen, setBriefingOpen] = useState<boolean>(false);
-  const briefingDetailsRef = useRef<HTMLDetailsElement>(null);
+  const [step2Tab, setStep2Tab] = useState<'comparison' | 'audit'>('comparison');
   const realWorkOrderCount = workOrders.filter((workOrder) => !isDemoWorkOrder(workOrder)).length;
 
   const openBriefingDetails = () => {
-    setBriefingOpen(true);
-    window.requestAnimationFrame(() => {
-      briefingDetailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
+    setStep2Tab('audit');
   };
 
   const profileShortLabel =
@@ -438,37 +434,55 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             )}
 
             {activeStage === 'interventions' && (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
-                  <InterventionsView onNavigateToDecisions={openBriefingDetails} />
+              <div className="space-y-3">
+                <div className="inline-flex bg-onyx-900 border border-onyx-800 rounded-lg p-1 gap-1" role="tablist" aria-label="Step 2 decision views">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={step2Tab === 'comparison'}
+                    onClick={() => setStep2Tab('comparison')}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-mono font-bold transition-colors ${
+                      step2Tab === 'comparison'
+                        ? 'bg-safety-orange text-white shadow-sm'
+                        : 'text-storm-300 hover:text-white hover:bg-onyx-850'
+                    }`}
+                  >
+                    Plan Comparison
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={step2Tab === 'audit'}
+                    onClick={() => setStep2Tab('audit')}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-mono font-bold transition-colors ${
+                      step2Tab === 'audit'
+                        ? 'bg-cyan-700 text-white shadow-sm'
+                        : 'text-storm-300 hover:text-white hover:bg-onyx-850'
+                    }`}
+                  >
+                    Audit, Stress Matrix &amp; Export
+                  </button>
                 </div>
-                <details
-                  ref={briefingDetailsRef}
-                  open={briefingOpen}
-                  onToggle={(event) => setBriefingOpen(event.currentTarget.open)}
-                  className="rounded-lg border border-onyx-800 bg-onyx-900/80 backdrop-blur-sm shadow-sm transition-all duration-300 hover:border-onyx-700"
-                >
-                  <summary className="list-none flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-[11px] font-sans font-bold uppercase tracking-wider text-storm-200 hover:text-white transition-colors duration-200 rounded-t-lg">
-                    <span>Decision records, audit &amp; export</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono text-cyan-300">
-                      <span>{briefingOpen ? 'Collapse' : 'Expand'}</span>
-                      {briefingOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                    </span>
-                  </summary>
-                  {briefingOpen && (
-                    <div className="min-h-[65vh] border-t border-onyx-800 p-4">
-                      <Suspense fallback={<div>Loading decision records...</div>}>
-                        <DecisionBriefingView
-                          onNavigateToTab={(tab: string) => {
-                            if (tab === 'overview' || tab === 'simulation') setActiveStage('simulation');
-                            else if (tab === 'tickets') setActiveStage('operations');
-                            else setActiveStage('interventions');
-                          }}
-                        />
-                      </Suspense>
-                    </div>
+
+                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
+                  {step2Tab === 'comparison' ? (
+                    <InterventionsView onNavigateToDecisions={openBriefingDetails} />
+                  ) : (
+                    <Suspense fallback={<div className="text-xs font-mono text-storm-300 p-4">Loading audit &amp; stress matrix...</div>}>
+                      <DecisionBriefingView
+                        embeddedInAuditTab
+                        onNavigateToTab={(tab: string) => {
+                          if (tab === 'overview' || tab === 'simulation') setActiveStage('simulation');
+                          else if (tab === 'tickets') setActiveStage('operations');
+                          else {
+                            setActiveStage('interventions');
+                            setStep2Tab('comparison');
+                          }
+                        }}
+                      />
+                    </Suspense>
                   )}
-                </details>
+                </div>
               </div>
             )}
 

@@ -63,10 +63,12 @@ import {
 
 interface DecisionBriefingViewProps {
   onNavigateToTab?: (tab: 'overview' | 'simulation' | 'interventions' | 'decisions' | 'tickets') => void;
+  embeddedInAuditTab?: boolean;
 }
 
 export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
-  onNavigateToTab
+  onNavigateToTab,
+  embeddedInAuditTab = false
 }) => {
   const {
     dataset,
@@ -89,9 +91,9 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [integrity, setIntegrity] = useState<'idle' | IntegrityVerdict>('idle');
 
-  // Compute cross-profile matrix keyed strictly to activeDisruptionIds
+  // Compute cross-profile matrix keyed strictly to activeDisruptionIds (1h cap for 6h NOAA benchmark)
   const crossProfileMatrix: CrossProfileMatrixEntry[] = useMemo(() => {
-    return getOrComputeCrossProfileMatrix(dataset, 30.0, 240.0, activeDisruptionIds);
+    return getOrComputeCrossProfileMatrix(dataset, 60.0, 3600, activeDisruptionIds);
   }, [dataset, activeDisruptionIds]);
 
   // Generate briefing strictly from fresh shared evaluationResult (never stale data)
@@ -224,7 +226,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               <Check className="w-3.5 h-3.5" />
               Approved: {activeDecisionForScenario.decisionId || activeDecisionForScenario.id}
             </span>
-          ) : (
+          ) : !embeddedInAuditTab ? (
             <button
               type="button"
               onClick={() => navigate('interventions')}
@@ -234,7 +236,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               Go to Step 2 to Approve Decision
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -281,7 +283,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 : 'Runs on Atlassian · Verify SHA-256 integrity'}
             </button>
           </div>
-          {featuredPlan && (
+          {!embeddedInAuditTab && featuredPlan && (
             <HydraulicPayoffCard
               planName={featuredPlan.planName}
               planLabel={briefing.governanceAndStaging.selectedPlanId ? 'Approved plan' : 'Recommended plan'}

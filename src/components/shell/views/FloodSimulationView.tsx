@@ -857,7 +857,7 @@ export const FloodSimulationView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setActiveStage('interventions')}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors whitespace-nowrap shrink-0"
                     >
                       <span>Compare Plans (Step 2)</span>
                       <ArrowRight className="w-3.5 h-3.5" />

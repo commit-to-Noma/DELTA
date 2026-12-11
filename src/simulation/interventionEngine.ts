@@ -27,11 +27,18 @@ import {
 } from './hydraulicSolver';
 import {
   AUTHORITATIVE_DISRUPTIONS,
+  coarsenHydraulicConfig,
   evaluateHospitalAccess,
   evaluateRoadPassability,
+  upsampleDepth,
   HospitalImpact,
   RoadPassabilityImpact
 } from './disruptionEngine';
+import {
+  applyCustomActions,
+  validateCustomAction,
+  type CustomAction
+} from './customSandbox';
 
 export interface AssetThresholdCrossing {
   assetId: string;
@@ -442,17 +449,32 @@ function* runSingleScenarioSteps(
   scenarioCount: number,
   profile: StressProfile,
   dtMacro: number = 20.0,
-  solverOptions?: { maxSubStepSeconds?: number }
+  solverOptions?: { maxSubStepSeconds?: number; coarsenFactor?: number }
 ): Generator<ScenarioEvaluationProgress, ScenarioRunMetrics, void> {
   const { nx } = dataset.metadata.grid;
-  let state = createHydraulicState(config);
+  const factor =
+    solverOptions?.coarsenFactor &&
+    solverOptions.coarsenFactor > 1 &&
+    config.nx >= 64 &&
+    config.ny >= 64 &&
+    config.nx % solverOptions.coarsenFactor === 0 &&
+    config.ny % solverOptions.coarsenFactor === 0
+      ? solverOptions.coarsenFactor
+      : 1;
+  const solveConfig = factor > 1 ? coarsenHydraulicConfig(config, factor) : config;
+  let state = createHydraulicState(solveConfig);
   const numSteps = Math.max(1, Math.floor(profile.durationSeconds / dtMacro));
 
-  const prealloc = createHydraulicStepPreallocation(config);
+  const prealloc = createHydraulicStepPreallocation(solveConfig);
+
+  const mapCellIndex = (r: number, c: number) =>
+    factor > 1
+      ? Math.floor(r / factor) * solveConfig.nx + Math.floor(c / factor)
+      : r * nx + c;
 
   // Pre-index road and hospital-access cells for fast discrete threshold observation
   const roadCellIndices = dataset.criticalRoads.map((road) =>
-    road.gridCells.map(([r, c]) => r * nx + c)
+    road.gridCells.map(([r, c]) => mapCellIndex(r, c))
   );
   const roadFirst15: (number | null)[] = new Array(dataset.criticalRoads.length).fill(null);
   const roadFirst30: (number | null)[] = new Array(dataset.criticalRoads.length).fill(null);
@@ -467,7 +489,7 @@ function* runSingleScenarioSteps(
           arteryName.toLowerCase().includes(road.name.toLowerCase())
         ) {
           for (const [rr, cc] of road.gridCells) {
-            idxSet.add(rr * nx + cc);
+            idxSet.add(mapCellIndex(rr, cc));
           }
         }
       }
@@ -527,16 +549,19 @@ function* runSingleScenarioSteps(
     };
   }
 
+  const fullWaterDepth =
+    factor > 1 ? upsampleDepth(state.waterDepth, config.nx, config.ny, factor) : state.waterDepth;
+
   // Max depth across domain
   let maxWaterDepthM = 0;
-  for (let i = 0; i < state.waterDepth.length; i++) {
-    if (state.waterDepth[i] > maxWaterDepthM) {
-      maxWaterDepthM = state.waterDepth[i];
+  for (let i = 0; i < fullWaterDepth.length; i++) {
+    if (fullWaterDepth[i] > maxWaterDepthM) {
+      maxWaterDepthM = fullWaterDepth[i];
     }
   }
 
-  const hospitals = evaluateHospitalAccess(dataset, state.waterDepth);
-  const roads = evaluateRoadPassability(dataset, state.waterDepth);
+  const hospitals = evaluateHospitalAccess(dataset, fullWaterDepth);
+  const roads = evaluateRoadPassability(dataset, fullWaterDepth);
 
   const impassableRoadCount = roads.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length;
   const atRiskHospitalCount = hospitals.filter((h) => h.status !== 'ACCESSIBLE').length;
@@ -574,7 +599,7 @@ function* runSingleScenarioSteps(
     atRiskHospitalCount,
     hospitals,
     roads,
-    waterDepth: state.waterDepth,
+    waterDepth: fullWaterDepth,
     relativeConservationError: state.accounting.relativeError,
     drainageByInletId: state.accounting.drainageByInletId || {},
     dtMacroSeconds: dtMacro,
@@ -1028,7 +1053,7 @@ export function* executeMultiScenarioEvaluationSteps(
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
-  solverOptions?: { maxSubStepSeconds?: number }
+  solverOptions?: { maxSubStepSeconds?: number; coarsenFactor?: number }
 ): Generator<ScenarioEvaluationProgress, MultiScenarioEvaluationResult, void> {
   const { nx } = dataset.metadata.grid;
 
@@ -1275,7 +1300,7 @@ export function executeMultiScenarioEvaluation(
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
-  solverOptions?: { maxSubStepSeconds?: number }
+  solverOptions?: { maxSubStepSeconds?: number; coarsenFactor?: number }
 ): MultiScenarioEvaluationResult {
   const gen = executeMultiScenarioEvaluationSteps(dataset, simulatedSecondsOrProfile, rainfallRateMmPerHour, dtMacro, activeDisruptionIds, solverOptions);
   let step = gen.next();
@@ -1290,7 +1315,7 @@ export async function executeMultiScenarioEvaluationAsync(
   rainfallRateMmPerHour: number = 35.0,
   dtMacro: number = 20.0,
   activeDisruptionIds: string[] = ['disruption-brookline-culvert'],
-  solverOptions?: { maxSubStepSeconds?: number },
+  solverOptions?: { maxSubStepSeconds?: number; coarsenFactor?: number },
   executionOptions: EvaluationExecutionOptions = {}
 ): Promise<MultiScenarioEvaluationResult> {
   const createAbortError = () => {
@@ -1331,4 +1356,95 @@ export async function executeMultiScenarioEvaluationAsync(
   if (executionOptions.signal?.aborted) throw createAbortError();
   if (lastProgress) executionOptions.onProgress?.(lastProgress);
   return step.value;
+}
+
+/**
+ * Evaluates commander / auto-suggested custom actions on the exact same 64x64 grid,
+ * storm profile, and active drainage disruptions as Step 2's Baseline/Alpha/Beta/Gamma.
+ * Guarantees 100% spatial grid parity (no 32x32 coarsening mismatch).
+ */
+export async function evaluateCustomPlanOnExactGridAsync(
+  dataset: BostonCatchmentDataset,
+  profile: StressProfile,
+  activeDisruptionIds: string[],
+  customActions: CustomAction[],
+  baselineMetrics: ScenarioRunMetrics,
+  dtMacro: number = 60.0,
+  solverOptions?: { maxSubStepSeconds?: number; coarsenFactor?: number }
+): Promise<{ metrics: ScenarioRunMetrics; differential: PlanDifferential }> {
+  const { nx, ny, dx, dy } = dataset.metadata.grid;
+  const normalizedDisruptionIds = Array.from(new Set(activeDisruptionIds)).sort();
+  const activeDisruptions = normalizedDisruptionIds
+    .map((id) => AUTHORITATIVE_DISRUPTIONS.find((d) => d.id === id))
+    .filter((d): d is NonNullable<typeof d> => Boolean(d));
+
+  const baseDisruptedConfig = createHydraulicConfigFromCatchment(dataset, {
+    manningN: 0.025,
+    defaultInfiltrationMmPerHour: 2.0,
+    openBoundaries: 'muddy_river_outlet'
+  });
+
+  if (baseDisruptedConfig.drainageInlets && activeDisruptions.length > 0) {
+    baseDisruptedConfig.drainageInlets = baseDisruptedConfig.drainageInlets.map((inlet) => {
+      const matched = activeDisruptions.find(
+        (d) => d.gridCell[0] * nx + d.gridCell[1] === inlet.index || d.targetInletId === inlet.inletId
+      );
+      if (matched) {
+        return { ...inlet, blockageRatio: matched.blockageRatio, inletId: matched.targetInletId };
+      }
+      return { ...inlet };
+    });
+  }
+
+  const validActions = customActions.map((a) => validateCustomAction(a, nx, ny));
+  const customConfig = applyCustomActions(baseDisruptedConfig, validActions);
+
+  const hasPump = validActions.some((a) => a.type === 'PUMP');
+  const customDef: InterventionDefinition = {
+    id: 'plan-custom' as InterventionDefinition['id'],
+    name: 'Plan Custom: Commander / Auto-Suggested Mix',
+    type: hasPump ? 'MOBILE_PUMP' : 'BARRIER_DEFLECTION',
+    resourceCost: `${validActions.length} Custom Unit(s)`,
+    targetInfrastructure: `${validActions.length} Custom / Auto-Suggested Placement(s)`,
+    description: validActions
+      .map((a) => `${a.type === 'PUMP' ? 'Mobile Pump' : a.type === 'BARRIER' ? 'Flood Barrier' : 'Blockage'} [${a.row}, ${a.col}]`)
+      .join(' + '),
+    physicalParameters: {}
+  };
+
+  const gen = runSingleScenarioSteps(
+    dataset,
+    customConfig,
+    'plan-custom',
+    customDef.name,
+    'Plan Custom',
+    1,
+    1,
+    profile,
+    dtMacro,
+    solverOptions
+  );
+
+  let step = gen.next();
+  let yieldCounter = 0;
+  while (!step.done) {
+    yieldCounter++;
+    if (yieldCounter % 15 === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    step = gen.next();
+  }
+
+  const metrics = step.value;
+  const differential = computePlanDifferential(
+    baselineMetrics,
+    metrics,
+    customDef,
+    profile,
+    dx,
+    dy ?? dx
+  );
+  differential.planId = 'plan-custom';
+
+  return { metrics, differential };
 }
