@@ -8,7 +8,7 @@ import {
   type PlanDifferential
 } from '../src/simulation/interventionEngine';
 import { computeOptimalSandboxPlacements } from '../src/simulation/customSandbox';
-import { rankCandidatePlans } from '../src/components/shell/views/InterventionsView';
+import { formatAdverseArea, rankCandidatePlans } from '../src/components/shell/views/InterventionsView';
 
 describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranking', () => {
   it('matches Step 1 baseline hazards under full 6-hour 50-year storm and produces substantial intervention impact', async () => {
@@ -54,7 +54,13 @@ describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranki
     expect(customEval.differential.planId).toBe('plan-custom');
     expect(customEval.differential.avoidedSurfaceVolumeM3).toBeLessThanOrEqual(step2.baseline.currentStorageM3);
     expect(customEval.differential.avoidedSurfaceVolumeM3).toBeGreaterThan(0);
+    expect(customEval.differential.inletDrainageAccounting.interventionSinkExtractionM3).toBeGreaterThan(0);
   }, 60000);
+
+  it('formats adverse area into hectares, square meters, and street blocks', () => {
+    expect(formatAdverseArea(4, 25.2 * 34.0)).toBe('~0.34 ha (~3,427 m² · 4 street blocks)');
+    expect(formatAdverseArea(1, 25.2 * 34.0)).toBe('~0.09 ha (~857 m² · 1 street block)');
+  });
 
   it('ranks Plan Custom #1 when it outperforms Alpha, Beta, and Gamma', () => {
     const baseDiff = (planId: PlanDifferential['planId'], avoided: number, roads: number, hospitals: number, adverse: number): PlanDifferential => ({

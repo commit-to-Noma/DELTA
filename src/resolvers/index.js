@@ -63,6 +63,8 @@ import {
   getMyDeploymentStatus,
   recommendCrewForPlan,
   getAssignableUsersWithWorkload,
+  getProjectComponents,
+  resolveNativeJiraRoutingForPlan,
   CREW_SPECIALTIES
 } from './crewRoster.js';
 import {
@@ -655,6 +657,24 @@ resolver.define('getSimulationSnapshotForPanel', async (req) => {
 resolver.define('getCrewRoster', async (req) => await getCrewRoster(resolveTrustedProject(req?.context).projectKey, null, req?.context));
 resolver.define('saveCrewRoster', async (req) => await saveCrewRoster(req?.payload || req, resolveTrustedProject(req?.context).projectKey, null, req?.context));
 resolver.define('getAssignableUsersWithWorkload', async (req) => await getAssignableUsersWithWorkload(resolveTrustedProject(req?.context).projectKey, req?.context));
+resolver.define('getNativeJiraRouting', async (req) => {
+  const projectKey = resolveTrustedProject(req?.context).projectKey;
+  const planId = req?.payload?.planId || req?.planId || 'plan-beta';
+  const [compRes, usersRes] = await Promise.all([
+    getProjectComponents(projectKey, req?.context),
+    getAssignableUsersWithWorkload(projectKey, req?.context)
+  ]);
+  const components = compRes?.success ? compRes.data : [];
+  const usersWithWorkload = usersRes?.success ? usersRes.data : [];
+  return {
+    success: true,
+    data: {
+      components,
+      usersWithWorkload,
+      routing: resolveNativeJiraRoutingForPlan(planId, projectKey, { components, usersWithWorkload })
+    }
+  };
+});
 resolver.define('recordMissionOutcome', async (req) => await recordMissionOutcome(req?.payload || req, null, req?.context));
 resolver.define('getMissionOutcome', async (req) => await getMissionOutcome(req?.payload?.workOrderId || req?.workOrderId, null));
 

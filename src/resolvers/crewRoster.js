@@ -512,3 +512,184 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
     };
   }
 }
+
+export function getPlanEquipmentChecklist(planId) {
+  const id = String(planId || '').toLowerCase();
+  if (id.includes('gamma') || id.includes('jetting') || id.includes('culvert')) {
+    return [
+      'High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)',
+      'Heavy-Duty Winch & Rigging Assembly',
+      'Multi-Gas Safety Monitors',
+      'Debris Vacuum & Containment Bin',
+      'Personal Protective Equipment (PPE)'
+    ];
+  }
+  if (id.includes('alpha') || id.includes('barrier') || id.includes('sandbag')) {
+    return [
+      '1,200 Rapid Polypropylene Sandbags (Filled)',
+      '200 m Heavy-Duty 6-mil Geotextile Seepage Barrier',
+      'Rapid-Deployable Modular Flood Barriers',
+      'Road-Closure Barricades & Detour Signage'
+    ];
+  }
+  if (id.includes('custom')) {
+    return [
+      '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
+      '150 m Discharge Lay-Flat Hose & Strainer Basket',
+      'Rapid-Deployable Modular Flood Barriers',
+      '500× Sandbag Pallet & Road-Closure Barricades'
+    ];
+  }
+  return [
+    '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
+    '150 m Discharge Lay-Flat Hose',
+    'Suction Strainer Basket',
+    'Fuel Transfer Drum & Spill Booms'
+  ];
+}
+
+export async function getProjectComponents(projectKey, authContext = null, customJiraClient = null) {
+  if (!projectKey) {
+    return { success: false, data: [], error: 'projectKey is required' };
+  }
+  try {
+    let raw = [];
+    if (typeof customJiraClient?.requestJira === 'function') {
+      const res = await customJiraClient.requestJira(`/rest/api/3/project/${projectKey}/components`);
+      raw = Array.isArray(res) ? res : [];
+    } else {
+      const requester = authContext?.accountId ? api.asUser() : api.asApp();
+      const resp = await requester.requestJira(route`/rest/api/3/project/${projectKey}/components`);
+      if (resp.ok) {
+        const parsed = await resp.json();
+        raw = Array.isArray(parsed) ? parsed : [];
+      }
+    }
+    const components = raw
+      .filter((c) => c && c.id && c.name)
+      .map((c) => ({
+        id: String(c.id),
+        name: String(c.name),
+        lead: c.lead?.accountId
+          ? {
+              accountId: String(c.lead.accountId),
+              displayName: c.lead.displayName || String(c.lead.accountId)
+            }
+          : null
+      }));
+    return { success: true, data: components };
+  } catch (error) {
+    console.warn('[DELTA] Failed to fetch project components:', error?.message || error);
+    return { success: false, data: [], error: error?.message || 'Failed to fetch project components' };
+  }
+}
+
+export function resolveNativeJiraRoutingForPlan(
+  planId,
+  projectKey,
+  { components = [], usersWithWorkload = [] } = {}
+) {
+  const id = String(planId || '').toLowerCase();
+  const isGamma = id.includes('gamma') || id.includes('jetting') || id.includes('culvert');
+  const isAlpha = id.includes('alpha') || id.includes('barrier') || id.includes('sandbag');
+  const isCustom = id.includes('custom');
+
+  const keywords = isGamma
+    ? ['culvert', 'jetting', 'drainage', 'hydro']
+    : isAlpha
+    ? ['flood barrier', 'barrier', 'sandbag']
+    : isCustom
+    ? ['mobile pump', 'flood barrier', 'pump', 'barrier']
+    : ['mobile pump', 'pump', 'dewatering'];
+
+  const specialtyId = isGamma
+    ? 'HYDRO_JETTING'
+    : isAlpha
+    ? 'FLOOD_BARRIER'
+    : 'MOBILE_PUMP';
+  const specialty = CREW_SPECIALTIES[specialtyId];
+  const equipmentChecklist = getPlanEquipmentChecklist(planId);
+  const leadAgency = isAlpha ? 'Boston PWD / OEM' : isCustom ? 'Boston PWD / BWSC Unified' : 'BWSC';
+
+  const matchedComponents = (Array.isArray(components) ? components : []).filter((c) => {
+    const lower = String(c?.name || '').toLowerCase();
+    return keywords.some((kw) => lower.includes(kw));
+  });
+
+  const componentWithLead = matchedComponents.find((c) => c?.lead?.accountId);
+  const workloadById = new Map(
+    (Array.isArray(usersWithWorkload) ? usersWithWorkload : [])
+      .filter((u) => u?.accountId)
+      .map((u) => [u.accountId, u])
+  );
+
+  const recommendedCrew = [];
+  let routingSource = 'JIRA_UNASSIGNED';
+
+  if (componentWithLead) {
+    routingSource = 'JIRA_COMPONENT_LEAD';
+    const leadUser = workloadById.get(componentWithLead.lead.accountId);
+    recommendedCrew.push({
+      specialty: specialtyId,
+      specialtyName: specialty.name,
+      agency: specialty.agency,
+      componentName: componentWithLead.name,
+      roleBrief: specialty.description,
+      toolsToBring: equipmentChecklist,
+      user: {
+        accountId: componentWithLead.lead.accountId,
+        displayName: componentWithLead.lead.displayName || leadUser?.displayName || componentWithLead.lead.accountId
+      },
+      openTicketCount: leadUser?.openTicketCount ?? 0
+    });
+  } else if (Array.isArray(usersWithWorkload) && usersWithWorkload.length > 0) {
+    routingSource = 'JIRA_LEAST_LOADED_MEMBER';
+    const sorted = [...usersWithWorkload]
+      .filter((u) => u?.accountId)
+      .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
+    const primary = sorted[0];
+    if (primary) {
+      recommendedCrew.push({
+        specialty: specialtyId,
+        specialtyName: specialty.name,
+        agency: specialty.agency,
+        roleBrief: specialty.description,
+        toolsToBring: equipmentChecklist,
+        user: {
+          accountId: primary.accountId,
+          displayName: primary.displayName || primary.accountId,
+          emailAddress: primary.emailAddress || ''
+        },
+        openTicketCount: primary.openTicketCount ?? 0
+      });
+    }
+    if (isCustom && sorted.length > 1) {
+      const secondary = sorted[1];
+      const barrierSpec = CREW_SPECIALTIES.FLOOD_BARRIER;
+      recommendedCrew.push({
+        specialty: 'FLOOD_BARRIER',
+        specialtyName: barrierSpec.name,
+        agency: barrierSpec.agency,
+        roleBrief: barrierSpec.description,
+        toolsToBring: getPlanEquipmentChecklist('plan-alpha'),
+        user: {
+          accountId: secondary.accountId,
+          displayName: secondary.displayName || secondary.accountId,
+          emailAddress: secondary.emailAddress || ''
+        },
+        openTicketCount: secondary.openTicketCount ?? 0
+      });
+    }
+  }
+
+  return {
+    planId,
+    projectKey,
+    leadAgency,
+    routingSource,
+    matchedComponents: matchedComponents.map((c) => ({ id: c.id, name: c.name })),
+    equipmentChecklist,
+    recommendedCrew,
+    shortageWarnings: []
+  };
+}

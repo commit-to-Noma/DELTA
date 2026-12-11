@@ -491,7 +491,7 @@ export const FloodSimulationView: React.FC = () => {
                       : 'text-storm-300 hover:text-storm-200'
                   }`}
                 >
-                  Disrupted Depth
+                  Flood Depth
                 </button>
                 <button
                   type="button"
@@ -562,6 +562,23 @@ export const FloodSimulationView: React.FC = () => {
               )}
             </div>
           ) : null}
+
+          {/* Crisp 1-line Scenario Baseline/Disruption Banner */}
+          <div
+            data-testid="step1-scenario-banner"
+            className={`px-2.5 py-1 rounded border text-[10px] font-mono font-bold tracking-wider uppercase flex items-center justify-between gap-2 ${
+              activeDisruptionIds.length > 0
+                ? 'bg-safety-orange/15 border-safety-orange/50 text-orange-200'
+                : 'bg-cyan-950/50 border-cyan-800/60 text-cyan-200'
+            }`}
+          >
+            <span className="truncate">
+              SIMULATED {plainStormLabel(activeProfile).toUpperCase()} ·{' '}
+              {activeDisruptionIds.length === 0
+                ? 'ALL DRAINS OPEN (BASELINE)'
+                : `${activeDisruptionIds.length} BLOCKED DRAIN${activeDisruptionIds.length === 1 ? '' : 'S'}`}
+            </span>
+          </div>
 
           {/* Aspect-Matched Square Geospatial Canvas (no wide black side gutters) */}
           <div className="relative w-full aspect-square max-h-[600px] mx-auto bg-onyx-950 rounded border border-onyx-800 overflow-hidden">

@@ -966,5 +966,46 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(res.specialistSubtasks).toBeUndefined();
     expect(res.subtaskWarnings?.[0]).toContain('no Jira Subtask issue type enabled');
   });
+
+  it('TEST-NATIVE-01: Plan Gamma ADF prints culvert-jetting equipment instead of hardcoded pump/sandbags', () => {
+    const adf = buildDispatchAdfDescription(
+      { decisionId: 'DEC-GAMMA-1', planId: 'plan-gamma', priority: 'High' },
+      { decisionId: 'DEC-GAMMA-1', chosenPlan: { planId: 'plan-gamma', name: 'Plan Gamma: Emergency High-Pressure Culvert Jetting' } },
+      { name: 'Brookline Ave Culvert', wgs84Formatted: '42.33, -71.10', epsg26986Formatted: '232400, 898500', gridCellFormatted: '[17, 26]', accessCorridor: 'Brookline Ave' },
+      'delta-disp-gamma',
+      null
+    );
+    const adfText = JSON.stringify(adf);
+    expect(adfText).toContain('High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)');
+    expect(adfText).toContain('Heavy-Duty Winch & Rigging Assembly');
+    expect(adfText).not.toContain('1x High-Capacity Diesel Pump (12.5 m³/s)');
+    expect(adfText).not.toContain('500x Heavy-Duty Sandbag Units');
+    expect(adfText).not.toContain('No on-duty specialists configured in Crew Roster');
+  });
+
+  it('TEST-NATIVE-02: resolveNativeJiraRoutingForPlan prefers matching Jira Component Lead and falls back to least-loaded user', async () => {
+    const { resolveNativeJiraRoutingForPlan } = await import('../src/resolvers/crewRoster.js');
+    const compRouted = resolveNativeJiraRoutingForPlan('plan-gamma', 'PLAT', {
+      components: [
+        { id: '101', name: 'Culvert Jetting Crew', lead: { accountId: 'acc-lead', displayName: 'Lead Jetter' } }
+      ],
+      usersWithWorkload: [
+        { accountId: 'acc-other', displayName: 'Other User', openTicketCount: 0 }
+      ]
+    });
+    expect(compRouted.routingSource).toBe('JIRA_COMPONENT_LEAD');
+    expect(compRouted.matchedComponents).toEqual([{ id: '101', name: 'Culvert Jetting Crew' }]);
+    expect(compRouted.recommendedCrew[0].user.accountId).toBe('acc-lead');
+
+    const fallbackRouted = resolveNativeJiraRoutingForPlan('plan-beta', 'PLAT', {
+      components: [],
+      usersWithWorkload: [
+        { accountId: 'acc-busy', displayName: 'Busy User', openTicketCount: 5 },
+        { accountId: 'acc-free', displayName: 'Free User', openTicketCount: 1 }
+      ]
+    });
+    expect(fallbackRouted.routingSource).toBe('JIRA_LEAST_LOADED_MEMBER');
+    expect(fallbackRouted.recommendedCrew[0].user.accountId).toBe('acc-free');
+  });
 });
 });

@@ -836,6 +836,13 @@ function computePlanDifferential(
     interventionSinkExtractionM3 = Math.round(planInlets['PUMP-BETA-MOBILE'] || 0);
   } else if (planDef.id === 'plan-gamma') {
     interventionSinkExtractionM3 = Math.round(planInlets['CULVERT-01-BROOKLINE'] || 0);
+  } else if (String(planDef.id) === 'plan-custom') {
+    const customPumpSum = Object.entries(planInlets)
+      .filter(([key]) => /^(CUSTOM|SANDBOX|PUMP|auto-pump)/i.test(key))
+      .reduce((sum, [, val]) => sum + (Number(val) || 0), 0);
+    interventionSinkExtractionM3 = Math.round(
+      customPumpSum > 0 ? customPumpSum : Math.max(0, plan.cumulativeDrainageM3 - baseline.cumulativeDrainageM3)
+    );
   }
 
   const incrementalDrainageM3 = Math.round(plan.cumulativeDrainageM3 - baseline.cumulativeDrainageM3);

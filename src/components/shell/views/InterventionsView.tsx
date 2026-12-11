@@ -93,6 +93,12 @@ function toDecisionSnapshotDifferential(metrics: PlanDifferential) {
   };
 }
 
+export function formatAdverseArea(adverseCellCount: number, cellAreaM2: number): string {
+  const areaM2 = Math.round(adverseCellCount * cellAreaM2);
+  const hectares = (areaM2 / 10000).toFixed(2);
+  return `~${hectares} ha (~${areaM2.toLocaleString()} m² · ${adverseCellCount} street block${adverseCellCount === 1 ? '' : 's'})`;
+}
+
 export function rankCandidatePlans(
   differentials: Record<string, PlanDifferential | null | undefined>
 ): { recommendedPlanId: PlanId; orderedPlanIds: PlanId[] } {
@@ -592,7 +598,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                   <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}>
                     {diff.spatialDeflection.adverseCellCount > 0
-                      ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm rise (${diff.spatialDeflection.adverseCellCount} cells)`
+                      ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm on ~${((diff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha`
                       : '0 adverse cells'}
                   </span>
                 </div>
@@ -834,8 +840,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     Adverse Local Ponding Trade-Off
                   </div>
                   <p className="leading-snug">
-                    Produces <strong>+{(selectedDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm</strong> additional water on{' '}
-                    <strong>{selectedDiff.spatialDeflection.adverseCellCount} adjacent cells</strong> ({selectedDiff.spatialDeflection.adverseAreaM2.toLocaleString()} m², deflected volume{' '}
+                    Produces <strong>+{(selectedDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm</strong> additional water across{' '}
+                    <strong>{formatAdverseArea(selectedDiff.spatialDeflection.adverseCellCount, dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx))}</strong> (deflected volume{' '}
                     {selectedDiff.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³).
                   </p>
                 </div>
@@ -876,8 +882,26 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     );
                   }
 
+                  const cellAreaM2 = dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx);
+                  const customOutperformsZeroHarm =
+                    recommendedPlanId !== 'plan-custom' &&
+                    customPlanDef &&
+                    customPlanDiff &&
+                    customPlanDiff.classification === 'ADVERSE_LOCAL_DEFLECTION' &&
+                    (customPlanDiff.avoidedSurfaceVolumeM3 > recommendedDiff.avoidedSurfaceVolumeM3 ||
+                      customPlanDiff.protectedRoadCount > recommendedDiff.protectedRoadCount ||
+                      customPlanDiff.improvedHospitalCount > recommendedDiff.improvedHospitalCount);
+
                   let leadExplanation = '';
-                  if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN' || recommendedDiff.classification === 'NEGLIGIBLE_IMPACT') {
+                  if (customOutperformsZeroHarm && customPlanDiff && customPlanDef) {
+                    const ratio = recommendedDiff.avoidedSurfaceVolumeM3 > 0
+                      ? Math.max(1, Math.round(customPlanDiff.avoidedSurfaceVolumeM3 / recommendedDiff.avoidedSurfaceVolumeM3))
+                      : null;
+                    const hospClause = customPlanDiff.improvedHospitalCount > 0
+                      ? ` and improves ${customPlanDiff.improvedHospitalCount} hospital access screening${customPlanDiff.improvedHospitalCount === 1 ? '' : 's'}`
+                      : '';
+                    leadExplanation = `${recommendedPlan.name} ranks #1 under DELTA's zero-harm rule (0 downstream rise, ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided). ${customPlanDef.name} removes ${ratio ? `${ratio}× more water (${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³)` : `${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³`} and protects ${customPlanDiff.protectedRoadCount} road${customPlanDiff.protectedRoadCount === 1 ? '' : 's'}${hospClause}, but requires Commander Override because its barrier deflects +${(customPlanDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm onto ${formatAdverseArea(customPlanDiff.spatialDeflection.adverseCellCount, cellAreaM2)}.`;
+                  } else if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN' || recommendedDiff.classification === 'NEGLIGIBLE_IMPACT') {
                     leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak-depth reduction, ${recommendedDiff.protectedRoadCount} road corridors improved in the 30 cm depth screen), with limited catchment-wide effect. These results do not verify field access.`;
                   } else if (recommendedDiff.improvedHospitalCount > 0 || recommendedDiff.protectedRoadCount > 0) {
                     leadExplanation = `${recommendedPlan.name} reduced modeled surface storage by ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³, moved ${recommendedDiff.protectedRoadCount} critical road corridor${recommendedDiff.protectedRoadCount !== 1 ? 's' : ''} below the 30 cm threshold, and improved access screening at ${recommendedDiff.improvedHospitalCount} hospital site${recommendedDiff.improvedHospitalCount !== 1 ? 's' : ''}. This screening does not verify field access.`;
@@ -913,22 +937,25 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
                   if (!plan || !diff) return null;
 
+                  const cellAreaM2 = dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx);
                   let reason = '';
-                  if (planId === 'plan-alpha') {
+                  if (planId === 'plan-custom' && diff.classification === 'ADVERSE_LOCAL_DEFLECTION') {
+                    reason = `ranked below Rank #1 under the zero-harm rule (requires Commander Override due to +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm rise across ${formatAdverseArea(diff.spatialDeflection.adverseCellCount, cellAreaM2)}), despite avoiding ${diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ and protecting ${diff.protectedRoadCount} corridor${diff.protectedRoadCount === 1 ? '' : 's'}`;
+                  } else if (planId === 'plan-alpha') {
                     reason = diff.spatialDeflection?.adverseCellCount > 0
-                      ? `diverts flow along Francis St without removing total catchment volume and caused localized rise in ${diff.spatialDeflection.adverseCellCount} cell${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`
+                      ? `diverts flow along Francis St without removing total catchment volume and caused localized rise across ${formatAdverseArea(diff.spatialDeflection.adverseCellCount, cellAreaM2)}`
                       : 'diverts flow along Francis St without removing total catchment volume';
                   } else if (diff.avoidedSurfaceVolumeM3 < 50 && diff.protectedRoadCount < 1) {
                     reason = 'provided minimal flood reduction across this storm';
                   } else if (diff.spatialDeflection?.adverseCellCount > 0 && diff.avoidedSurfaceVolumeM3 <= 0) {
-                    reason = `caused localized rise in ${diff.spatialDeflection.adverseCellCount} cell${diff.spatialDeflection.adverseCellCount !== 1 ? 's' : ''}`;
+                    reason = `caused localized rise across ${formatAdverseArea(diff.spatialDeflection.adverseCellCount, cellAreaM2)}`;
                   } else {
                     reason = `avoided ${diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ (${diff.protectedRoadCount} road${diff.protectedRoadCount === 1 ? '' : 's'} protected), behind Rank #1`;
                   }
 
                   return (
                     <div key={planId} className="text-storm-300 pl-2 border-l border-onyx-700">
-                      <span className="text-storm-200">{plan.name}</span> ranked lower because it {reason}.
+                      <span className="text-storm-200">{plan.name}</span> {planId === 'plan-custom' && diff.classification === 'ADVERSE_LOCAL_DEFLECTION' ? reason : `ranked lower because it ${reason}`}.
                     </div>
                   );
                 })}
@@ -1210,9 +1237,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                 </div>
                 <div>
-                  <span className="text-storm-200 block">Adverse Cells</span>
+                  <span className="text-storm-200 block">Adverse Area</span>
                   <span className="text-amber-300 font-bold">
-                    {selectedDiff.spatialDeflection.adverseCellCount}
+                    {selectedDiff.spatialDeflection.adverseCellCount > 0
+                      ? `~${((selectedDiff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha (${selectedDiff.spatialDeflection.adverseCellCount} blocks)`
+                      : 'None'}
                   </span>
                 </div>
               </div>

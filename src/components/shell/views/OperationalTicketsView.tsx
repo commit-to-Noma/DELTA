@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { 
   Ticket, 
   Clock, 
-  ExternalLink, 
   MapPin, 
   User, 
   Users,
@@ -20,8 +19,6 @@ import {
   Layers,
   ArrowRight,
   Info,
-  ChevronDown,
-  ChevronUp,
   ClipboardList,
   BarChart
 } from 'lucide-react';
@@ -51,7 +48,6 @@ export const OperationalTicketsView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [linkInputMap, setLinkInputMap] = useState<Record<string, string>>({});
   const [actionNotice, setActionNotice] = useState<string | null>(null);
-  const [expandedProvenanceIds, setExpandedProvenanceIds] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, {
     issueKey: string;
@@ -67,12 +63,10 @@ export const OperationalTicketsView: React.FC = () => {
   }>>({});
   const [dispatchState, setDispatchState] = useState<Record<string, { status: 'working' | 'error' | 'success'; message: string }>>({});
   
-  // State for crew roster functionality
-  const [crewRoster, setCrewRoster] = useState<any[]>([]);
+  // State for native Jira routing preview (Components + assignable users)
+  const [jiraComponents, setJiraComponents] = useState<any[]>([]);
   const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
-  const [crewLoading, setCrewLoading] = useState<boolean>(true);
-  const [crewSaving, setCrewSaving] = useState<boolean>(false);
-  const [rosterExpanded, setRosterExpanded] = useState<boolean>(false);
+  const [routingLoading, setRoutingLoading] = useState<boolean>(true);
   
   // State for after-action review functionality
   const [afterActionForms, setAfterActionForms] = useState<Record<string, any>>({});
@@ -92,7 +86,10 @@ export const OperationalTicketsView: React.FC = () => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
     setActionNotice(`Dispatching live Jira issue for ${wo.workOrderId}…`);
     try {
-      const res: any = await invokeSafe('createDispatchTicket', { decisionId: wo.decisionId });
+      const res: any = await invokeSafe('createDispatchTicket', {
+        decisionId: wo.decisionId,
+        equipment: wo.tacticalEquipment
+      });
       if (res?.success && res.issueKey) {
         const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];
         const subtaskWarnings = Array.isArray(res.subtaskWarnings) ? res.subtaskWarnings : [];
@@ -154,47 +151,30 @@ export const OperationalTicketsView: React.FC = () => {
     refreshWorkOrders();
   }, []);
 
-  // Load crew roster and assignable users on mount
+  // Load native Jira components and assignable users on mount
   useEffect(() => {
-    const loadCrewData = async () => {
-      setCrewLoading(true);
+    const loadRoutingData = async () => {
+      setRoutingLoading(true);
       try {
-        // Fetch crew roster from Forge KVS
-        const rosterResult: any = await invokeSafe('getCrewRoster');
-        if (rosterResult?.success && Array.isArray(rosterResult.data)) {
-          setCrewRoster(rosterResult.data);
+        const routingRes: any = await invokeSafe('getNativeJiraRouting');
+        if (routingRes?.success && routingRes.data) {
+          if (Array.isArray(routingRes.data.components)) setJiraComponents(routingRes.data.components);
+          if (Array.isArray(routingRes.data.usersWithWorkload)) setAssignableUsers(routingRes.data.usersWithWorkload);
+        } else {
+          const usersResult: any = await invokeSafe('getAssignableUsersWithWorkload');
+          if (usersResult?.success && Array.isArray(usersResult.data)) {
+            setAssignableUsers(usersResult.data);
+          }
         }
-
-        // Fetch assignable users from Jira
-        const usersResult: any = await invokeSafe('getAssignableUsersWithWorkload');
-        if (usersResult?.success && Array.isArray(usersResult.data)) {
-          setAssignableUsers(usersResult.data);
-        }
-      } catch (error) {
-        console.error('Error loading crew data:', error);
+      } catch {
+        // Standalone browser mode fallback
       } finally {
-        setCrewLoading(false);
+        setRoutingLoading(false);
       }
     };
 
-    loadCrewData();
+    loadRoutingData();
   }, []);
-
-  const handleSaveCrewRoster = async () => {
-    setCrewSaving(true);
-    try {
-      const result: any = await invokeSafe('saveCrewRoster', { entries: crewRoster });
-      if (result?.success) {
-        console.log('Crew roster saved successfully');
-      } else {
-        console.error('Failed to save crew roster:', result?.error);
-      }
-    } catch (error) {
-      console.error('Error saving crew roster:', error);
-    } finally {
-      setCrewSaving(false);
-    }
-  };
 
   const refreshWorkOrders = async () => {
     setIsLoading(true);
@@ -220,14 +200,6 @@ export const OperationalTicketsView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // Toggle provenance disclosure drawer
-  const toggleProvenance = (workOrderId: string) => {
-    setExpandedProvenanceIds(prev => ({
-      ...prev,
-      [workOrderId]: !prev[workOrderId]
-    }));
   };
 
   // Toggle task desk-side review check
@@ -364,7 +336,6 @@ export const OperationalTicketsView: React.FC = () => {
             const reviewedCount = wo.operationalTasks.filter(t => t.isCompleted).length;
             const totalTasks = wo.operationalTasks.length;
             const progressPct = totalTasks > 0 ? Math.round((reviewedCount / totalTasks) * 100) : 0;
-            const isProvenanceOpen = !!expandedProvenanceIds[wo.workOrderId];
 
             return (
               <div
@@ -438,32 +409,36 @@ export const OperationalTicketsView: React.FC = () => {
 
                 <div className="p-5 space-y-4 text-xs">
                   {/* Compact action summary (Phase 2) */}
-                  <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid="work-order-compact-summary">
-                    <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><MapPin className="w-3 h-3 inline mr-1 text-safety-orange" />Target Site: <strong>{wo.targetLocation.name}</strong></span>
-                    <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><Wrench className="w-3 h-3 inline mr-1 text-cyan-400" />Equipment: {wo.tacticalEquipment.length} item{wo.tacticalEquipment.length === 1 ? '' : 's'}{wo.tacticalEquipment.length > 0 ? ` — ${wo.tacticalEquipment.slice(0, 2).join(', ')}` : ''}</span>
-                    {!isDemoWorkOrder(wo) && wo.jiraIntegration?.linkedIssueKey ? (
-                      <button 
-                        onClick={async () => {
-                          try {
-                            const { router } = await import('@forge/bridge');
-                            router.open(`/browse/${wo.jiraIntegration.linkedIssueKey}`);
-                          } catch {
-                            // Fallback for non-Forge environments
-                            window.open(`${window.location.origin}/browse/${wo.jiraIntegration.linkedIssueKey}`, '_blank');
-                          }
-                        }}
-                        className="px-2 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300 font-bold underline hover:bg-emerald-800 transition-colors"
-                      >
-                        {wo.jiraIntegration.linkedIssueKey}
-                      </button>
-                    ) : isDemoWorkOrder(wo) ? (
-                      <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Demo example</span>
-                    ) : wo.stage === 'PREPARED_DRAFT' ? (
-                      <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Stage for commander review to dispatch</span>
-                    ) : (
-                      <button type="button" onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'Dispatch Live Jira Issue'}</button>
-                    )}
-                  </div>
+                  {(() => {
+                    const linkedKey = wo.jiraIntegration?.linkedIssueKey || dispatchedLinks[wo.workOrderId]?.issueKey || null;
+                    const linkedUrl = dispatchedLinks[wo.workOrderId]?.issueUrl || (linkedKey ? `${window.location.origin}/browse/${linkedKey}` : undefined);
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]" data-testid="work-order-compact-summary">
+                        <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><MapPin className="w-3 h-3 inline mr-1 text-safety-orange" />Target Site: <strong>{wo.targetLocation.name}</strong></span>
+                        <span className="px-2 py-1 rounded bg-onyx-900 border border-onyx-700 text-storm-200"><Wrench className="w-3 h-3 inline mr-1 text-cyan-400" />Equipment: {wo.tacticalEquipment.length} item{wo.tacticalEquipment.length === 1 ? '' : 's'}{wo.tacticalEquipment.length > 0 ? ` — ${wo.tacticalEquipment.slice(0, 2).join(', ')}` : ''}</span>
+                        {!isDemoWorkOrder(wo) && linkedKey ? (
+                          <a
+                            href={linkedUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              openJiraIssue(linkedKey, linkedUrl);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors"
+                          >
+                            <span>Open {linkedKey} in Jira ↗</span>
+                          </a>
+                        ) : isDemoWorkOrder(wo) ? (
+                          <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Demo example</span>
+                        ) : wo.stage === 'PREPARED_DRAFT' ? (
+                          <span className="px-2 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold">Stage for commander review to dispatch</span>
+                        ) : (
+                          <button type="button" onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'Dispatch Live Jira Issue'}</button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {/* Plan Name & Strategic Rationale */}
                   <div>
                     <h3 className="text-sm font-bold text-storm-100 font-sans">
@@ -473,90 +448,6 @@ export const OperationalTicketsView: React.FC = () => {
                       {wo.priorityRationale}
                     </p>
                   </div>
-
-                  {/* Provenance Strip & Toggle */}
-                  <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-storm-200 uppercase font-bold text-[9.5px]">PROVENANCE CLASSIFICATIONS:</span>
-                      <span className="px-1.5 py-0.5 rounded bg-purple-950/80 border border-purple-700 text-purple-300 text-[9px] font-bold">
-                        LOCATION: {wo.targetLocation.locationClassification.replace(/_/g, ' ')}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-700 text-amber-300 text-[9px] font-bold">
-                        INGRESS: UNVERIFIED
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-700 text-cyan-300 text-[9px] font-bold">
-                        EVIDENCE: DERIVED (2D SOLVER)
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => toggleProvenance(wo.workOrderId)}
-                      className="text-cyan-400 hover:text-cyan-300 text-[10.5px] font-bold flex items-center gap-1 transition-colors"
-                    >
-                      <Info className="w-3 h-3 text-cyan-400" />
-                      <span>{isProvenanceOpen ? 'HIDE PROVENANCE MANIFEST' : 'INSPECT PROVENANCE MANIFEST'}</span>
-                      {isProvenanceOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                    </button>
-                  </div>
-
-                  {/* Provenance Manifest Disclosure Drawer */}
-                  {isProvenanceOpen && wo.provenanceManifest && (
-                    <div className="p-3.5 bg-onyx-950/90 rounded border border-cyan-900/60 space-y-2.5 text-[11px] font-mono animate-fadeIn">
-                      <div className="text-cyan-300 font-bold uppercase text-[10px] flex items-center gap-1.5 border-b border-onyx-800 pb-1">
-                        <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>OPERATIONAL EVIDENCE &amp; PROVENANCE ARCHITECTURE MANIFEST</span>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-storm-300 font-bold uppercase text-[10px]">1. Location Placement</span>
-                            <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px]">
-                              {wo.provenanceManifest.targetLocation.classification}
-                            </span>
-                          </div>
-                          <p className="text-storm-300 text-[10px] font-sans">
-                            {wo.provenanceManifest.targetLocation.disclosure}
-                          </p>
-                        </div>
-
-                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-storm-300 font-bold uppercase text-[10px]">2. Access Ingress</span>
-                            <span className="px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[9px]">
-                              {wo.provenanceManifest.ingressCorridor.classification}
-                            </span>
-                          </div>
-                          <p className="text-storm-300 text-[10px] font-sans">
-                            {wo.provenanceManifest.ingressCorridor.disclosure}
-                          </p>
-                        </div>
-
-                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-storm-300 font-bold uppercase text-[10px]">3. Hydraulic Rate / Sink</span>
-                            <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px]">
-                              {wo.provenanceManifest.hydraulicCapacityOrSink.classification}
-                            </span>
-                          </div>
-                          <p className="text-storm-300 text-[10px] font-sans">
-                            {wo.provenanceManifest.hydraulicCapacityOrSink.disclosure}
-                          </p>
-                        </div>
-
-                        <div className="bg-onyx-900 p-2 rounded border border-onyx-800 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <span className="text-storm-300 font-bold uppercase text-[10px]">4. Adverse Consequences</span>
-                            <span className="px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[9px]">
-                              {wo.provenanceManifest.adverseConsequences.classification}
-                            </span>
-                          </div>
-                          <p className="text-storm-300 text-[10px] font-sans">
-                            {wo.provenanceManifest.adverseConsequences.disclosure}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Plan Alpha Adverse Deflection Warning */}
                   {wo.adverseConsequenceAnalysis?.hasAdverseImpact && (
@@ -790,131 +681,61 @@ export const OperationalTicketsView: React.FC = () => {
                     </div>
                   </Accordion>
 
-                  {/* Recommended Crew & Equipment */}
+                  {/* Native Jira Auto-Routing Preview & Plan Equipment */}
                   {(() => {
-                    const SPECIALTY_CATALOG: Record<string, { name: string; agency: string; brief: string; tools: string[] }> = {
-                      FLOOD_BARRIER: {
-                        name: 'Flood Barrier Crew',
-                        agency: 'Boston PWD / OEM',
-                        brief: 'Deploy rapid-modular flood barriers & sandbag weirs to protect critical access',
-                        tools: ['Rapid-deployable modular flood barriers', '500× sandbag pallet', 'Road-closure barricades', 'High-visibility detour signage']
-                      },
-                      MOBILE_PUMP: {
-                        name: 'Mobile Pump Operators',
-                        agency: 'BWSC',
-                        brief: 'Stage and operate 2.0 m³/s trailer-mounted diesel suction pump to draw down ponding',
-                        tools: ['2.0 m³/s trailer-mounted diesel suction pump', '150 m discharge lay-flat hose', 'Suction strainer basket', 'Fuel transfer drum']
-                      },
-                      HYDRO_JETTING: {
-                        name: 'Culvert Jet-Truck Operators',
-                        agency: 'BWSC',
-                        brief: 'Clear blocked drainage inlet using high-pressure Vactor hydro-jetting truck',
-                        tools: ['High-pressure Vactor hydro-jetting truck', 'CCTV pipe camera system', 'Catch-basin grapple attachment', 'Confined-space gas monitor']
-                      }
-                    };
-                    const planMeta = wo.planId === 'plan-custom'
-                      ? { leadAgency: 'Boston PWD / BWSC Unified', crossAgency: 'Multi-Agency Dewatering & Barrier', reqSpecialties: ['MOBILE_PUMP', 'FLOOD_BARRIER'] }
-                      : wo.planId === 'plan-alpha'
-                      ? { leadAgency: 'Boston PWD / OEM', crossAgency: 'BWSC Coordination', reqSpecialties: ['FLOOD_BARRIER'] }
-                      : wo.planId === 'plan-beta'
-                      ? { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialties: ['MOBILE_PUMP'] }
-                      : { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialties: ['HYDRO_JETTING'] };
+                    const keywords =
+                      wo.planId === 'plan-gamma'
+                        ? ['culvert', 'jetting', 'drainage', 'hydro']
+                        : wo.planId === 'plan-alpha'
+                        ? ['flood barrier', 'barrier', 'sandbag']
+                        : wo.planId === 'plan-custom'
+                        ? ['mobile pump', 'flood barrier', 'pump', 'barrier']
+                        : ['mobile pump', 'pump', 'dewatering'];
 
-                    const onDuty = crewRoster
-                      .filter((m) => m.onDuty)
-                      .map((m) => {
-                        const user = assignableUsers.find((u) => u.accountId === m.accountId);
-                        return { ...m, displayName: user?.displayName || m.displayName || m.accountId, openTicketCount: user?.openTicketCount || 0 };
-                      });
-
-                    const primaryMatches = onDuty
-                      .filter((m) => planMeta.reqSpecialties.includes(m.specialty || ''))
-                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
-                    const pickedPrimary = primaryMatches[0] || null;
-                    const specDef = SPECIALTY_CATALOG[pickedPrimary?.specialty || planMeta.reqSpecialties[0]];
-
-                    const crossKeyword = planMeta.crossAgency.split(/\s+/)[0];
-                    const crossMatches = onDuty
-                      .filter((m) => m.agency && m.agency.includes(crossKeyword) && m.accountId !== pickedPrimary?.accountId)
-                      .sort((a, b) => a.openTicketCount - b.openTicketCount);
-                    const pickedCross = crossMatches[0] || null;
+                    const matchedComp = jiraComponents.find((c) =>
+                      keywords.some((kw) => String(c?.name || '').toLowerCase().includes(kw))
+                    );
+                    const sortedUsers = [...assignableUsers]
+                      .filter((u) => u?.accountId)
+                      .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
+                    const leastLoaded = sortedUsers[0] || null;
+                    const componentLead = matchedComp?.lead?.accountId ? matchedComp.lead : null;
 
                     return (
-                      <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2.5">
+                      <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-2.5" data-testid="jira-native-routing-preview">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <div className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5" />
-                            AUTO-ASSIGNED SPECIALISTS, TOOLS &amp; DEPLOYMENT BRIEF
+                            JIRA-NATIVE AUTO-ROUTING PREVIEW
                           </div>
                           <span className="text-[10px] font-mono text-storm-300">
-                            Target: {wo.urgency === 'P1_CRITICAL' ? 'Immediate deployment' : 'Priority staging'} · {wo.targetLocation.name}
+                            {wo.urgency === 'P1_CRITICAL' ? 'Immediate' : 'Priority'} · {wo.targetLocation.name}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">LEAD AGENCY</div>
-                            <div className="text-xs text-storm-200">{planMeta.leadAgency}</div>
-                          </div>
-
-                          <div className="bg-onyx-900 p-2 rounded border border-onyx-800">
-                            <div className="text-[9px] font-bold text-storm-300 uppercase mb-1">CROSS-AGENCY REQUEST</div>
-                            <div className="text-xs text-storm-200">{planMeta.crossAgency}</div>
-                          </div>
-                        </div>
-
-                        {/* Auto-Picked Specialists with Per-Role Tool Reminders */}
-                        <div className="bg-onyx-900 p-2.5 rounded border border-onyx-800 space-y-2">
-                          <div className="text-[9px] font-bold text-storm-300 uppercase">
-                            AUTO-PICKED ON-DUTY SPECIALISTS (LOWEST JIRA WORKLOAD)
-                          </div>
-                          {pickedPrimary || pickedCross ? (
-                            <div className="space-y-2">
-                              {pickedPrimary && specDef && (
-                                <div className="p-2 rounded bg-onyx-950 border border-emerald-800/60 space-y-1.5">
-                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                                    <span className="font-bold text-emerald-300">
-                                      @{pickedPrimary.displayName} <span className="text-storm-300 font-normal">· {specDef.name} ({pickedPrimary.agency})</span>
-                                    </span>
-                                    <span className="text-[10px] font-mono text-cyan-300">
-                                      Lead Assignee + Jira Subtask · {pickedPrimary.openTicketCount} open tickets
-                                    </span>
-                                  </div>
-                                  <div className="text-[11px] text-storm-200">{specDef.brief}</div>
-                                  <div className="flex flex-wrap gap-1 pt-0.5">
-                                    {specDef.tools.map((tool, i) => (
-                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                                        {tool}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                              {pickedCross && (
-                                <div className="p-2 rounded bg-onyx-950 border border-blue-800/60 space-y-1.5">
-                                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                                    <span className="font-bold text-blue-300">
-                                      @{pickedCross.displayName} <span className="text-storm-300 font-normal">· Cross-Agency Coordination Liaison ({pickedCross.agency})</span>
-                                    </span>
-                                    <span className="text-[10px] font-mono text-cyan-300">
-                                      Auto-creates Jira Subtask + @mention · {pickedCross.openTicketCount} open tickets
-                                    </span>
-                                  </div>
-                                  <div className="text-[11px] text-storm-200">Coordinate cross-agency access, traffic control, and radio handoffs at the staging perimeter.</div>
-                                  <div className="flex flex-wrap gap-1 pt-0.5">
-                                    {['Two-way radio kit', 'Emergency response beacon', 'Agency liaison contact list'].map((tool, i) => (
-                                      <span key={i} className="px-1.5 py-0.5 bg-cyan-950/30 border border-cyan-700 rounded text-[10px] text-cyan-300">
-                                        {tool}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
+                        <div className="p-2.5 rounded bg-onyx-900 border border-onyx-800 text-[11px] space-y-1">
+                          {routingLoading ? (
+                            <span className="text-storm-300">Checking Jira project Components &amp; assignable members…</span>
+                          ) : componentLead ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-emerald-300 font-bold">
+                                Component: {matchedComp.name} → @{componentLead.displayName}
+                              </span>
+                              <span className="text-[10px] text-cyan-300">Native Jira Component Lead + Subtask</span>
+                            </div>
+                          ) : leastLoaded ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-emerald-300 font-bold">
+                                Least-Loaded Jira Assignee: @{leastLoaded.displayName}
+                              </span>
+                              <span className="text-[10px] text-cyan-300">
+                                {leastLoaded.openTicketCount ?? 0} open ticket{(leastLoaded.openTicketCount ?? 0) === 1 ? '' : 's'} · Auto-creates Specialist Subtask
+                              </span>
                             </div>
                           ) : (
-                            <div className="text-[11px] text-amber-300">
-                              No on-duty {specDef?.name || 'specialist'} found in the Crew Roster above. Add an on-duty specialist to enable automatic Jira assignment &amp; @mention briefing on dispatch.
-                            </div>
+                            <span className="text-storm-200">
+                              Auto-assigned on dispatch via Jira Component Lead or least-loaded assignable Jira project member.
+                            </span>
                           )}
                         </div>
 
@@ -935,84 +756,67 @@ export const OperationalTicketsView: React.FC = () => {
                     );
                   })()}
 
-                  {/* Incident Commander Review & Decision Linkage */}
-                  <div className="bg-onyx-950 p-3 rounded-lg border border-onyx-800 space-y-1.5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[10px]">
-                      <span className="text-storm-300 font-bold uppercase flex items-center gap-1">
-                        <ShieldCheck className="w-3.5 h-3.5 text-safety-orange" />
-                        DECISION AUTHORIZATION PROVENANCE:
-                      </span>
-                      <span className="text-storm-200 font-bold">
-                        {wo.humanReview.reviewedBy} [{wo.humanReview.role}]
-                      </span>
-                    </div>
-                    <p className="text-xs font-sans text-storm-300 italic">
-                      "{wo.humanReview.engineeringRationale}"
-                    </p>
-                  </div>
-
                   {/* Staged Execution & Jira Linking Bar */}
                   <div className="pt-2 border-t border-onyx-800 flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-2 w-full">
-                      {wo.stage === 'PREPARED_DRAFT' && (
-                        <button
-                          onClick={() => handleAdvanceToStaged(wo)}
-                          className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold text-xs flex items-center gap-1.5 transition-colors shadow-tactical"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>STAGE FOR COMMANDER REVIEW</span>
-                          <ArrowRight className="w-3 h-3" />
-                        </button>
-                      )}
+                    {(() => {
+                      const linkedKey = wo.jiraIntegration?.linkedIssueKey || dispatchedLinks[wo.workOrderId]?.issueKey || null;
+                      const linkedUrl = dispatchedLinks[wo.workOrderId]?.issueUrl || (linkedKey ? `${window.location.origin}/browse/${linkedKey}` : undefined);
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 w-full">
+                          {wo.stage === 'PREPARED_DRAFT' && (
+                            <button
+                              onClick={() => handleAdvanceToStaged(wo)}
+                              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded font-bold text-xs flex items-center gap-1.5 transition-colors shadow-tactical"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>STAGE FOR COMMANDER REVIEW</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
 
-                      {wo.stage === 'COMMANDER_STAGED' && (
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                          <input
-                            type="text"
-                            value={linkInputMap[wo.workOrderId] || ''}
-                            onChange={(e) => setLinkInputMap({ ...linkInputMap, [wo.workOrderId]: e.target.value })}
-                            placeholder="Jira key (e.g. PLAT-1234)"
-                            className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-56 font-mono"
-                          />
-                          <button
-                            onClick={() => handleBindJiraIssue(wo)}
-                            className="px-3 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold text-xs flex items-center gap-1.5 transition-colors shadow-tactical whitespace-nowrap"
-                          >
-                            <LinkIcon className="w-3.5 h-3.5" />
-                            <span>BIND TO JIRA ISSUE</span>
-                          </button>
-                        </div>
-                      )}
+                          {wo.stage === 'COMMANDER_STAGED' && !linkedKey && (
+                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                              <input
+                                type="text"
+                                value={linkInputMap[wo.workOrderId] || ''}
+                                onChange={(e) => setLinkInputMap({ ...linkInputMap, [wo.workOrderId]: e.target.value })}
+                                placeholder="Jira key (e.g. PLAT-1234)"
+                                className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-56 font-mono"
+                              />
+                              <button
+                                onClick={() => handleBindJiraIssue(wo)}
+                                className="px-3 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded font-bold text-xs flex items-center gap-1.5 transition-colors shadow-tactical whitespace-nowrap"
+                              >
+                                <LinkIcon className="w-3.5 h-3.5" />
+                                <span>BIND TO JIRA ISSUE</span>
+                              </button>
+                            </div>
+                          )}
 
-                      {wo.stage === 'JIRA_LINKED' && (
-                        <div className="flex items-center gap-2 text-emerald-300 font-bold text-xs">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>
-                            {isDemoWorkOrder(wo)
-                              ? 'EXAMPLE TEMPLATE — NOT A LIVE TICKET'
-                              : `LIVE JIRA ISSUE BINDING: ${wo.jiraIntegration?.linkedIssueKey || ''}`}
-                          </span>
-                          {!isDemoWorkOrder(wo) && <ExternalLink className="w-3.5 h-3.5 text-storm-200" />}
+                          {!isDemoWorkOrder(wo) && linkedKey ? (
+                            <a
+                              href={linkedUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                openJiraIssue(linkedKey, linkedUrl);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs whitespace-nowrap transition-colors"
+                            >
+                              <span>Open {linkedKey} in Jira ↗</span>
+                            </a>
+                          ) : (wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
+                            ['DEC-2026-079', 'DEC-2026-080', 'DEC-2026-081'].includes(wo.decisionId)
+                              ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold text-xs whitespace-nowrap">EXAMPLE TEMPLATE — NOT A LIVE TICKET — approve in Step 2 to create a dispatchable work order</span>
+                              : <button onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded font-bold text-xs whitespace-nowrap">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'DISPATCH LIVE JIRA ISSUE'}</button>
+                          )}
+                          {dispatchState[wo.workOrderId] && (
+                            <span className={`text-xs font-bold ${dispatchState[wo.workOrderId].status === 'error' ? 'text-red-300' : dispatchState[wo.workOrderId].status === 'success' ? 'text-emerald-300' : 'text-cyan-300'}`}>{dispatchState[wo.workOrderId].message}</span>
+                          )}
                         </div>
-                      )}
-                      {(wo.stage === 'COMMANDER_STAGED' || wo.stage === 'JIRA_LINKED') && (
-                        ['DEC-2026-079', 'DEC-2026-080', 'DEC-2026-081'].includes(wo.decisionId)
-                          ? <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 font-bold text-xs whitespace-nowrap">EXAMPLE TEMPLATE — NOT A LIVE TICKET — approve in Step 2 to create a dispatchable work order</span>
-                          : <button onClick={() => handleDispatchLive(wo)} disabled={dispatchState[wo.workOrderId]?.status === 'working'} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white rounded font-bold text-xs whitespace-nowrap">{dispatchState[wo.workOrderId]?.status === 'working' ? 'DISPATCHING…' : 'DISPATCH LIVE JIRA ISSUE'}</button>
-                      )}
-                      {dispatchState[wo.workOrderId] && (
-                        <span className={`text-xs font-bold ${dispatchState[wo.workOrderId].status === 'error' ? 'text-red-300' : dispatchState[wo.workOrderId].status === 'success' ? 'text-emerald-300' : 'text-cyan-300'}`}>{dispatchState[wo.workOrderId].message}</span>
-                      )}
-                      {dispatchedLinks[wo.workOrderId] && (
-                        <button
-                          type="button"
-                          onClick={() => openJiraIssue(dispatchedLinks[wo.workOrderId].issueKey, dispatchedLinks[wo.workOrderId].issueUrl)}
-                          className="text-cyan-300 underline font-bold text-xs hover:text-cyan-200"
-                        >
-                          {dispatchedLinks[wo.workOrderId].issueKey}
-                        </button>
-                      )}
-                    </div>
+                      );
+                    })()}
 
                     {dispatchedLinks[wo.workOrderId]?.specialistSubtasks && dispatchedLinks[wo.workOrderId].specialistSubtasks!.length > 0 && (
                       <div className="w-full p-2.5 rounded bg-emerald-950/30 border border-emerald-800/70 space-y-1.5">
@@ -1310,239 +1114,6 @@ export const OperationalTicketsView: React.FC = () => {
           <span>{actionNotice}</span>
         </div>
       )}
-
-      {/* Multi-Agency Crew Roster Panel (Front & Center at Top of Step 3) */}
-      <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
-        <button
-          type="button"
-          aria-expanded={rosterExpanded}
-          onClick={() => setRosterExpanded(!rosterExpanded)}
-          className="w-full flex items-center justify-between text-left"
-        >
-          <span className="font-mono text-sm font-bold text-storm-200 flex items-center gap-2">
-            <Users className="w-4 h-4 text-cyan-400" />
-            <span>Multi-Agency Crew Roster &amp; Duty Status</span>
-            <span className="px-2 py-0.5 rounded bg-onyx-950 border border-onyx-700 text-[10px] font-mono text-cyan-300 font-semibold">
-              {crewRoster.filter((m) => m.onDuty).length} on duty
-            </span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-cyan-300 font-semibold">
-            <span>{rosterExpanded ? 'Collapse' : 'Expand'}</span>
-            {rosterExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </span>
-        </button>
-        
-        {rosterExpanded && (
-          <div className="mt-4 space-y-4">
-            {crewLoading ? (
-              <div className="text-center py-4 text-storm-300">
-                Loading crew data...
-              </div>
-            ) : (
-              <>
-                {/* Controls */}
-                <div className="flex justify-end">
-                  <button 
-                    onClick={handleSaveCrewRoster}
-                    disabled={crewSaving}
-                    className={`px-3 py-1.5 text-xs font-mono rounded ${
-                      crewSaving
-                        ? 'bg-onyx-700 text-storm-200 cursor-not-allowed'
-                        : 'bg-blue-900/30 text-blue-300 border border-blue-700 hover:bg-blue-900/50'
-                    }`}
-                  >
-                    {crewSaving ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
-                
-                {/* Crew Roster Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs font-mono">
-                    <thead>
-                      <tr className="border-b border-onyx-700">
-                        <th className="pb-2 text-left text-storm-300">User</th>
-                        <th className="pb-2 text-left text-storm-300">Agency</th>
-                        <th className="pb-2 text-left text-storm-300">Specialty</th>
-                        <th className="pb-2 text-left text-storm-300">Status</th>
-                        <th className="pb-2 text-left text-storm-300">Workload</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {crewRoster.map((member, index) => {
-                        const user = assignableUsers.find(u => u.accountId === member.accountId);
-                        return (
-                          <tr key={index} className="border-b border-onyx-800/50">
-                            <td className="py-2 text-storm-200">
-                              {user ? (
-                                `${user.displayName}`
-                              ) : assignableUsers.length > 0 ? (
-                                <select
-                                  aria-label="Select specialist user"
-                                  value={member.accountId || ''}
-                                  onChange={(e) => {
-                                    const picked = assignableUsers.find((u) => u.accountId === e.target.value);
-                                    const updatedRoster = [...crewRoster];
-                                    updatedRoster[index].accountId = e.target.value;
-                                    updatedRoster[index].displayName = picked?.displayName || e.target.value;
-                                    setCrewRoster(updatedRoster);
-                                  }}
-                                  className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
-                                >
-                                  <option value="">Select User</option>
-                                  {assignableUsers.map((u) => (
-                                    <option key={u.accountId} value={u.accountId}>
-                                      {u.displayName}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                <input
-                                  type="text"
-                                  aria-label="Specialist name or Jira accountId"
-                                  value={member.displayName || member.accountId || ''}
-                                  onChange={(e) => {
-                                    const updatedRoster = [...crewRoster];
-                                    updatedRoster[index].displayName = e.target.value;
-                                    updatedRoster[index].accountId = e.target.value;
-                                    setCrewRoster(updatedRoster);
-                                  }}
-                                  placeholder="Enter specialist name or accountId"
-                                  className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs w-48 placeholder-storm-500"
-                                />
-                              )}
-                            </td>
-                            <td className="py-2 text-storm-300">
-                              <select
-                                value={member.agency || ''}
-                                onChange={(e) => {
-                                  const updatedRoster = [...crewRoster];
-                                  updatedRoster[index].agency = e.target.value;
-                                  setCrewRoster(updatedRoster);
-                                }}
-                                className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
-                              >
-                                <option value="">Select Agency</option>
-                                <option value="BWSC">BWSC</option>
-                                <option value="Boston PWD">Boston PWD</option>
-                                <option value="Boston OEM">Boston OEM</option>
-                                <option value="Boston EMS">Boston EMS</option>
-                              </select>
-                            </td>
-                            <td className="py-2 text-storm-300">
-                              <select
-                                value={member.specialty || ''}
-                                onChange={(e) => {
-                                  const updatedRoster = [...crewRoster];
-                                  updatedRoster[index].specialty = e.target.value;
-                                  setCrewRoster(updatedRoster);
-                                }}
-                                className="bg-onyx-800 border border-onyx-700 rounded px-2 py-1 text-storm-200 text-xs"
-                              >
-                                <option value="">Select Specialty</option>
-                                <option value="HYDRO_JETTING">HYDRO_JETTING</option>
-                                <option value="MOBILE_PUMP">MOBILE_PUMP</option>
-                                <option value="FLOOD_BARRIER">FLOOD_BARRIER</option>
-                                <option value="EMS_LIAISON">EMS_LIAISON</option>
-                              </select>
-                            </td>
-                            <td className="py-2">
-                              <button
-                                onClick={() => {
-                                  const updatedRoster = [...crewRoster];
-                                  updatedRoster[index].onDuty = !updatedRoster[index].onDuty;
-                                  setCrewRoster(updatedRoster);
-                                }}
-                                className={`px-2 py-1 rounded text-xs ${
-                                  member.onDuty 
-                                    ? 'bg-emerald-900/30 text-emerald-300 border border-emerald-700' 
-                                    : 'bg-onyx-700 text-storm-300'
-                                }`}
-                              >
-                                {member.onDuty ? 'ON DUTY' : 'OFF DUTY'}
-                              </button>
-                            </td>
-                            <td className="py-2">
-                              {user ? (
-                                <span className={`px-2 py-1 rounded text-xs ${
-                                  user.openTicketCount > 3 
-                                    ? 'bg-red-900/30 text-red-300 border border-red-700' 
-                                    : user.openTicketCount > 1 
-                                    ? 'bg-amber-900/30 text-amber-300 border border-amber-700' 
-                                    : 'bg-emerald-900/30 text-emerald-300 border border-emerald-700'
-                                }`}>
-                                  {user.openTicketCount} open tickets
-                                </span>
-                              ) : (
-                                <span className="text-storm-200">-</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                {crewRoster.length === 0 && assignableUsers.length > 0 && (
-                  <div className="p-3 border border-cyan-800 bg-cyan-950/20 rounded text-xs space-y-2">
-                    <div className="font-bold text-cyan-200">Assignable Jira users</div>
-                    {assignableUsers.map((user) => (
-                      <div key={user.accountId} className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-storm-200">
-                          {user.displayName || user.accountId}
-                          <span className="ml-2 text-storm-200">{user.openTicketCount || 0} open tickets</span>
-                        </span>
-                        <button
-                          onClick={() => {
-                            if (crewRoster.some((member) => member.accountId === user.accountId)) return;
-                            setCrewRoster([
-                              ...crewRoster,
-                              {
-                                accountId: user.accountId,
-                                agency: '',
-                                specialty: '',
-                                onDuty: false
-                              }
-                            ]);
-                          }}
-                          className="px-3 py-1 rounded border border-cyan-700 bg-cyan-900/30 text-cyan-200 hover:bg-cyan-900/50"
-                        >
-                          Add to Roster
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                {/* Add User Button */}
-                <div className="flex justify-end">
-                  <button 
-                    onClick={() => {
-                      const newUser = {
-                        accountId: '',
-                        agency: '',
-                        specialty: '',
-                        onDuty: false
-                      };
-                      setCrewRoster([...crewRoster, newUser]);
-                    }}
-                    className="px-3 py-1.5 text-xs font-mono rounded bg-onyx-800 text-storm-300 border border-onyx-700 hover:bg-onyx-700"
-                  >
-                    + Add User
-                  </button>
-                </div>
-                
-                {/* Shortage Warnings */}
-                {crewRoster.filter(m => m.onDuty).length === 0 && (
-                  <div className="p-3 bg-red-950/30 border border-red-800 rounded text-xs text-red-300">
-                    ⚠️ No crew members are currently on duty. Dispatch may be delayed.
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
 
       {/* Filter and Search Bar */}
       <div className="bg-onyx-900 p-3 rounded-lg border border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs shadow-tactical">

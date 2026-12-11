@@ -77,6 +77,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
     setActiveProfileId,
     activeDisruptionIds,
     activeDisruptions,
+    selectedPlanId,
     evaluationResult,
     isComputingEvaluation,
     activeScenarioHash,
@@ -108,10 +109,32 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
     );
   }, [evaluationResult, dataset, activeDecisionForScenario, activeWorkOrderForScenario, crossProfileMatrix]);
 
-  const executiveSummary = useMemo(
-    () => (briefing ? buildExecutiveSummary(briefing, storedConfluenceAuditUrl()) : null),
-    [briefing]
-  );
+  const effectiveSelectedPlanId =
+    activeDecisionForScenario?.chosenPlan?.planId ||
+    activeDecisionForScenario?.planId ||
+    activeDecisionForScenario?.selectedPlanId ||
+    selectedPlanId;
+
+  const executiveSummary = useMemo(() => {
+    if (!briefing) return null;
+    const baseSummary = buildExecutiveSummary(briefing, storedConfluenceAuditUrl());
+    const matched = briefing.interventionComparisons.find((p) => p.planId === effectiveSelectedPlanId);
+    if (matched) {
+      return {
+        ...baseSummary,
+        planId: matched.planId,
+        planName: matched.planName
+      };
+    }
+    if (effectiveSelectedPlanId === 'plan-custom') {
+      return {
+        ...baseSummary,
+        planId: 'plan-custom',
+        planName: 'Plan Custom: Commander / Auto-Suggested Mix'
+      };
+    }
+    return baseSummary;
+  }, [briefing, effectiveSelectedPlanId]);
   const featuredPlan = useMemo(
     () => briefing?.interventionComparisons.find((plan) => plan.planId === executiveSummary?.planId) || null,
     [briefing, executiveSummary]
@@ -300,11 +323,11 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               <a href={executiveSummary.confluenceUrl} target="_blank" rel="noreferrer" className="text-cyan-300 underline font-bold">
                 Confluence audit page
               </a>
-            ) : (
+            ) : !embeddedInAuditTab ? (
               <button type="button" onClick={() => navigate('interventions')} className="text-cyan-300 underline font-bold">
                 Publish Confluence audit in Step 2
               </button>
-            )}
+            ) : null}
             <details className="text-storm-300">
               <summary className="cursor-pointer">Evidence details</summary>
               <code className="mt-1 block max-w-full break-all text-[10px] text-purple-300">
@@ -477,34 +500,36 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 </div>
               </div>
 
-              {/* Cross-Stage Progression Buttons */}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate('simulation')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-onyx-900 border border-onyx-700 hover:border-cyan-500 text-xs font-mono text-cyan-300"
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  Inspect Simulation &amp; Disruption Map
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('interventions')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-onyx-900 border border-onyx-700 hover:border-safety-orange text-xs font-mono text-safety-orange"
-                >
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  Open Side-by-Side Comparison
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('operations')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-xs font-mono font-bold text-white"
-                >
-                  <Ticket className="w-3.5 h-3.5" />
-                  Proceed to Operational Work Orders
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {/* Cross-Stage Progression Buttons (hidden when embedded in Step 2 Audit Tab) */}
+              {!embeddedInAuditTab && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate('simulation')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-onyx-900 border border-onyx-700 hover:border-cyan-500 text-xs font-mono text-cyan-300"
+                  >
+                    <Compass className="w-3.5 h-3.5" />
+                    Inspect Simulation &amp; Disruption Map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('interventions')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-onyx-900 border border-onyx-700 hover:border-safety-orange text-xs font-mono text-safety-orange"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    Open Side-by-Side Comparison
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('operations')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-xs font-mono font-bold text-white"
+                  >
+                    <Ticket className="w-3.5 h-3.5" />
+                    Proceed to Operational Work Orders
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -580,7 +605,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
 
           {/* ACCORDION: CROSS-SCENARIO ROBUSTNESS MATRIX (Phase 2) */}
           {briefing && (
-            <Accordion title="Stress Matrix" testId="accordion-stress-matrix">
+            <Accordion title="Stress Matrix" defaultOpen={embeddedInAuditTab} testId="accordion-stress-matrix">
             <div className="pt-2 space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-onyx-800">
                 <div>

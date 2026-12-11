@@ -24,7 +24,14 @@ import {
 } from './authPolicy.js';
 import { resolveProjectForRecord, assertProjectBinding } from './projectContext.js';
 import { resolveIssueTypeName, resolveSubtaskIssueTypeName } from './issueTypeResolver.js';
-import { getCrewRoster, getAssignableUsersWithWorkload, recommendCrewForPlan } from './crewRoster.js';
+import {
+  getAssignableUsersWithWorkload,
+  getCrewRoster,
+  getPlanEquipmentChecklist,
+  getProjectComponents,
+  recommendCrewForPlan,
+  resolveNativeJiraRoutingForPlan
+} from './crewRoster.js';
 
 function buildIssueBrowseUrl(created) {
   if (!created?.key) return null;
@@ -177,10 +184,10 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
       },
       {
         type: 'bulletList',
-        content: (equipment || [
-          '1x High-Capacity Diesel Pump (12.5 m³/s)',
-          '500x Heavy-Duty Sandbag Units'
-        ]).map((item) => ({
+        content: (Array.isArray(equipment) && equipment.length > 0
+          ? equipment
+          : getPlanEquipmentChecklist(plan?.planId || dispatchOrder.planId)
+        ).map((item) => ({
           type: 'listItem',
           content: [{
             type: 'paragraph',
@@ -241,8 +248,8 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
               content: [{
                 type: 'text',
                 text: shortageWarnings.length > 0
-                  ? `No on-duty specialists matched in Crew Roster (${shortageWarnings.join('; ')}). Assign a responder manually.`
-                  : 'No on-duty specialists configured in Crew Roster for this project. Add on-duty specialists in DELTA Step 3 to enable auto-assignment.'
+                  ? `Jira auto-routing notice (${shortageWarnings.join('; ')}). Review Jira assignee and component swimlane.`
+                  : 'Assigned via Jira project routing — review Jira assignee and component swimlane.'
               }]
             }
           ])
@@ -706,38 +713,77 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     initiatedBy: authenticatedCaller
   });
 
-  // 8b. Auto-pick on-duty specialists for this plan (lowest workload) & build per-specialist tool briefing
+  // 8b. Resolve native Jira routing (Components + Component Lead -> least-loaded assignable Jira user fallback)
   let crewRecommendation = dispatchOrder.crewRecommendation || null;
   if (!crewRecommendation) {
     try {
-      const rosterRes = await getCrewRoster(projectKey, client);
-      const roster = rosterRes?.success && Array.isArray(rosterRes.data) ? rosterRes.data : [];
-      if (roster.length > 0) {
-        let usersWithWorkload = [];
-        const hasForgeRuntime = typeof globalThis !== 'undefined' &&
-          (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
-        if (hasForgeRuntime && !customJiraClient) {
-          const workloadRes = await getAssignableUsersWithWorkload(projectKey, context || { accountId: authenticatedCaller });
-          if (workloadRes?.success && Array.isArray(workloadRes.data)) {
-            usersWithWorkload = workloadRes.data;
-          }
+      let components = [];
+      let usersWithWorkload = [];
+      const hasForgeRuntime = typeof globalThis !== 'undefined' &&
+        (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+
+      if (hasForgeRuntime && !customJiraClient) {
+        const [compRes, workloadRes] = await Promise.all([
+          getProjectComponents(projectKey, context || { accountId: authenticatedCaller }),
+          getAssignableUsersWithWorkload(projectKey, context || { accountId: authenticatedCaller })
+        ]);
+        if (compRes?.success && Array.isArray(compRes.data)) components = compRes.data;
+        if (workloadRes?.success && Array.isArray(workloadRes.data)) usersWithWorkload = workloadRes.data;
+      } else if (customJiraClient) {
+        if (typeof customJiraClient.requestJira === 'function') {
+          const compRes = await getProjectComponents(projectKey, null, customJiraClient);
+          if (compRes?.success && Array.isArray(compRes.data)) components = compRes.data;
         }
-        const recRes = recommendCrewForPlan(planId, roster, usersWithWorkload);
-        if (recRes?.success) {
-          crewRecommendation = recRes.data;
+        if (typeof customJiraClient.getAssignableUsersWithWorkload === 'function') {
+          const uRes = await customJiraClient.getAssignableUsersWithWorkload(projectKey);
+          if (Array.isArray(uRes)) usersWithWorkload = uRes;
+        }
+      }
+
+      crewRecommendation = resolveNativeJiraRoutingForPlan(planId, projectKey, {
+        components,
+        usersWithWorkload
+      });
+
+      if (!crewRecommendation?.recommendedCrew?.length) {
+        const rosterRes = await getCrewRoster(projectKey, client);
+        const roster = rosterRes?.success && Array.isArray(rosterRes.data) ? rosterRes.data : [];
+        if (roster.length > 0) {
+          const recRes = recommendCrewForPlan(planId, roster, usersWithWorkload);
+          if (recRes?.success) {
+            crewRecommendation = {
+              ...crewRecommendation,
+              ...recRes.data,
+              matchedComponents: crewRecommendation?.matchedComponents || []
+            };
+          }
         }
       }
     } catch (crewErr) {
-      console.warn('[DELTA] Auto-crew recommendation skipped:', crewErr?.message || crewErr);
+      console.warn('[DELTA] Native Jira routing skipped:', crewErr?.message || crewErr);
     }
   }
+
+  const effectiveEquipment =
+    Array.isArray(dispatchOrder.equipment) && dispatchOrder.equipment.length > 0
+      ? dispatchOrder.equipment
+      : crewRecommendation?.equipmentChecklist || getPlanEquipmentChecklist(planId);
+  const matchedComponents = Array.isArray(crewRecommendation?.matchedComponents)
+    ? crewRecommendation.matchedComponents
+    : [];
 
   const leadSpecialist = crewRecommendation?.recommendedCrew?.[0] || null;
   const issueTypeName = await resolveIssueTypeName(projectKey, { customJiraClient: customJiraClient || null, preferred: dispatchOrder.issueType || 'Task' });
   const summary = dispatchOrder.summary ||
     `FIELD DISPATCH: ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} [${decision.decisionId}]`;
 
-  const adfDescription = buildDispatchAdfDescription(dispatchOrder, decision, resolvedLocation, operationId, crewRecommendation);
+  const adfDescription = buildDispatchAdfDescription(
+    { ...dispatchOrder, equipment: effectiveEquipment },
+    decision,
+    resolvedLocation,
+    operationId,
+    crewRecommendation
+  );
 
   const issuePayload = {
     fields: {
@@ -745,6 +791,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       summary: summary.slice(0, 250),
       issuetype: { name: issueTypeName },
       priority: { name: dispatchOrder.priority || 'High' },
+      ...(matchedComponents.length > 0 ? { components: matchedComponents.map((c) => ({ id: c.id })) } : {}),
       ...(leadSpecialist?.user?.accountId ? { assignee: { accountId: leadSpecialist.user.accountId } } : {}),
       labels: ['delta-dispatch', operationId],
       description: adfDescription
@@ -873,6 +920,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
             issuetype: { name: subtaskTypeName },
             summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
             priority: { name: priority },
+            ...(matchedComponents.length > 0 ? { components: matchedComponents.map((c) => ({ id: c.id })) } : {}),
             ...(member?.user?.accountId ? { assignee: { accountId: member.user.accountId } } : {}),
             labels: ['delta-specialist-task', `parent-${operationId}`, specialtySlug],
             description: buildSpecialistSubtaskAdf({
