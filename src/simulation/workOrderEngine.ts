@@ -79,9 +79,9 @@ export interface OperationalTaskItem {
 export interface OperationalWorkOrder {
   workOrderId: string;
   decisionId: string;
-  planId: 'plan-alpha' | 'plan-beta' | 'plan-gamma';
+  planId: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom';
   planName: string;
-  planType: 'BARRIER_DEFLECTION' | 'MOBILE_PUMP' | 'CULVERT_JETTING';
+  planType: 'BARRIER_DEFLECTION' | 'MOBILE_PUMP' | 'CULVERT_JETTING' | 'COMBINED_MIX';
   stage: WorkOrderStage;
   urgency: WorkOrderUrgency;
   priorityRationale: string;
@@ -179,6 +179,18 @@ export const AUTHORITATIVE_WORK_ORDER_LOCATIONS = {
     provenanceNotice: 'Mapped street centerline geometry from OpenStreetMap way 1377084984. Exact barrier placement across road deck and sidewalk is an unverified planning assumption.',
     isRoadDeckAbstraction: false,
     locationClassification: 'PLANNING_ASSUMPTION' as ProvenanceClassification
+  },
+  'plan-custom': {
+    siteId: 'CUSTOM-MIX-LONGWOOD',
+    name: 'Commander / Auto-Suggested Multi-Point Staging (Boston Longwood)',
+    facilityCategory: 'Combined Mobile Pump & Flood Barrier Mix',
+    projected: { x: 232400.0, y: 898800.0 },
+    wgs84: { lat: 42.33900, lon: -71.10680 },
+    gridCell: [30, 32] as [number, number],
+    accessCorridor: 'Longwood Ave & Muddy River Staging Corridor (Verify site access)',
+    provenanceNotice: 'User-configured or auto-suggested Pump + Barrier coordinates evaluated on the 2D diffusive-wave grid.',
+    isRoadDeckAbstraction: false,
+    locationClassification: 'DERIVED' as ProvenanceClassification
   }
 };
 
@@ -352,19 +364,33 @@ export function prepareWorkOrderFromDecision(
   const decisionId = decision.decisionId || 'DEC-UNKNOWN';
   const plan = decision.chosenPlan || {};
   const rawPlanId = String(plan.planId || 'plan-gamma').toLowerCase();
-  const planId: 'plan-alpha' | 'plan-beta' | 'plan-gamma' =
-    rawPlanId.includes('alpha') ? 'plan-alpha' : rawPlanId.includes('beta') ? 'plan-beta' : 'plan-gamma';
+  const planId: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom' =
+    rawPlanId.includes('custom')
+      ? 'plan-custom'
+      : rawPlanId.includes('alpha')
+      ? 'plan-alpha'
+      : rawPlanId.includes('beta')
+      ? 'plan-beta'
+      : 'plan-gamma';
 
   const planName = plan.name || (
-    planId === 'plan-gamma'
+    planId === 'plan-custom'
+      ? 'Plan Custom: Commander / Auto-Suggested Pump + Barrier Mix'
+      : planId === 'plan-gamma'
       ? 'Plan Gamma: Emergency High-Pressure Culvert Jetting (Choke Clearance Planning)'
       : planId === 'plan-beta'
       ? 'Plan Beta: Mobile Pump Deployment (2.0 m³/s Active Dewatering Planning)'
       : 'Plan Alpha: Francis Street Ambulance Bay Temporary Sandbag Barrier (+0.50m Crest Planning)'
   );
 
-  const planType: 'BARRIER_DEFLECTION' | 'MOBILE_PUMP' | 'CULVERT_JETTING' =
-    planId === 'plan-gamma' ? 'CULVERT_JETTING' : planId === 'plan-beta' ? 'MOBILE_PUMP' : 'BARRIER_DEFLECTION';
+  const planType: 'BARRIER_DEFLECTION' | 'MOBILE_PUMP' | 'CULVERT_JETTING' | 'COMBINED_MIX' =
+    planId === 'plan-custom'
+      ? 'COMBINED_MIX'
+      : planId === 'plan-gamma'
+      ? 'CULVERT_JETTING'
+      : planId === 'plan-beta'
+      ? 'MOBILE_PUMP'
+      : 'BARRIER_DEFLECTION';
 
   const location = AUTHORITATIVE_WORK_ORDER_LOCATIONS[planId];
   const tasks = getPlanOperationalTasks(planId);

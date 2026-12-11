@@ -347,7 +347,8 @@ export async function saveInterventionsEvaluation(evaluation = null, storageOver
   for (const [planId, metricsKey] of [
     ['plan-alpha', 'planAlpha'],
     ['plan-beta', 'planBeta'],
-    ['plan-gamma', 'planGamma']
+    ['plan-gamma', 'planGamma'],
+    ['plan-custom', 'planCustom']
   ]) {
     if (evaluation[metricsKey]) {
       validateDecisionPhysicalMetrics({ interventionMetrics: evaluation[metricsKey] });

@@ -41,11 +41,9 @@ import { AUTHORITATIVE_DISRUPTIONS } from '../../../simulation/disruptionEngine'
 import {
   AUTHORITATIVE_STRESS_PROFILES,
   getRainfallRateAtElapsed,
-  plainStormHint,
   plainStormLabel
 } from '../../../simulation/interventionEngine';
 import { StageIntro } from '../../common/StageIntro';
-import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { useIncidentWorkspace } from '../../../context/IncidentWorkspaceContext';
 import {
   GeographicSimulationCanvas,
@@ -71,8 +69,6 @@ export const FloodSimulationView: React.FC = () => {
     setActiveProfileId,
     activeDisruptionIds,
     activeDisruptions,
-    evaluationResult,
-    isComputingEvaluation,
     toggleDisruption,
     clearAllDisruptions,
     disruptionComparison,
@@ -121,10 +117,6 @@ export const FloodSimulationView: React.FC = () => {
   }, []);
 
   const { nx, ny } = dataset.metadata.grid;
-  const planBeta = evaluationResult?.differentials?.['plan-beta'];
-  const improvedHospitals = planBeta?.hospitalImprovements
-    ?.filter((hospital) => hospital.transition !== 'UNCHANGED')
-    .map((hospital) => hospital.hospitalName);
 
   const handleCustomPresetFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const target = event.currentTarget;
@@ -420,220 +412,34 @@ export const FloodSimulationView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3 h-full font-sans">
-      <StageIntro subtitle="Configure the active storm and reported drain blockages above the map — DELTA computes where floodwater goes so you can compare plans in Step 2." />
-      <HydraulicPayoffCard
-        planName="Plan Beta"
-        baselineVolumeM3={evaluationResult?.baseline.currentStorageM3}
-        baselinePeakDepthM={evaluationResult?.baseline.maxWaterDepthM}
-        avoidedVolumeM3={planBeta?.avoidedSurfaceVolumeM3}
-        peakDepthReductionM={planBeta?.peakDepthReductionM}
-        protectedRoadNames={planBeta?.protectedRoadNames}
-        improvedHospitalNames={improvedHospitals}
-        emptyMessage={isComputingEvaluation
-          ? 'The current storm comparison is running.'
-          : 'No matching intervention comparison is loaded yet. Compare plans in Step 2 to see the baseline and Plan Beta change.'}
-      />
+      <StageIntro subtitle="Enter the active rainfall forecast and any field-reported drain blockages — DELTA simulates where water pools so you can compare plans in Step 2." />
 
-      {/* Active Incident Setup: Storm Intensity + Reported Drain Blockages above the map */}
-      {(() => {
-        const catchmentInletIds = new Set(
-          (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
-        );
-        const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
-          catchmentInletIds.has(d.targetInletId)
-        );
-        return (
-          <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-3 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-safety-orange">
-                  Active Incident Setup
-                </span>
-                {/* Synchronized Rainfall Profile Selector */}
-                <div className="flex items-center gap-1.5">
-                  <CloudRain className="w-3.5 h-3.5 text-cyan-400" />
-                  <select
-                    aria-label="Active storm profile"
-                    title={activeProfile.name}
-                    value={activeProfileId}
-                    onChange={(e) => {
-                      setIsPlaying(false);
-                      setStageMode('disruption-analysis');
-                      setActiveProfileId(e.target.value);
-                    }}
-                    className="bg-onyx-950 border border-onyx-700 rounded px-2 py-1 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
-                  >
-                    {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {plainStormLabel(p)}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="hidden 2xl:inline text-[10px] text-cyan-200 max-w-[220px]">{plainStormHint(activeProfile)}</span>
-                </div>
-
-                {/* Mode Switch */}
-                <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded p-0.5 text-[11px] font-mono">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsPlaying(false);
-                      setStageMode('disruption-analysis');
-                    }}
-                    className={`px-2.5 py-1 rounded transition-colors ${
-                      stageMode === 'disruption-analysis'
-                        ? 'bg-onyx-800 text-white font-bold'
-                        : 'text-storm-300 hover:text-storm-200'
-                    }`}
-                  >
-                    Peak Disrupted Surface
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStageMode('live-playback')}
-                    className={`px-2.5 py-1 rounded transition-colors ${
-                      stageMode === 'live-playback'
-                        ? 'bg-onyx-800 text-white font-bold'
-                        : 'text-storm-300 hover:text-storm-200'
-                    }`}
-                  >
-                    Live Playback
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveSnapshot}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-700 text-[11px] font-mono text-storm-200 transition-colors"
-                >
-                  <Save className="w-3.5 h-3.5 text-storm-300" />
-                  <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
-                </button>
-
-                <span
-                  data-testid="step2-baseline-badge"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-200"
-                >
-                  <span className="text-storm-400">Step 2 Baseline:</span>
-                  <span className="text-cyan-300 font-semibold">{plainStormLabel(activeProfile)}</span>
-                  <span className="text-storm-400">·</span>
-                  <span className={activeDisruptionIds.length ? 'text-safety-orange font-semibold' : 'text-storm-300'}>
-                    {activeDisruptionIds.length} blocked drain{activeDisruptionIds.length === 1 ? '' : 's'}
-                  </span>
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveStage('interventions')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors"
-                >
-                  <span>Compare Plans (Step 2)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Reported Drain Blockages Pills (above the map) */}
-            <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-onyx-800">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
-                <AlertOctagon className="w-3.5 h-3.5 text-safety-orange" />
-                Reported Drain Blockages ({activeDisruptionIds.length}):
-              </span>
-              {availableDisruptions.length === 0 ? (
-                <span className="text-[11px] text-storm-300">No preset drains mapped for this grid.</span>
-              ) : (
-                <>
-                  {availableDisruptions.map((d) => {
-                    const isActive = activeDisruptionIds.includes(d.id);
-                    const inletDelta = disruptionComparison?.affectedInletMetrics.find(
-                      (m) => m.disruptionId === d.id
-                    );
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => {
-                          setIsPlaying(false);
-                          setStageMode('disruption-analysis');
-                          toggleDisruption(d.id);
-                        }}
-                        aria-pressed={isActive}
-                        title={d.plainConsequence || d.name}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-mono transition-colors ${
-                          isActive
-                            ? 'bg-safety-orange/15 border-safety-orange text-white font-bold'
-                            : 'bg-onyx-950 border-onyx-700 text-storm-200 hover:border-onyx-600'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-safety-orange' : 'bg-storm-500'}`} />
-                        <span>{d.name}</span>
-                        <span className={`text-[9px] px-1 rounded ${isActive ? 'bg-safety-orange/30 text-orange-200' : 'bg-onyx-900 text-storm-300'}`}>
-                          {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
-                        </span>
-                        {inletDelta && (
-                          <span className="text-[10px] text-amber-300">
-                            {inletDelta.depthChangeM >= 0 ? '+' : ''}
-                            {(inletDelta.depthChangeM * 100).toFixed(1)}cm
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                  {activeDisruptionIds.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPlaying(false);
-                        setStageMode('disruption-analysis');
-                        clearAllDisruptions();
-                      }}
-                      className="text-[10px] font-mono text-storm-300 hover:text-white underline ml-1"
-                    >
-                      Clear to Nominal
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-
-            {autoSuggestNotice && (
-              <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
-                {autoSuggestNotice}
-                {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
-              </div>
-            )}
-          </div>
-        );
-      })()}
-
-      {/* Playback controls for Step 1 */}
-      <div className="bg-onyx-900 border border-emerald-800/60 rounded px-3.5 py-2 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-3.5 py-1.5 rounded text-xs font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
-        <div className="flex items-center gap-1" role="group" aria-label="Simulation speed">
-          <button type="button" aria-pressed={playbackSpeed === 1} onClick={() => setPlaybackSpeed(1)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 1 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>1×</button>
-          <button type="button" aria-pressed={playbackSpeed === 5} onClick={() => setPlaybackSpeed(5)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 5 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>5×</button>
-          <button type="button" aria-pressed={playbackSpeed === 20} onClick={() => setPlaybackSpeed(20)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 20 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>20×</button>
-        </div>
-        <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3.5 h-3.5" />Reset</button>
-        <div className="flex items-center gap-2.5 flex-1 min-w-[220px]">
-          <div className="w-24 sm:w-32 h-2 bg-onyx-950 border border-onyx-700 rounded-full overflow-hidden shrink-0" aria-hidden="true">
-            <div
-              className="h-full bg-cyan-400 transition-all duration-150"
-              style={{ width: `${Math.min(100, (hud.elapsed / Math.max(1, activeProfile.durationSeconds)) * 100)}%` }}
-            />
-          </div>
-          <span className="text-[11px] font-mono text-cyan-300">
-            T+{Math.round(hud.elapsed / 60)}m / {Math.round(activeProfile.durationSeconds / 60)}m · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm
-          </span>
-        </div>
-      </div>
-
-      {/* Map-First Operational Split (8 / 12 Dominant Map + 4 / 12 Disruption & Inspector Rail) */}
+      {/* Balanced 2-Column Command Layout (7 / 12 Tight Square Map + 5 / 12 Incident Inputs & Telemetry) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0">
-        {/* Dominant Geospatial Map Viewport */}
-        <div className="xl:col-span-8 flex flex-col gap-2 bg-onyx-900 border border-onyx-800 rounded p-2.5 min-h-[540px]">
+        {/* Left: Playback, Aspect-Matched Map, Legend & 1-Click Auto-Suggest */}
+        <div className="xl:col-span-7 flex flex-col gap-2 bg-onyx-900 border border-onyx-800 rounded p-2.5">
+          {/* Playback controls for Step 1 */}
+          <div className="bg-onyx-950/70 border border-emerald-800/50 rounded px-2.5 py-1.5 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-3 py-1 rounded text-xs font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
+            <div className="flex items-center gap-1" role="group" aria-label="Simulation speed">
+              <button type="button" aria-pressed={playbackSpeed === 1} onClick={() => setPlaybackSpeed(1)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 1 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>1×</button>
+              <button type="button" aria-pressed={playbackSpeed === 5} onClick={() => setPlaybackSpeed(5)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 5 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>5×</button>
+              <button type="button" aria-pressed={playbackSpeed === 20} onClick={() => setPlaybackSpeed(20)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 20 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>20×</button>
+            </div>
+            <button type="button" onClick={handleResetPlayback} className="inline-flex items-center gap-1 px-2 py-1 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-600 text-xs font-mono font-bold text-storm-100"><RotateCcw className="w-3 h-3" />Reset</button>
+            <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+              <div className="w-20 sm:w-28 h-1.5 bg-onyx-950 border border-onyx-700 rounded-full overflow-hidden shrink-0" aria-hidden="true">
+                <div
+                  className="h-full bg-cyan-400 transition-all duration-150"
+                  style={{ width: `${Math.min(100, (hud.elapsed / Math.max(1, activeProfile.durationSeconds)) * 100)}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-mono text-cyan-300">
+                T+{Math.round(hud.elapsed / 60)}m / {Math.round(activeProfile.durationSeconds / 60)}m · {currentLiveRate.toFixed(1)} mm/h · Peak {(livePeakDepthM * 100).toFixed(1)} cm
+              </span>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CanvasLayerDock
               activeLayers={canvasLayers}
@@ -684,8 +490,8 @@ export const FloodSimulationView: React.FC = () => {
             )}
           </div>
 
-          {/* Interactive Geospatial Canvas */}
-          <div className="relative flex-1 min-h-[520px] h-[560px] bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
+          {/* Aspect-Matched Square Geospatial Canvas (no wide black side gutters) */}
+          <div className="relative w-full aspect-square max-h-[600px] mx-auto bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {sandboxEnabled && !customPreset && !customPresetError && (
               <div
                 data-testid="placement-mode-banner"
@@ -796,10 +602,208 @@ export const FloodSimulationView: React.FC = () => {
             </div>
           </div>
           {canvasLayers.legend !== false && <MapLegend viewMode={effectiveCanvasViewMode} />}
+
+          {/* 1-Click Auto-Suggest Strip below Legend */}
+          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] text-storm-200 leading-snug">
+              <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
+              Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
+            </div>
+            <button
+              type="button"
+              onClick={handleAutoSuggest}
+              disabled={isAutoSuggesting || Boolean(customPreset || customPresetError)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
+                isAutoSuggesting
+                  ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
+                  : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+              }`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+              <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
+            </button>
+          </div>
+          {autoSuggestNotice && (
+            <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
+              {autoSuggestNotice}
+              {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
+            </div>
+          )}
         </div>
 
-        {/* Right Contextual Telemetry & Asset Inspector Rail */}
-        <div className="xl:col-span-4 flex flex-col gap-3 overflow-y-auto pr-0.5">
+        {/* Right: Active Incident Setup + Live Telemetry + Asset Inspector */}
+        <div className="xl:col-span-5 flex flex-col gap-3 overflow-y-auto pr-0.5">
+          {(() => {
+            const catchmentInletIds = new Set(
+              (dataset.modelledDrainageInlets || []).map((inlet: { inletId: string }) => inlet.inletId)
+            );
+            const availableDisruptions = AUTHORITATIVE_DISRUPTIONS.filter((d) =>
+              catchmentInletIds.has(d.targetInletId)
+            );
+            return (
+              <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-safety-orange block">
+                      Active Incident Setup
+                    </span>
+                    <span className="text-[10px] text-storm-300">
+                      Commander / 311 field input (zero-egress Jira app)
+                    </span>
+                  </div>
+                  <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded p-0.5 text-[10px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlaying(false);
+                        setStageMode('disruption-analysis');
+                      }}
+                      className={`px-2 py-1 rounded transition-colors ${
+                        stageMode === 'disruption-analysis'
+                          ? 'bg-onyx-800 text-white font-bold'
+                          : 'text-storm-300 hover:text-storm-200'
+                      }`}
+                    >
+                      Peak Surface
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStageMode('live-playback')}
+                      className={`px-2 py-1 rounded transition-colors ${
+                        stageMode === 'live-playback'
+                          ? 'bg-onyx-800 text-white font-bold'
+                          : 'text-storm-300 hover:text-storm-200'
+                      }`}
+                    >
+                      Live Playback
+                    </button>
+                  </div>
+                </div>
+
+                {/* Storm Severity Selector */}
+                <div className="flex items-center gap-2">
+                  <CloudRain className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <select
+                    aria-label="Active storm profile"
+                    title={activeProfile.name}
+                    value={activeProfileId}
+                    onChange={(e) => {
+                      setIsPlaying(false);
+                      setStageMode('disruption-analysis');
+                      setActiveProfileId(e.target.value);
+                    }}
+                    className="flex-1 bg-onyx-950 border border-onyx-700 rounded px-2 py-1.5 text-[11px] font-mono text-storm-100 focus:outline-none focus:border-safety-orange"
+                  >
+                    {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {plainStormLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Field-Reported Drain Blockages */}
+                <div className="space-y-1.5 pt-1.5 border-t border-onyx-800">
+                  <div className="flex items-center justify-between text-[10px] font-mono">
+                    <span className="font-bold uppercase tracking-wider text-storm-200 flex items-center gap-1.5">
+                      <AlertOctagon className="w-3.5 h-3.5 text-safety-orange" />
+                      Field-Reported Drain Blockages ({activeDisruptionIds.length})
+                    </span>
+                    {activeDisruptionIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPlaying(false);
+                          setStageMode('disruption-analysis');
+                          clearAllDisruptions();
+                        }}
+                        className="text-storm-300 hover:text-white underline"
+                      >
+                        Clear to Nominal
+                      </button>
+                    )}
+                  </div>
+                  {availableDisruptions.length === 0 ? (
+                    <span className="text-[11px] text-storm-300">No preset drains mapped for this grid.</span>
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {availableDisruptions.map((d) => {
+                        const isActive = activeDisruptionIds.includes(d.id);
+                        const inletDelta = disruptionComparison?.affectedInletMetrics.find(
+                          (m) => m.disruptionId === d.id
+                        );
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => {
+                              setIsPlaying(false);
+                              setStageMode('disruption-analysis');
+                              toggleDisruption(d.id);
+                            }}
+                            aria-pressed={isActive}
+                            title={d.plainConsequence || d.name}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border text-[11px] font-mono text-left transition-colors ${
+                              isActive
+                                ? 'bg-safety-orange/15 border-safety-orange text-white font-bold'
+                                : 'bg-onyx-950 border-onyx-700 text-storm-200 hover:border-onyx-600'
+                            }`}
+                          >
+                            <span className="flex items-center gap-1.5 truncate">
+                              <span className={`w-2 h-2 rounded-full shrink-0 ${isActive ? 'bg-safety-orange' : 'bg-storm-500'}`} />
+                              <span className="truncate">{d.name}</span>
+                            </span>
+                            <span className="flex items-center gap-1.5 shrink-0">
+                              {inletDelta && (
+                                <span className="text-[10px] text-amber-300">
+                                  {inletDelta.depthChangeM >= 0 ? '+' : ''}
+                                  {(inletDelta.depthChangeM * 100).toFixed(1)}cm
+                                </span>
+                              )}
+                              <span className={`text-[9px] px-1 rounded ${isActive ? 'bg-safety-orange/30 text-orange-200' : 'bg-onyx-900 text-storm-300'}`}>
+                                {isActive ? `${Math.round(d.blockageRatio * 100)}% BLOCKED` : 'NOMINAL'}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Primary Flow CTA: Carried into Step 2 */}
+                <div className="pt-2 border-t border-onyx-800 space-y-2">
+                  <div
+                    data-testid="step2-baseline-badge"
+                    className="flex items-center justify-between gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-200"
+                  >
+                    <span className="text-storm-400">Step 2 Baseline:</span>
+                    <span className="text-cyan-300 font-semibold truncate">
+                      {plainStormLabel(activeProfile)} · {activeDisruptionIds.length} blocked drain{activeDisruptionIds.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveStage('interventions')}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded bg-safety-orange hover:bg-orange-600 text-white text-xs font-mono font-bold transition-colors"
+                    >
+                      <span>Compare Plans (Step 2)</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveSnapshot}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded bg-onyx-950 hover:bg-onyx-800 border border-onyx-700 text-[11px] font-mono text-storm-200 transition-colors shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5 text-storm-300" />
+                      <span>{saveTelemetryStatus || 'Save Snapshot'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           {/* 1. Computed Solver Impact Summary */}
           {stageMode === 'disruption-analysis' && disruptionComparison ? (
             <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2.5">

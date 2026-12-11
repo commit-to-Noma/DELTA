@@ -80,6 +80,7 @@ const inMemoryStore = new Map();
  * Permitted intervention plans from the evaluated physical catalog.
  */
 export const VALID_INTERVENTION_PLAN_IDS = ['plan-alpha', 'plan-beta', 'plan-gamma'];
+const ALL_PERMITTED_PLAN_IDS = [...VALID_INTERVENTION_PLAN_IDS, 'plan-custom'];
 
 function storedRunMatchesScenario(run, scenarioHash) {
   if (!run || run.scenarioHash !== scenarioHash || !validateSimulationRecordIntegrity(run)) return false;
@@ -144,7 +145,8 @@ function evaluationMatchesDecision(evaluation, payload) {
   const planMetricsKey = {
     'plan-alpha': 'planAlpha',
     'plan-beta': 'planBeta',
-    'plan-gamma': 'planGamma'
+    'plan-gamma': 'planGamma',
+    'plan-custom': 'planCustom'
   }[planId];
 
   return Boolean(planMetricsKey) &&
@@ -232,8 +234,8 @@ export function validateDecisionPayload(payload) {
   } else {
     if (!payload.chosenPlan.planId || typeof payload.chosenPlan.planId !== 'string') {
       errors.push('chosenPlan.planId is required');
-    } else if (!VALID_INTERVENTION_PLAN_IDS.includes(payload.chosenPlan.planId)) {
-      const err = new Error(`Invalid intervention plan: '${payload.chosenPlan.planId}' is not in the evaluated catalog (${VALID_INTERVENTION_PLAN_IDS.join(', ')}).`);
+    } else if (!ALL_PERMITTED_PLAN_IDS.includes(payload.chosenPlan.planId)) {
+      const err = new Error(`Invalid intervention plan: '${payload.chosenPlan.planId}' is not in the evaluated catalog (${ALL_PERMITTED_PLAN_IDS.join(', ')}).`);
       err.code = 'INVALID_CHOSEN_PLAN';
       throw err;
     }

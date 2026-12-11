@@ -279,6 +279,11 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
         recommendation.crossAgencyRequest = 'Boston PWD / OEM Coordination';
         recommendation.requiredSpecialties = ['HYDRO_JETTING'];
         break;
+      case 'plan-custom': // Combined Commander / Auto-Suggested Mix
+        recommendation.leadAgency = 'Boston PWD / BWSC Unified';
+        recommendation.crossAgencyRequest = 'Multi-Agency Dewatering & Barrier';
+        recommendation.requiredSpecialties = ['MOBILE_PUMP', 'FLOOD_BARRIER'];
+        break;
       default:
         recommendation.leadAgency = 'Municipal EOC';
         recommendation.requiredSpecialties = [];

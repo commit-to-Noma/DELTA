@@ -60,7 +60,7 @@ export type WorkspaceStage =
   | 'operations'
   | 'issue-panel';
 
-export type PlanId = 'plan-alpha' | 'plan-beta' | 'plan-gamma';
+export type PlanId = 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom';
 
 export interface CachedEvaluationEntry {
   configKey: string;

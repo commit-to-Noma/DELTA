@@ -106,6 +106,17 @@ export const AUTHORITATIVE_INTERVENTION_LOCATIONS = {
     featureType: 'culvert_inlet',
     featureId: 'CULVERT-02-FENWAY-CHOKE',
     accessCorridor: 'Park Drive → Agassiz Road Staging Area'
+  },
+  'plan-custom': {
+    siteId: 'CUSTOM-MIX-LONGWOOD',
+    name: 'Custom / Auto-Suggested Multi-Point Staging',
+    facilityCategory: 'Combined Mobile Pump & Flood Barrier Mix',
+    projected: { x: 232400.0, y: 898800.0 },
+    wgs84: { lat: 42.33900, lon: -71.10680 },
+    gridCell: [30, 32],
+    featureType: 'combined_mitigation',
+    featureId: 'CUSTOM-MIX-LONGWOOD',
+    accessCorridor: 'Longwood Ave & Muddy River Staging Corridor'
   }
 };
 

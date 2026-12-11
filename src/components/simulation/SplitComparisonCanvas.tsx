@@ -94,7 +94,7 @@ interface SplitComparisonCanvasProps {
   selectedRoadId: string | null;
   selectedFacilityId: string | null;
   stagedWorkOrders?: OperationalWorkOrder[];
-  activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | null;
+  activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom' | null;
   onSelectCell: (cell: { row: number; col: number } | null) => void;
   onSelectRoad: (road: RoadSegment | null) => void;
   onSelectFacility: (facility: CriticalFacility | null) => void;

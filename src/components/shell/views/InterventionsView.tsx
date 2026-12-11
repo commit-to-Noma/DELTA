@@ -123,7 +123,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     selectedFacilityId,
     setSelectedFacilityId,
     registerNewDecision,
-    refreshGovernanceRecords
+    refreshGovernanceRecords,
+    customActions,
+    sandboxResult
   } = useIncidentWorkspace();
 
   const [comparisonMode, setComparisonMode] = useState<ComparisonViewMode>('side-by-side');
@@ -141,10 +143,88 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   const [confluenceSpaceKey, setConfluenceSpaceKey] = useState<string>('');
   const [confluencePageUrl, setConfluencePageUrl] = useState<string | null>(null);
 
-  const selectedPlanDef: InterventionDefinition = AUTHORITATIVE_INTERVENTIONS[selectedPlanId];
-  const selectedDiff = evaluationResult?.differentials[selectedPlanId] || null;
+  const hasPlanCustom = Boolean(customActions.length > 0 && sandboxResult);
+
+  useEffect(() => {
+    if (selectedPlanId === 'plan-custom' && !hasPlanCustom) {
+      setSelectedPlanId('plan-beta');
+    }
+  }, [selectedPlanId, hasPlanCustom, setSelectedPlanId]);
+
+  const customPlanDef: InterventionDefinition | null = hasPlanCustom
+    ? {
+        id: 'plan-beta',
+        name: 'Plan Custom: Commander / Auto-Suggested Mix',
+        type: 'MOBILE_PUMP',
+        resourceCost: `${customActions.length} Custom Unit(s)`,
+        targetInfrastructure: `${customActions.length} Custom / Auto-Suggested Placement(s)`,
+        description: customActions
+          .map((a) => `${a.type === 'PUMP' ? 'Mobile Pump' : a.type === 'BARRIER' ? 'Flood Barrier' : 'Blockage'} [${a.row}, ${a.col}]`)
+          .join(' + '),
+        physicalParameters: {},
+      }
+    : null;
+
+  const customPlanDiff: PlanDifferential | null =
+    hasPlanCustom && evaluationResult && sandboxResult
+      ? {
+          planId: 'plan-custom',
+          name: 'Plan Custom: Commander / Auto-Suggested Mix',
+          avoidedSurfaceVolumeM3: sandboxResult.delta.avoidedVolumeM3,
+          peakDepthReductionM: Math.round(-sandboxResult.delta.peakDepthDeltaM * 1000) / 1000,
+          protectedRoadCount: 0,
+          protectedRoadNames: [],
+          roadTransitions: { improvedRoadNames: [], worsenedRoadNames: [], netProtectedRoadCount: 0 },
+          hospitalImprovements: [],
+          improvedHospitalCount: 0,
+          spatialDeflection: {
+            adverseCellCount: sandboxResult.delta.adverseCellCount,
+            adverseAreaM2: sandboxResult.delta.adverseCellCount * dataset.metadata.grid.dx * dataset.metadata.grid.dy,
+            maxAdverseDepthIncreaseM: sandboxResult.delta.peakAdverseRiseM,
+            deflectedVolumeM3: 0,
+          },
+          inletDrainageAccounting: {
+            totalCatchmentDrainageM3: evaluationResult.baseline.cumulativeDrainageM3,
+            backgroundInletDrainageM3: evaluationResult.baseline.cumulativeDrainageM3,
+            interventionSinkExtractionM3: Math.max(0, sandboxResult.delta.avoidedVolumeM3),
+            incrementalDrainageM3: 0,
+            avoidedSurfaceStorageM3: sandboxResult.delta.avoidedVolumeM3,
+          },
+          temporalThresholds: evaluationResult.differentials['plan-beta'].temporalThresholds,
+          classification:
+            sandboxResult.delta.avoidedVolumeM3 > 0
+              ? 'MEASURABLE_BENEFIT'
+              : sandboxResult.delta.adverseCellCount > 0
+              ? 'ADVERSE_LOCAL_DEFLECTION'
+              : 'NEGLIGIBLE_IMPACT',
+          classificationRationale: sandboxResult.summary,
+        }
+      : null;
+
+  const customPlanMetrics: ScenarioRunMetrics | null =
+    hasPlanCustom && evaluationResult && sandboxResult
+      ? {
+          ...evaluationResult.baseline,
+          scenarioId: 'plan-custom',
+          name: 'Plan Custom: Commander / Auto-Suggested Mix',
+          currentStorageM3: sandboxResult.custom.currentStorageM3,
+          maxWaterDepthM: sandboxResult.custom.maxWaterDepthM,
+          waterDepth: sandboxResult.custom.waterDepth,
+        }
+      : null;
+
+  const selectedPlanDef: InterventionDefinition =
+    selectedPlanId === 'plan-custom' && customPlanDef
+      ? customPlanDef
+      : AUTHORITATIVE_INTERVENTIONS[selectedPlanId === 'plan-custom' ? 'plan-beta' : selectedPlanId];
+  const selectedDiff =
+    selectedPlanId === 'plan-custom' && customPlanDiff
+      ? customPlanDiff
+      : evaluationResult?.differentials[selectedPlanId === 'plan-custom' ? 'plan-beta' : selectedPlanId] || null;
   const selectedPlanMetrics = evaluationResult
-    ? selectedPlanId === 'plan-alpha'
+    ? selectedPlanId === 'plan-custom' && customPlanMetrics
+      ? customPlanMetrics
+      : selectedPlanId === 'plan-alpha'
       ? evaluationResult.planAlpha
       : selectedPlanId === 'plan-beta'
       ? evaluationResult.planBeta
@@ -159,7 +239,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         ? 'nominal unobstructed drainage'
         : activeDisruptions.map((d) => d.targetInletId).join(', ') + ' disruption(s)';
 
-    if (selectedPlanId === 'plan-gamma') {
+    if (selectedPlanId === 'plan-custom' && customPlanDef) {
+      setEngineeringRationale(
+        `Plan Custom (Commander / Auto-Suggested Mix: ${customPlanDef.description}) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
+        `2D physics estimate — verify site access and equipment clearance before field rollout.`
+      );
+    } else if (selectedPlanId === 'plan-gamma') {
       setEngineeringRationale(
         `Plan Gamma (Emergency Culvert Jetting) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
         `Models clearing CULVERT-01-BROOKLINE to 12.5 m³/s nominal heuristic capacity. ` +
@@ -214,7 +299,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   };
 
   const planShortLabel =
-    selectedPlanId === 'plan-alpha'
+    selectedPlanId === 'plan-custom'
+      ? 'Plan Custom (Mix)'
+      : selectedPlanId === 'plan-alpha'
       ? 'Plan Alpha (Barrier)'
       : selectedPlanId === 'plan-beta'
       ? 'Plan Beta (Mobile Pump)'
@@ -254,14 +341,16 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       differentials: {
         'plan-alpha': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-alpha']),
         'plan-beta': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-beta']),
-        'plan-gamma': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-gamma'])
-      }
+        'plan-gamma': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-gamma']),
+        ...(customPlanDiff ? { 'plan-custom': toDecisionSnapshotDifferential(customPlanDiff) } : {})
+      },
+      ...(customPlanMetrics ? { planCustom: toDecisionSnapshotMetrics(customPlanMetrics) } : {})
     };
     const payload = {
       chosenPlan: {
-        planId: selectedPlanDef.id,
+        planId: selectedPlanId,
         name: selectedPlanDef.name,
-        type: selectedPlanDef.type
+        type: selectedPlanId === 'plan-custom' ? 'COMBINED_MIX' : selectedPlanDef.type
       },
       canonicalScenario,
       baselineMetrics: {
@@ -414,10 +503,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       </div>
 
       {/* Candidate Plan Selector Tabs */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-        {(['plan-alpha', 'plan-beta', 'plan-gamma'] as PlanId[]).map((pid) => {
-          const def = AUTHORITATIVE_INTERVENTIONS[pid];
-          const diff = evaluationResult?.differentials[pid];
+      <div className={`grid grid-cols-1 md:grid-cols-2 ${hasPlanCustom ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-2`}>
+        {((hasPlanCustom ? ['plan-alpha', 'plan-beta', 'plan-gamma', 'plan-custom'] : ['plan-alpha', 'plan-beta', 'plan-gamma']) as PlanId[]).map((pid) => {
+          const def = pid === 'plan-custom' && customPlanDef ? customPlanDef : AUTHORITATIVE_INTERVENTIONS[pid === 'plan-custom' ? 'plan-beta' : pid];
+          const diff = pid === 'plan-custom' ? customPlanDiff : evaluationResult?.differentials[pid];
           const isSelected = selectedPlanId === pid;
           const isRecommended = evaluationResult?.ranking.recommendedPlanId === pid;
 
@@ -726,7 +815,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               <div className="space-y-2 text-[11px]">
                 {/* Leading Plan Explanation */}
                 {(() => {
-                  const recommendedPlanId = evaluationResult.ranking.recommendedPlanId as PlanId;
+                  const recommendedPlanId = evaluationResult.ranking.recommendedPlanId as 'plan-alpha' | 'plan-beta' | 'plan-gamma';
                   const recommendedPlan = AUTHORITATIVE_INTERVENTIONS[recommendedPlanId];
                   const recommendedDiff = evaluationResult.differentials[recommendedPlanId];
                   
@@ -763,7 +852,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 })()}
                 
                 {/* Other Plans Explanation */}
-                {(['plan-alpha', 'plan-beta', 'plan-gamma'] as PlanId[]).map((planId) => {
+                {(['plan-alpha', 'plan-beta', 'plan-gamma'] as const).map((planId) => {
                   if (planId === evaluationResult.ranking.recommendedPlanId) return null;
                   
                   const plan = AUTHORITATIVE_INTERVENTIONS[planId];
@@ -952,7 +1041,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 </div>
                 <p className="font-sans leading-snug">
                   The solver ranked{' '}
-                  <strong>{AUTHORITATIVE_INTERVENTIONS[evaluationResult.ranking.recommendedPlanId as PlanId]?.name}</strong>{' '}
+                  <strong>{AUTHORITATIVE_INTERVENTIONS[evaluationResult.ranking.recommendedPlanId as 'plan-alpha' | 'plan-beta' | 'plan-gamma']?.name}</strong>{' '}
                   #1 for this scenario. Document your engineering rationale below before recording this override.
                 </p>
               </div>

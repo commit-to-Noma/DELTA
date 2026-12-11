@@ -104,8 +104,8 @@ interface GeographicSimulationCanvasProps {
   selectedRoadId?: string | null;
   selectedFacilityId?: string | null;
   stagedWorkOrders?: OperationalWorkOrder[];
-  customActions?: { id: string; row: number; col: number; type: string }[];
-  activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | null;
+  customActions?: { id: string; row: number; col: number; type: string; strength?: number }[];
+  activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom' | null;
   // For pulse animations when placing custom actions
   pulseAnimations?: { id: string; timestamp: number }[];
   selectedWorkOrderId?: string | null;
@@ -160,6 +160,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
   depthRef.current = waterDepthRef?.current ?? waterDepth;
   const [satelliteImage, setSatelliteImage] = useState<HTMLImageElement | null>(null);
+  const [hoverTooltip, setHoverTooltip] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    detail: string;
+    accentClass: string;
+  } | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -1328,10 +1335,118 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     }
     const { layout, x, y } = layoutFromEvent(e);
     const g = screenToGrid(x, y, layout, viewportRef.current, nx, ny);
-    if (g) { hoverRef.current = { row: g.row, col: g.col }; drawRef.current?.(); onCellHover?.(getCellInfo(g.row, g.col)); return; }
-    hoverRef.current = null; drawRef.current?.(); onCellHover?.(null);
+    if (g) {
+      hoverRef.current = { row: g.row, col: g.col };
+      drawRef.current?.();
+      const info = getCellInfo(g.row, g.col);
+      onCellHover?.(info);
+
+      // Compute plain-English floating hover tooltip for symbols & adverse rise cells
+      let nextTooltip: { x: number; y: number; title: string; detail: string; accentClass: string } | null = null;
+      const nearbyFacility = dataset.criticalFacilities.find(
+        (f) => Math.abs(f.gridCell[0] - g.row) <= 1 && Math.abs(f.gridCell[1] - g.col) <= 1
+      );
+      const nearbyInlet = dataset.modelledDrainageInlets.find(
+        (inlet) => Math.abs(inlet.gridCell[0] - g.row) <= 1 && Math.abs(inlet.gridCell[1] - g.col) <= 1
+      );
+      const nearbyCustom = customActions.find(
+        (a) => Math.abs(a.row - g.row) <= 1 && Math.abs(a.col - g.col) <= 1
+      );
+      const nearbyWo = (stagedWorkOrders ?? []).find(
+        (wo) => Math.abs(wo.targetLocation.gridCell[0] - g.row) <= 1 && Math.abs(wo.targetLocation.gridCell[1] - g.col) <= 1
+      );
+
+      if (nearbyFacility) {
+        const exp = getHospitalExposure(nearbyFacility);
+        const accessText =
+          exp.overallStatus === 'ACCESS_COMPROMISED_ISOLATED'
+            ? 'Access roads flooded ≥30 cm — verify alternate ambulance route.'
+            : exp.overallStatus === 'CAUTION_ACCESS_RESTRICTED'
+            ? 'Minor ponding (15–30 cm) on nearby corridors.'
+            : 'Surrounding modeled access corridors <15 cm.';
+        nextTooltip = {
+          x,
+          y,
+          title: `Hospital: ${nearbyFacility.name}`,
+          detail: `${exp.isBuildingDry ? 'Building dry' : 'Building cell wet'} · ${accessText}`,
+          accentClass: 'border-blue-500/80 text-blue-300',
+        };
+      } else if (nearbyInlet) {
+        const isBlocked = blockedInletIds.includes(nearbyInlet.inletId);
+        nextTooltip = isBlocked
+          ? {
+              x,
+              y,
+              title: `Blocked Drain: ${nearbyInlet.name}`,
+              detail: 'Field-reported blockage reducing drainage capacity — causing local surcharge.',
+              accentClass: 'border-red-500/80 text-red-300',
+            }
+          : {
+              x,
+              y,
+              title: `Open Drain: ${nearbyInlet.name}`,
+              detail: `Nominal stormwater inlet (${nearbyInlet.inletId}) draining runoff.`,
+              accentClass: 'border-sky-500/80 text-sky-300',
+            };
+      } else if (nearbyCustom) {
+        const label =
+          nearbyCustom.type === 'PUMP'
+            ? `Auto-Suggested / Custom Mobile Pump [${nearbyCustom.row}, ${nearbyCustom.col}]`
+            : nearbyCustom.type === 'BARRIER'
+            ? `Auto-Suggested / Custom Flood Barrier [${nearbyCustom.row}, ${nearbyCustom.col}]`
+            : `Custom Debris Blockage [${nearbyCustom.row}, ${nearbyCustom.col}]`;
+        const detail =
+          nearbyCustom.type === 'PUMP'
+            ? `Extracts ponding water (${nearbyCustom.strength ?? 2} m³/s sink) — 2D physics estimate.`
+            : nearbyCustom.type === 'BARRIER'
+            ? `Raises terrain crest (+${nearbyCustom.strength ?? 0.5} m) to deflect floodwater.`
+            : 'Blocks surface flow & infiltration in this cell.';
+        nextTooltip = {
+          x,
+          y,
+          title: label,
+          detail,
+          accentClass: nearbyCustom.type === 'PUMP' ? 'border-cyan-500/80 text-cyan-300' : 'border-orange-500/80 text-orange-300',
+        };
+      } else if (nearbyWo) {
+        const planTitle =
+          nearbyWo.planId === 'plan-alpha'
+            ? 'Plan Alpha: Flood Barrier'
+            : nearbyWo.planId === 'plan-beta'
+            ? 'Plan Beta: Mobile Pump'
+            : nearbyWo.planId === 'plan-gamma'
+            ? 'Plan Gamma: Culvert Jetting'
+            : 'Plan Custom: Combined Mix';
+        nextTooltip = {
+          x,
+          y,
+          title: `${planTitle} (${nearbyWo.stage})`,
+          detail: `Target [${nearbyWo.targetLocation.gridCell[0]}, ${nearbyWo.targetLocation.gridCell[1]}] · ${nearbyWo.targetLocation.name}`,
+          accentClass: 'border-emerald-500/80 text-emerald-300',
+        };
+      } else if (info.isAdversePondingCell && info.adverseDepthDeltaM) {
+        nextTooltip = {
+          x,
+          y,
+          title: `Adverse Rise (+${(info.adverseDepthDeltaM * 100).toFixed(1)} cm)`,
+          detail: 'Blocked drain or barrier deflected additional runoff into this cell.',
+          accentClass: 'border-amber-500/80 text-amber-300',
+        };
+      }
+      setHoverTooltip(nextTooltip);
+      return;
+    }
+    hoverRef.current = null;
+    setHoverTooltip(null);
+    drawRef.current?.();
+    onCellHover?.(null);
   };
-  const handleMouseLeave = () => { hoverRef.current = null; drawRef.current?.(); onCellHover?.(null); };
+  const handleMouseLeave = () => {
+    hoverRef.current = null;
+    setHoverTooltip(null);
+    drawRef.current?.();
+    onCellHover?.(null);
+  };
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     const { layout, x, y } = layoutFromEvent(e); const view = viewportRef.current; const cs = viewCellSize(layout, view);
@@ -1357,6 +1472,19 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         onClick={handleClick}
         className={`w-full h-full block touch-none rounded-lg ${interactiveViewport ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
       />
+      {hoverTooltip && (
+        <div
+          data-testid="map-hover-tooltip"
+          className={`pointer-events-none absolute z-30 bg-onyx-950/95 border rounded shadow-xl px-2.5 py-1.5 text-[11px] max-w-[240px] ${hoverTooltip.accentClass}`}
+          style={{
+            left: Math.min(Math.max(8, hoverTooltip.x + 14), Math.max(8, (containerRef.current?.clientWidth || 500) - 250)),
+            top: Math.min(Math.max(8, hoverTooltip.y + 14), Math.max(8, (containerRef.current?.clientHeight || 500) - 86)),
+          }}
+        >
+          <div className="font-mono font-bold text-[10px] leading-tight">{hoverTooltip.title}</div>
+          <div className="text-[10px] text-storm-200 leading-snug mt-0.5">{hoverTooltip.detail}</div>
+        </div>
+      )}
       {showViewportControls && interactiveViewport && (
         <div className="absolute right-3 top-3 z-30 flex items-center gap-1.5 bg-onyx-950/95 border border-onyx-700 rounded-lg px-2 py-1.5 text-[10px] font-mono shadow-lg backdrop-blur-sm">
           <button 
