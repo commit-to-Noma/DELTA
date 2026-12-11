@@ -577,6 +577,8 @@ export const OperationalTicketsView: React.FC = () => {
                     </div>
                   )}
 
+                  <Accordion title="Engineering Evidence, Provenance & Field Tasks">
+                    <div className="space-y-4 pt-2">
                   {/* Plan Gamma / Beta Solver Abstraction Disclosure */}
                   {wo.supportingSimulationEvidence?.solverAbstractionNotice && (
                     <div className="bg-onyx-950 p-2.5 rounded border border-cyan-900/50 flex items-start gap-2 text-[10.5px] text-cyan-200/90">
@@ -785,6 +787,8 @@ export const OperationalTicketsView: React.FC = () => {
                       </div>
                     </div>
                   </div>
+                    </div>
+                  </Accordion>
 
                   {/* Recommended Crew & Equipment */}
                   {(() => {
@@ -909,7 +913,7 @@ export const OperationalTicketsView: React.FC = () => {
                             </div>
                           ) : (
                             <div className="text-[11px] text-amber-300">
-                              No on-duty {specDef?.name || 'specialist'} found in the Crew Roster below. Add an on-duty specialist to enable automatic Jira assignment &amp; @mention briefing on dispatch.
+                              No on-duty {specDef?.name || 'specialist'} found in the Crew Roster above. Add an on-duty specialist to enable automatic Jira assignment &amp; @mention briefing on dispatch.
                             </div>
                           )}
                         </div>
@@ -1307,100 +1311,8 @@ export const OperationalTicketsView: React.FC = () => {
         </div>
       )}
 
-      {/* Filter and Search Bar */}
-      <div className="bg-onyx-900 p-3 rounded-lg border border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs shadow-tactical">
-        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
-          <button
-            onClick={() => setSelectedStage('ALL')}
-            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
-              selectedStage === 'ALL'
-                ? 'bg-cyan-600 text-white shadow-tactical'
-                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
-            }`}
-          >
-            ALL ({queueWorkOrders.length})
-          </button>
-          <button
-            onClick={() => setSelectedStage('PREPARED_DRAFT')}
-            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
-              selectedStage === 'PREPARED_DRAFT'
-                ? 'bg-slate-600 text-white shadow-tactical'
-                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
-            }`}
-          >
-            DRAFT ({countDraft})
-          </button>
-          <button
-            onClick={() => setSelectedStage('COMMANDER_STAGED')}
-            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
-              selectedStage === 'COMMANDER_STAGED'
-                ? 'bg-amber-600 text-white shadow-tactical'
-                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
-            }`}
-          >
-            STAGED ({countStaged})
-          </button>
-          <button
-            onClick={() => setSelectedStage('JIRA_LINKED')}
-            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
-              selectedStage === 'JIRA_LINKED'
-                ? 'bg-emerald-600 text-white shadow-tactical'
-                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
-            }`}
-          >
-            ISSUE LINKED ({countLinked})
-          </button>
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-storm-200" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search site, ID, or issue..."
-            className="w-full bg-onyx-950 border border-onyx-700 rounded pl-8 pr-3 py-1.5 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500"
-          />
-        </div>
-      </div>
-
-      {/* Work Orders List */}
-      <div className="space-y-4">
-        {isLoading ? (
-          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">
-            Loading staged operational work orders...
-          </div>
-        ) : filteredWorkOrders.length === 0 ? (
-          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs space-y-2">
-            <p>No operational work orders found matching the selected filter criteria.</p>
-            <p className="text-[11px] text-storm-200">
-              Approve a mitigation decision in Step 2 to create a Jira Work Order.
-            </p>
-          </div>
-        ) : (
-          (() => {
-            const { real, demo } = partitionWorkOrders(filteredWorkOrders);
-            return (
-              <>
-                {real.length === 0 && (
-                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
-                )}
-                {[...real]
-                  .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
-                  .map((wo) => renderWorkOrderCard(wo))}
-                {demo.length > 0 && !hasRealWorkOrders && (
-                  <Accordion title={`Example Templates (${demo.length})`} testId="example-templates">
-                    <div className="space-y-4 pt-2">{demo.map((wo) => renderWorkOrderCard(wo))}</div>
-                  </Accordion>
-                )}
-              </>
-            );
-          })()
-        )}
-      </div>
-      
-      {/* Multi-Agency Crew Roster Panel */}
-      <div className="mt-6 bg-onyx-900 border border-onyx-800 rounded-lg p-4">
+      {/* Multi-Agency Crew Roster Panel (Front & Center at Top of Step 3) */}
+      <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
         <button
           type="button"
           aria-expanded={rosterExpanded}
@@ -1629,6 +1541,98 @@ export const OperationalTicketsView: React.FC = () => {
               </>
             )}
           </div>
+        )}
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="bg-onyx-900 p-3 rounded-lg border border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-xs shadow-tactical">
+        <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+          <button
+            onClick={() => setSelectedStage('ALL')}
+            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
+              selectedStage === 'ALL'
+                ? 'bg-cyan-600 text-white shadow-tactical'
+                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
+            }`}
+          >
+            ALL ({queueWorkOrders.length})
+          </button>
+          <button
+            onClick={() => setSelectedStage('PREPARED_DRAFT')}
+            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
+              selectedStage === 'PREPARED_DRAFT'
+                ? 'bg-slate-600 text-white shadow-tactical'
+                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
+            }`}
+          >
+            DRAFT ({countDraft})
+          </button>
+          <button
+            onClick={() => setSelectedStage('COMMANDER_STAGED')}
+            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
+              selectedStage === 'COMMANDER_STAGED'
+                ? 'bg-amber-600 text-white shadow-tactical'
+                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
+            }`}
+          >
+            STAGED ({countStaged})
+          </button>
+          <button
+            onClick={() => setSelectedStage('JIRA_LINKED')}
+            className={`px-3 py-1.5 rounded transition-colors text-[11px] font-bold ${
+              selectedStage === 'JIRA_LINKED'
+                ? 'bg-emerald-600 text-white shadow-tactical'
+                : 'bg-onyx-950 text-storm-300 hover:bg-onyx-850 border border-onyx-800'
+            }`}
+          >
+            ISSUE LINKED ({countLinked})
+          </button>
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-storm-200" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search site, ID, or issue..."
+            className="w-full bg-onyx-950 border border-onyx-700 rounded pl-8 pr-3 py-1.5 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500"
+          />
+        </div>
+      </div>
+
+      {/* Work Orders List */}
+      <div className="space-y-4">
+        {isLoading ? (
+          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">
+            Loading staged operational work orders...
+          </div>
+        ) : filteredWorkOrders.length === 0 ? (
+          <div className="p-8 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs space-y-2">
+            <p>No operational work orders found matching the selected filter criteria.</p>
+            <p className="text-[11px] text-storm-200">
+              Approve a mitigation decision in Step 2 to create a Jira Work Order.
+            </p>
+          </div>
+        ) : (
+          (() => {
+            const { real, demo } = partitionWorkOrders(filteredWorkOrders);
+            return (
+              <>
+                {real.length === 0 && (
+                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
+                )}
+                {[...real]
+                  .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+                  .map((wo) => renderWorkOrderCard(wo))}
+                {demo.length > 0 && !hasRealWorkOrders && (
+                  <Accordion title={`Example Templates (${demo.length})`} testId="example-templates">
+                    <div className="space-y-4 pt-2">{demo.map((wo) => renderWorkOrderCard(wo))}</div>
+                  </Accordion>
+                )}
+              </>
+            );
+          })()
         )}
       </div>
     </div>
