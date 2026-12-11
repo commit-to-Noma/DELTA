@@ -109,6 +109,17 @@ export const OperationalTicketsView: React.FC = () => {
         }));
         setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}` } }));
         setActionNotice(`Live Jira issue ${res.issueKey}${subSuffix} created for ${wo.workOrderId}.`);
+        const optimisticLinkedWo: OperationalWorkOrder = {
+          ...wo,
+          stage: 'JIRA_LINKED',
+          jiraIntegration: {
+            ...wo.jiraIntegration,
+            linkedIssueKey: res.issueKey,
+            linkedAt: new Date().toISOString()
+          }
+        };
+        saveStoredWorkOrder(optimisticLinkedWo);
+        setWorkOrders(prev => prev.map(w => w.workOrderId === optimisticLinkedWo.workOrderId ? optimisticLinkedWo : w));
         try {
           const linkRes: any = await invokeSafe('linkWorkOrderToIssue', {
             workOrderId: wo.workOrderId,

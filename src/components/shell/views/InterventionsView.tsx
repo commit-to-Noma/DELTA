@@ -1091,7 +1091,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div>
                   <span className="text-storm-200 block">Avoided Volume</span>
                   <span className="text-emerald-400 font-bold">
-                    +{selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
+                    {selectedDiff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}{selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
                   </span>
                 </div>
                 <div>
