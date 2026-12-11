@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getContextSafe } from './services/forgeBridge';
 import { AppShell } from './components/shell/AppShell';
 import { IssuePanel } from './components/jira/IssuePanel';
+import { DeltaLoadingScreen } from './components/common/DeltaLoadingScreen';
 
 const LandingPage = React.lazy(() =>
   import('./components/landing/LandingPage').then(({ LandingPage }) => ({ default: LandingPage }))
@@ -102,11 +103,9 @@ export const App: React.FC = () => {
   return (
     <div className={`${rootMinHeight} ${currentMode === 'panel' ? 'bg-transparent' : 'bg-onyx-950'}`}>
       {isResolvingContext ? (
-        <div className="min-h-[360px] p-5 text-storm-300 font-mono text-xs flex items-center" role="status">
-          Loading DELTA context...
-        </div>
+        <DeltaLoadingScreen message="Loading…" />
       ) : currentMode === 'validator' ? (
-        <React.Suspense fallback={<div className="min-h-[360px] p-5 text-storm-300" role="status">Loading approval gate...</div>}>
+        <React.Suspense fallback={<DeltaLoadingScreen compact message="Loading approval gate…" />}>
           <ValidatorConfig context={validatorContext} />
         </React.Suspense>
       ) : currentMode === 'panel' ? (
@@ -114,7 +113,7 @@ export const App: React.FC = () => {
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={handleOpenFullApp} />
         </div>
       ) : currentMode === 'landing' ? (
-        <React.Suspense fallback={<div className="min-h-[360px] p-6 text-storm-300 font-mono text-xs" role="status">Loading DELTA...</div>}>
+        <React.Suspense fallback={<DeltaLoadingScreen message="Loading…" />}>
           <LandingPage onEnterApp={() => setCurrentMode('app')} />
         </React.Suspense>
       ) : (
