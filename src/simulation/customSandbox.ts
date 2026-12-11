@@ -207,8 +207,8 @@ export function computeOptimalSandboxPlacements(
   
   const elevation = Float64Array.from(dataset.elevationMatrix.flat());
   
-  // Find highest-depth ponding cell (for Mobile Pump)
-  let maxDepth = -1;
+  // Find highest-depth ponding cell (> 2 cm) for Mobile Pump
+  let maxDepth = 0.02;
   let pumpRow = -1;
   let pumpCol = -1;
   

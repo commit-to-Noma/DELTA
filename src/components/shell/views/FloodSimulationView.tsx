@@ -186,10 +186,16 @@ export const FloodSimulationView: React.FC = () => {
     
     setIsAutoSuggesting(true);
     try {
-      // Get the current water depth based on the current simulation state
-      const currentWaterDepth = stageMode === 'disruption-analysis'
-        ? disruptionComparison?.disrupted.waterDepth ?? new Float64Array(nx * ny)
-        : simStateRef.current.waterDepth;
+      // Get the current water depth based on the current simulation state (fallback to Peak Disrupted Surface if playback is still dry)
+      const liveDepth = simStateRef.current.waterDepth;
+      let livePeak = 0;
+      for (let i = 0; i < liveDepth.length; i++) {
+        if (liveDepth[i] > livePeak) livePeak = liveDepth[i];
+      }
+      const currentWaterDepth =
+        stageMode === 'live-playback' && livePeak > 0.02
+          ? liveDepth
+          : disruptionComparison?.disrupted.waterDepth ?? new Float64Array(nx * ny);
       
       // Compute optimal placements
       const optimalPlacements = computeOptimalSandboxPlacements(
@@ -618,7 +624,7 @@ export const FloodSimulationView: React.FC = () => {
             <button
               type="button"
               onClick={handleAutoSuggest}
-              disabled={isAutoSuggesting || Boolean(customPreset || customPresetError)}
+              disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
                 isAutoSuggesting
                   ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
@@ -1017,7 +1023,7 @@ export const FloodSimulationView: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleAutoSuggest}
-                  disabled={isAutoSuggesting || Boolean(customPreset || customPresetError)}
+                  disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-mono font-bold transition-colors disabled:opacity-50 ${
                     isAutoSuggesting
                       ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'

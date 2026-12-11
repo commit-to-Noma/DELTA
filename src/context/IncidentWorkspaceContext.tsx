@@ -414,7 +414,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     if (evaluationResult && evaluationResult !== lastSyncedEvaluationRef.current) {
       lastSyncedEvaluationRef.current = evaluationResult;
       if (evaluationResult.ranking?.recommendedPlanId) {
-        setSelectedPlanId(evaluationResult.ranking.recommendedPlanId as PlanId);
+        setSelectedPlanId((prev) => (prev === 'plan-custom' ? prev : (evaluationResult.ranking.recommendedPlanId as PlanId)));
       }
     }
   }, [evaluationResult, setSelectedPlanId]);
