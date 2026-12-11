@@ -79,6 +79,12 @@ export interface CellHoverInfo {
   roadCorridor?: RoadCorridorInfo;
 }
 
+export interface MapHoverFeature {
+  title: string;
+  detail: string;
+  accentClass: string;
+}
+
 export interface CanvasLayerVisibility {
   satellite: boolean;
   terrain: boolean;
@@ -110,6 +116,7 @@ interface GeographicSimulationCanvasProps {
   pulseAnimations?: { id: string; timestamp: number }[];
   selectedWorkOrderId?: string | null;
   onCellHover?: (info: CellHoverInfo | null) => void;
+  onHoverFeature?: (feature: MapHoverFeature | null) => void;
   onCellClick?: (info: CellHoverInfo) => void;
   onSelectRoad?: (road: RoadSegment | null) => void;
   onSelectFacility?: (facility: CriticalFacility | null) => void;
@@ -136,6 +143,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   pulseAnimations = [],
   selectedWorkOrderId = null,
   onCellHover,
+  onHoverFeature,
   onCellClick,
   onSelectRoad,
   onSelectFacility,
@@ -160,13 +168,6 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   const zoomLabelRef = useRef<HTMLSpanElement | null>(null);
   depthRef.current = waterDepthRef?.current ?? waterDepth;
   const [satelliteImage, setSatelliteImage] = useState<HTMLImageElement | null>(null);
-  const [hoverTooltip, setHoverTooltip] = useState<{
-    x: number;
-    y: number;
-    title: string;
-    detail: string;
-    accentClass: string;
-  } | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -1168,6 +1169,37 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           ctx.stroke();
         }
         ctx.restore();
+
+        // Compact badge label on custom / auto-suggested markers so they stand out clearly
+        const isAuto = a.id.startsWith('auto-');
+        const actionLabel =
+          a.type === 'PUMP'
+            ? isAuto
+              ? 'AUTO PUMP'
+              : 'CUSTOM PUMP'
+            : a.type === 'BARRIER'
+            ? isAuto
+              ? 'AUTO BARRIER'
+              : 'CUSTOM BARRIER'
+            : 'BLOCKAGE';
+        ctx.save();
+        ctx.font = 'bold 8.5px monospace';
+        const labelW = ctx.measureText(actionLabel).width + 8;
+        const labelH = 13;
+        const rawLX = px - labelW / 2;
+        const rawLY = a.type === 'PUMP' ? py + 11 : py + 8;
+        const lx = Math.max(clipLeft + 4, Math.min(clipRight - labelW - 4, rawLX));
+        const ly = Math.max(clipTop + 4, Math.min(clipBottom - labelH - 4, rawLY));
+        ctx.fillStyle = 'rgba(8, 12, 16, 0.92)';
+        ctx.fillRect(lx, ly, labelW, labelH);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lx, ly, labelW, labelH);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(actionLabel, lx + labelW / 2, ly + labelH / 2 + 0.5);
+        ctx.restore();
       }
     }
 
@@ -1341,8 +1373,8 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       const info = getCellInfo(g.row, g.col);
       onCellHover?.(info);
 
-      // Compute plain-English floating hover tooltip for symbols & adverse rise cells
-      let nextTooltip: { x: number; y: number; title: string; detail: string; accentClass: string } | null = null;
+      // Stream plain-English hover details to the fixed right-side LIVE MAP INSPECTOR card
+      let nextFeature: MapHoverFeature | null = null;
       const nearbyFacility = dataset.criticalFacilities.find(
         (f) => Math.abs(f.gridCell[0] - g.row) <= 1 && Math.abs(f.gridCell[1] - g.col) <= 1
       );
@@ -1364,26 +1396,20 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
             : exp.overallStatus === 'CAUTION_ACCESS_RESTRICTED'
             ? 'Minor ponding (15–30 cm) on nearby corridors.'
             : 'Surrounding modeled access corridors <15 cm.';
-        nextTooltip = {
-          x,
-          y,
+        nextFeature = {
           title: `Hospital: ${nearbyFacility.name}`,
           detail: `${exp.isBuildingDry ? 'Building dry' : 'Building cell wet'} · ${accessText}`,
           accentClass: 'border-blue-500/80 text-blue-300',
         };
       } else if (nearbyInlet) {
         const isBlocked = blockedInletIds.includes(nearbyInlet.inletId);
-        nextTooltip = isBlocked
+        nextFeature = isBlocked
           ? {
-              x,
-              y,
               title: `Blocked Drain: ${nearbyInlet.name}`,
               detail: 'Field-reported blockage reducing drainage capacity — causing local surcharge.',
               accentClass: 'border-red-500/80 text-red-300',
             }
           : {
-              x,
-              y,
               title: `Open Drain: ${nearbyInlet.name}`,
               detail: `Nominal stormwater inlet (${nearbyInlet.inletId}) draining runoff.`,
               accentClass: 'border-sky-500/80 text-sky-300',
@@ -1401,9 +1427,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
             : nearbyCustom.type === 'BARRIER'
             ? `Raises terrain crest (+${nearbyCustom.strength ?? 0.5} m) to deflect floodwater.`
             : 'Blocks surface flow & infiltration in this cell.';
-        nextTooltip = {
-          x,
-          y,
+        nextFeature = {
           title: label,
           detail,
           accentClass: nearbyCustom.type === 'PUMP' ? 'border-cyan-500/80 text-cyan-300' : 'border-orange-500/80 text-orange-300',
@@ -1417,33 +1441,29 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
             : nearbyWo.planId === 'plan-gamma'
             ? 'Plan Gamma: Culvert Jetting'
             : 'Plan Custom: Combined Mix';
-        nextTooltip = {
-          x,
-          y,
+        nextFeature = {
           title: `${planTitle} (${nearbyWo.stage})`,
           detail: `Target [${nearbyWo.targetLocation.gridCell[0]}, ${nearbyWo.targetLocation.gridCell[1]}] · ${nearbyWo.targetLocation.name}`,
           accentClass: 'border-emerald-500/80 text-emerald-300',
         };
       } else if (info.isAdversePondingCell && info.adverseDepthDeltaM) {
-        nextTooltip = {
-          x,
-          y,
+        nextFeature = {
           title: `Adverse Rise (+${(info.adverseDepthDeltaM * 100).toFixed(1)} cm)`,
           detail: 'Blocked drain or barrier deflected additional runoff into this cell.',
           accentClass: 'border-amber-500/80 text-amber-300',
         };
       }
-      setHoverTooltip(nextTooltip);
+      onHoverFeature?.(nextFeature);
       return;
     }
     hoverRef.current = null;
-    setHoverTooltip(null);
+    onHoverFeature?.(null);
     drawRef.current?.();
     onCellHover?.(null);
   };
   const handleMouseLeave = () => {
     hoverRef.current = null;
-    setHoverTooltip(null);
+    onHoverFeature?.(null);
     drawRef.current?.();
     onCellHover?.(null);
   };
@@ -1472,19 +1492,6 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         onClick={handleClick}
         className={`w-full h-full block touch-none rounded-lg ${interactiveViewport ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
       />
-      {hoverTooltip && (
-        <div
-          data-testid="map-hover-tooltip"
-          className={`pointer-events-none absolute z-30 bg-onyx-950/95 border rounded shadow-xl px-2.5 py-1.5 text-[11px] max-w-[240px] ${hoverTooltip.accentClass}`}
-          style={{
-            left: Math.min(Math.max(8, hoverTooltip.x + 14), Math.max(8, (containerRef.current?.clientWidth || 500) - 250)),
-            top: Math.min(Math.max(8, hoverTooltip.y + 14), Math.max(8, (containerRef.current?.clientHeight || 500) - 86)),
-          }}
-        >
-          <div className="font-mono font-bold text-[10px] leading-tight">{hoverTooltip.title}</div>
-          <div className="text-[10px] text-storm-200 leading-snug mt-0.5">{hoverTooltip.detail}</div>
-        </div>
-      )}
       {showViewportControls && interactiveViewport && (
         <div className="absolute right-3 top-3 z-30 flex items-center gap-1.5 bg-onyx-950/95 border border-onyx-700 rounded-lg px-2 py-1.5 text-[10px] font-mono shadow-lg backdrop-blur-sm">
           <button 

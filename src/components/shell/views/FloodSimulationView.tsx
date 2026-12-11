@@ -47,7 +47,8 @@ import { StageIntro } from '../../common/StageIntro';
 import { useIncidentWorkspace } from '../../../context/IncidentWorkspaceContext';
 import {
   GeographicSimulationCanvas,
-  CellHoverInfo
+  CellHoverInfo,
+  MapHoverFeature
 } from '../../simulation/GeographicSimulationCanvas';
 import { CanvasLayerDock } from '../../simulation/CanvasLayerDock';
 import { MapLegend } from '../../simulation/MapLegend';
@@ -97,11 +98,15 @@ export const FloodSimulationView: React.FC = () => {
   const [isAutoSuggesting, setIsAutoSuggesting] = useState(false);
   const [advancedSandboxOpen, setAdvancedSandboxOpen] = useState(false);
   const [autoSuggestNotice, setAutoSuggestNotice] = useState<string | null>(null);
+  const [hoveredFeature, setHoveredFeature] = useState<MapHoverFeature | null>(null);
+  const [sandboxPreviewMode, setSandboxPreviewMode] = useState<'with-placements' | 'unmitigated'>('with-placements');
   const customPresetInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleOpenImport = () => {
       (window as any).__deltaOpenCatchmentImport = false;
+      setSandboxPreviewMode('with-placements');
+      setStageMode('disruption-analysis');
       setAdvancedSandboxOpen(true);
       window.setTimeout(() => {
         customPresetInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -212,6 +217,8 @@ export const FloodSimulationView: React.FC = () => {
         addCustomAction(placement);
       }
       
+      setSandboxPreviewMode('with-placements');
+      setStageMode('disruption-analysis');
       setAdvancedSandboxOpen(true);
       if (optimalPlacements.length > 0) {
         const summary = optimalPlacements
@@ -397,7 +404,9 @@ export const FloodSimulationView: React.FC = () => {
   );
   const canvasWaterDepth =
     hasCustomActions && !customPreset && sandboxResult
-      ? sandboxResult.custom.waterDepth
+      ? sandboxPreviewMode === 'with-placements'
+        ? sandboxResult.custom.waterDepth
+        : sandboxResult.baseline.waterDepth
       : stageMode === 'disruption-analysis'
       ? disruptionComparison?.disrupted.waterDepth ?? zeroDepth
       : simStateRef.current.waterDepth;
@@ -428,7 +437,23 @@ export const FloodSimulationView: React.FC = () => {
         <div className="xl:col-span-7 flex flex-col gap-2 bg-onyx-900 border border-onyx-800 rounded p-2.5">
           {/* Playback controls for Step 1 */}
           <div className="bg-onyx-950/70 border border-emerald-800/50 rounded px-2.5 py-1.5 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => { setStageMode('live-playback'); setIsPlaying((p) => !p); }} className={`px-3 py-1 rounded text-xs font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}>{isPlaying ? '⏸ Pause' : '▶ Run Simulation'}</button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPlaying && simStateRef.current.totalTimeSeconds >= activeProfile.durationSeconds) {
+                  const fresh = createHydraulicState(liveHydraulicConfig);
+                  setSimState(fresh);
+                  simStateRef.current = fresh;
+                  liveDepthRef.current = fresh.waterDepth;
+                  syncHud(fresh, true);
+                }
+                setStageMode('live-playback');
+                setIsPlaying((p) => !p);
+              }}
+              className={`px-3 py-1 rounded text-xs font-mono font-bold text-white ${isPlaying ? 'bg-amber-600 hover:bg-amber-500' : 'bg-emerald-700 hover:bg-emerald-600'}`}
+            >
+              {isPlaying ? '⏸ Pause' : '▶ Run Simulation'}
+            </button>
             <div className="flex items-center gap-1" role="group" aria-label="Simulation speed">
               <button type="button" aria-pressed={playbackSpeed === 1} onClick={() => setPlaybackSpeed(1)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 1 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>1×</button>
               <button type="button" aria-pressed={playbackSpeed === 5} onClick={() => setPlaybackSpeed(5)} className={`px-2 py-1 rounded text-xs font-mono font-bold ${playbackSpeed === 5 ? 'bg-cyan-700 text-white' : 'bg-onyx-950 text-storm-300 border border-onyx-700'}`}>5×</button>
@@ -563,6 +588,7 @@ export const FloodSimulationView: React.FC = () => {
               customActions={customActions}
               waterDepthRef={stageMode === 'live-playback' ? liveDepthRef : undefined}
               onCellHover={handleHoverThrottled}
+              onHoverFeature={setHoveredFeature}
               onCellClick={(info) => {
                 setClickedCell(info);
                 setSelectedCell({ row: info.row, col: info.col });
@@ -616,24 +642,57 @@ export const FloodSimulationView: React.FC = () => {
           {canvasLayers.legend !== false && <MapLegend viewMode={effectiveCanvasViewMode} />}
 
           {/* 1-Click Auto-Suggest Strip below Legend */}
-          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] text-storm-200 leading-snug">
-              <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
-              Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
+          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-storm-200 leading-snug">
+                <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
+                Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
+              </div>
+              <button
+                type="button"
+                onClick={handleAutoSuggest}
+                disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
+                  isAutoSuggesting
+                    ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
+                    : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+                }`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+                <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleAutoSuggest}
-              disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
-                isAutoSuggesting
-                  ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
-                  : 'bg-cyan-700 hover:bg-cyan-600 text-white'
-              }`}
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
-              <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
-            </button>
+            {hasCustomActions && !customPreset && sandboxResult && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-onyx-800/80 text-[11px] font-mono">
+                <span className="text-emerald-300 font-bold">
+                  Before → After: {sandboxResult.baseline.currentStorageM3.toLocaleString()} m³ → {sandboxResult.custom.currentStorageM3.toLocaleString()} m³ ({sandboxResult.delta.avoidedVolumeM3 >= 0 ? '−' : '+'}{Math.abs(sandboxResult.delta.avoidedVolumeM3).toLocaleString()} m³ avoided)
+                </span>
+                <div className="inline-flex bg-onyx-900 border border-onyx-700 rounded p-0.5 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setSandboxPreviewMode('unmitigated')}
+                    className={`px-2 py-0.5 rounded transition-colors ${
+                      sandboxPreviewMode === 'unmitigated'
+                        ? 'bg-amber-900/70 text-amber-200 font-bold'
+                        : 'text-storm-300 hover:text-white'
+                    }`}
+                  >
+                    Unmitigated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSandboxPreviewMode('with-placements')}
+                    className={`px-2 py-0.5 rounded transition-colors ${
+                      sandboxPreviewMode === 'with-placements'
+                        ? 'bg-cyan-800 text-white font-bold'
+                        : 'text-storm-300 hover:text-white'
+                    }`}
+                  >
+                    With Placements
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
           {autoSuggestNotice && (
             <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
@@ -937,29 +996,49 @@ export const FloodSimulationView: React.FC = () => {
             </div>
           ) : null}
 
-          {/* 3. Selected Asset Inspector */}
-          {inspectorCell && (inspectorCell.hospitalExposure || inspectorCell.roadCorridor) && (
-            <div className="bg-onyx-900 border border-onyx-800 rounded p-3.5 space-y-2 text-[11px]">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-safety-orange">
-                Contextual Asset Inspector
-              </div>
-              {inspectorCell.hospitalExposure && (
-                <div className="space-y-1">
-                  <div className="font-bold text-white">{inspectorCell.hospitalExposure.facility.name}</div>
-                  <div className="text-storm-300">{inspectorCell.hospitalExposure.summaryText}</div>
-                </div>
-              )}
-              {inspectorCell.roadCorridor && (
-                <div className="space-y-1">
-                  <div className="font-bold text-white">{inspectorCell.roadCorridor.road.name}</div>
-                  <div className="font-mono text-[10px] text-storm-300">
-                    Max Depth: {(inspectorCell.roadCorridor.maxDepthM * 100).toFixed(1)} cm · Screening Tier:{' '}
-                    <span className="font-bold text-amber-300">{inspectorCell.roadCorridor.passability}</span>
-                  </div>
-                </div>
+          {/* 3. Fixed Live Map Inspector (zero map popups, zero vertical sidebar jump) */}
+          <div
+            data-testid="live-map-inspector"
+            className={`bg-onyx-900 border rounded p-3.5 space-y-1.5 text-[11px] min-h-[96px] ${
+              hoveredFeature ? hoveredFeature.accentClass.split(' ')[0] : 'border-onyx-800'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-safety-orange">
+                LIVE MAP INSPECTOR
+              </span>
+              {inspectorCell && (
+                <span className="font-mono text-[10px] text-cyan-300">
+                  [{inspectorCell.row}, {inspectorCell.col}] · Elev {inspectorCell.elevationM.toFixed(1)}m · {(inspectorCell.waterDepthM * 100).toFixed(1)} cm
+                </span>
               )}
             </div>
-          )}
+            {hoveredFeature ? (
+              <div className="space-y-1">
+                <div className={`font-bold text-xs ${hoveredFeature.accentClass.split(' ')[1] || 'text-white'}`}>
+                  {hoveredFeature.title}
+                </div>
+                <div className="text-storm-200 leading-snug">{hoveredFeature.detail}</div>
+              </div>
+            ) : inspectorCell?.hospitalExposure ? (
+              <div className="space-y-1">
+                <div className="font-bold text-white">{inspectorCell.hospitalExposure.facility.name}</div>
+                <div className="text-storm-300">{inspectorCell.hospitalExposure.summaryText}</div>
+              </div>
+            ) : inspectorCell?.roadCorridor ? (
+              <div className="space-y-1">
+                <div className="font-bold text-white">{inspectorCell.roadCorridor.road.name}</div>
+                <div className="font-mono text-[10px] text-storm-300">
+                  Max Depth: {(inspectorCell.roadCorridor.maxDepthM * 100).toFixed(1)} cm · Screening Tier:{' '}
+                  <span className="font-bold text-amber-300">{inspectorCell.roadCorridor.passability}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="text-storm-300 leading-snug pt-0.5">
+                Hover any hospital (H), open/blocked drain, pump (P), barrier, adverse rise cell, or flooded area on the map to inspect live details here.
+              </div>
+            )}
+          </div>
 
           {/* 4. Collapsible Mass Balance & Disclosures Drawer */}
           <div className="bg-onyx-900 border border-onyx-800 rounded">
@@ -1019,32 +1098,17 @@ export const FloodSimulationView: React.FC = () => {
           <div className="px-3.5 pb-3.5 pt-2 border-t border-onyx-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-white">Click-Anywhere Sandbox</span>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleAutoSuggest}
-                  disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-mono font-bold transition-colors disabled:opacity-50 ${
-                    isAutoSuggesting
-                      ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
-                      : 'bg-cyan-700 hover:bg-cyan-600 text-white'
-                  }`}
-                >
-                  <RefreshCw className={`w-3 h-3 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
-                  <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Placement'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={Boolean(customPreset || customPresetError)}
-                  onClick={() => setSandboxEnabled((v) => !v)}
-                  aria-pressed={sandboxEnabled}
-                  className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${
-                    sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
-                  }`}
-                >
-                  {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={Boolean(customPreset || customPresetError)}
+                onClick={() => setSandboxEnabled((v) => !v)}
+                aria-pressed={sandboxEnabled}
+                className={`px-2.5 py-1 rounded text-[10px] font-mono font-bold disabled:opacity-50 ${
+                  sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
+                }`}
+              >
+                {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
+              </button>
             </div>
             <p className="text-[11px] text-storm-300 leading-snug">
               Optional What-If Sandbox — test ad-hoc pumps, barriers, or blockages here without overwriting Step 2&apos;s 3 standard plans. Turn sandbox ON only when you want map clicks to place items.
