@@ -16,7 +16,7 @@ export const DeltaLoadingScreen: React.FC<DeltaLoadingScreenProps> = ({
   <div
     role="status"
     aria-live="polite"
-    className={`relative w-full ${compact ? 'min-h-[280px]' : 'min-h-[520px]'} flex flex-col items-center justify-center overflow-hidden bg-onyx-950 px-6 py-12 text-center select-none`}
+    className={`relative w-full ${compact ? 'min-h-[280px]' : 'min-h-screen'} flex flex-col items-center justify-center overflow-hidden bg-onyx-950 px-6 py-12 text-center select-none`}
   >
     {/* Large, subtly opaque background watermark */}
     <div
@@ -41,7 +41,7 @@ export const DeltaLoadingScreen: React.FC<DeltaLoadingScreenProps> = ({
       <div className="text-3xl sm:text-4xl font-bold tracking-[0.26em] text-white pl-[0.26em]">
         DELTA
       </div>
-      <div className="text-xs sm:text-sm font-mono uppercase tracking-[0.14em] text-storm-200">
+      <div className="text-xs sm:text-sm font-mono uppercase tracking-[0.14em] pl-[0.14em] text-storm-200">
         Decision Engine for Local Terrain &amp; Action
       </div>
 
