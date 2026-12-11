@@ -1013,11 +1013,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           ctx.arc(px, py, 7, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+          ctx.save();
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 9.5px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('P', px, py + 0.5);
+          ctx.restore();
           ctx.strokeStyle = '#67e8f9';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
@@ -1054,8 +1056,12 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.lineWidth = 0.8;
         ctx.strokeRect(tagX, tagY, boxW, boxH);
 
+        ctx.save();
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(tagText, tagX + 3, tagY + 10);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, tagX + boxW / 2, tagY + boxH / 2 + 0.5);
+        ctx.restore();
 
         ctx.restore();
       }

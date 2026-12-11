@@ -706,7 +706,7 @@ export const FloodSimulationView: React.FC = () => {
             {hasCustomActions && !customPreset && (
               <div
                 data-testid="sandbox-active-chip"
-                className="absolute top-2 left-2 z-20 flex items-center gap-2 bg-onyx-950/92 border border-cyan-700/70 rounded px-2.5 py-1 text-[10px] font-mono text-cyan-200"
+                className="absolute top-2 left-2 z-20 flex items-center gap-2 bg-onyx-950/95 border border-cyan-700/70 rounded px-2.5 py-1 text-[10px] font-mono text-cyan-200"
               >
                 <span>What-If Sandbox ({customActions.length})</span>
                 <button
@@ -755,7 +755,7 @@ export const FloodSimulationView: React.FC = () => {
             />
 
             {/* Bottom-Left Floating Cell Telemetry */}
-            <div className="absolute bottom-2 left-2 bg-onyx-950/92 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-mono text-storm-200 pointer-events-none max-w-[68%]">
+            <div className="absolute bottom-2 left-2 bg-onyx-950/95 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-mono text-storm-200 pointer-events-none max-w-[68%]">
               {inspectorCell ? (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   <span className="text-safety-orange font-bold">
