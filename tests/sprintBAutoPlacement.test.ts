@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { computeOptimalSandboxPlacements } from '../src/simulation/customSandbox';
-import type { BostonCatchmentDataset } from '../src/data/catchmentLoader';
+import { computeOptimalSandboxPlacements, executeCustomSandboxAsync } from '../src/simulation/customSandbox';
+import { loadBostonCatchment, type BostonCatchmentDataset } from '../src/data/catchmentLoader';
 import { AUTHORITATIVE_DISRUPTIONS } from '../src/simulation/disruptionEngine';
+import { AUTHORITATIVE_STRESS_PROFILES, createPeakBurstScreeningProfile } from '../src/simulation/interventionEngine';
 
 // Mock Boston dataset for testing
 const mockBostonDataset: BostonCatchmentDataset = {
@@ -191,5 +192,24 @@ describe('Sprint B - Auto Placement Functionality', () => {
     // Should target the road cell with higher water depth that's closer to hospital
     expect(barrierPlacement?.row).toBe(30);
     expect(barrierPlacement?.col).toBe(30);
+  });
+
+  it('Plan Custom evaluated on Step 2 1,800s peak-burst window keeps avoidedVolumeM3 <= baselineStorageM3', async () => {
+    const boston = loadBostonCatchment();
+    const peakProfile = createPeakBurstScreeningProfile(AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr']);
+    const result = await executeCustomSandboxAsync(
+      boston,
+      peakProfile,
+      ['DISRUPTION-01-CULVERT-DEBRIS'],
+      [
+        { id: 'auto-pump-38-14', row: 38, col: 14, type: 'PUMP', strength: 4 },
+        { id: 'auto-barrier-21-16', row: 21, col: 16, type: 'BARRIER', strength: 1 }
+      ],
+      1
+    );
+
+    expect(peakProfile.durationSeconds).toBe(1800);
+    expect(result.delta.avoidedVolumeM3).toBeLessThanOrEqual(result.baseline.currentStorageM3);
+    expect(result.custom.currentStorageM3).toBeGreaterThanOrEqual(0);
   });
 });

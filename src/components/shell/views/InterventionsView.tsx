@@ -36,11 +36,13 @@ import {
   AUTHORITATIVE_STRESS_PROFILES,
   EffectivenessClassification,
   InterventionDefinition,
+  createPeakBurstScreeningProfile,
   type PlanDifferential,
   type ScenarioRunMetrics,
   plainStormHint,
   plainStormLabel
 } from '../../../simulation/interventionEngine';
+import { executeCustomSandboxAsync, type CustomSandboxResult } from '../../../simulation/customSandbox';
 import { StageIntro } from '../../common/StageIntro';
 import { HydraulicPayoffCard } from '../../common/HydraulicPayoffCard';
 import { useIncidentWorkspace, PlanId } from '../../../context/IncidentWorkspaceContext';
@@ -124,8 +126,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     setSelectedFacilityId,
     registerNewDecision,
     refreshGovernanceRecords,
-    customActions,
-    sandboxResult
+    customActions
   } = useIncidentWorkspace();
 
   const [comparisonMode, setComparisonMode] = useState<ComparisonViewMode>('side-by-side');
@@ -143,7 +144,28 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   const [confluenceSpaceKey, setConfluenceSpaceKey] = useState<string>('');
   const [confluencePageUrl, setConfluencePageUrl] = useState<string | null>(null);
 
-  const hasPlanCustom = Boolean(customActions.length > 0 && sandboxResult);
+  const [step2CustomResult, setStep2CustomResult] = useState<CustomSandboxResult | null>(null);
+
+  useEffect(() => {
+    if (customActions.length === 0) {
+      setStep2CustomResult(null);
+      return;
+    }
+    let cancelled = false;
+    const screeningProfile = createPeakBurstScreeningProfile(activeProfile);
+    executeCustomSandboxAsync(dataset, screeningProfile, activeDisruptionIds, customActions, 1)
+      .then((res) => {
+        if (!cancelled) setStep2CustomResult(res);
+      })
+      .catch(() => {
+        if (!cancelled) setStep2CustomResult(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataset, activeProfile, activeDisruptionIds, customActions]);
+
+  const hasPlanCustom = Boolean(customActions.length > 0 && step2CustomResult);
 
   useEffect(() => {
     if (selectedPlanId === 'plan-custom' && !hasPlanCustom) {
@@ -165,51 +187,56 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       }
     : null;
 
+  const customAvoidedVolumeM3 =
+    hasPlanCustom && evaluationResult && step2CustomResult
+      ? Math.min(evaluationResult.baseline.currentStorageM3, step2CustomResult.delta.avoidedVolumeM3)
+      : 0;
+
   const customPlanDiff: PlanDifferential | null =
-    hasPlanCustom && evaluationResult && sandboxResult
+    hasPlanCustom && evaluationResult && step2CustomResult
       ? {
           planId: 'plan-custom',
           name: 'Plan Custom: Commander / Auto-Suggested Mix',
-          avoidedSurfaceVolumeM3: sandboxResult.delta.avoidedVolumeM3,
-          peakDepthReductionM: Math.round(-sandboxResult.delta.peakDepthDeltaM * 1000) / 1000,
+          avoidedSurfaceVolumeM3: customAvoidedVolumeM3,
+          peakDepthReductionM: Math.round(-step2CustomResult.delta.peakDepthDeltaM * 1000) / 1000,
           protectedRoadCount: 0,
           protectedRoadNames: [],
           roadTransitions: { improvedRoadNames: [], worsenedRoadNames: [], netProtectedRoadCount: 0 },
           hospitalImprovements: [],
           improvedHospitalCount: 0,
           spatialDeflection: {
-            adverseCellCount: sandboxResult.delta.adverseCellCount,
-            adverseAreaM2: sandboxResult.delta.adverseCellCount * dataset.metadata.grid.dx * dataset.metadata.grid.dy,
-            maxAdverseDepthIncreaseM: sandboxResult.delta.peakAdverseRiseM,
+            adverseCellCount: step2CustomResult.delta.adverseCellCount,
+            adverseAreaM2: step2CustomResult.delta.adverseCellCount * dataset.metadata.grid.dx * dataset.metadata.grid.dy,
+            maxAdverseDepthIncreaseM: step2CustomResult.delta.peakAdverseRiseM,
             deflectedVolumeM3: 0,
           },
           inletDrainageAccounting: {
             totalCatchmentDrainageM3: evaluationResult.baseline.cumulativeDrainageM3,
             backgroundInletDrainageM3: evaluationResult.baseline.cumulativeDrainageM3,
-            interventionSinkExtractionM3: Math.max(0, sandboxResult.delta.avoidedVolumeM3),
+            interventionSinkExtractionM3: Math.max(0, customAvoidedVolumeM3),
             incrementalDrainageM3: 0,
-            avoidedSurfaceStorageM3: sandboxResult.delta.avoidedVolumeM3,
+            avoidedSurfaceStorageM3: customAvoidedVolumeM3,
           },
           temporalThresholds: evaluationResult.differentials['plan-beta'].temporalThresholds,
           classification:
-            sandboxResult.delta.avoidedVolumeM3 > 0
+            customAvoidedVolumeM3 > 0
               ? 'MEASURABLE_BENEFIT'
-              : sandboxResult.delta.adverseCellCount > 0
+              : step2CustomResult.delta.adverseCellCount > 0
               ? 'ADVERSE_LOCAL_DEFLECTION'
               : 'NEGLIGIBLE_IMPACT',
-          classificationRationale: sandboxResult.summary,
+          classificationRationale: step2CustomResult.summary,
         }
       : null;
 
   const customPlanMetrics: ScenarioRunMetrics | null =
-    hasPlanCustom && evaluationResult && sandboxResult
+    hasPlanCustom && evaluationResult && step2CustomResult
       ? {
           ...evaluationResult.baseline,
           scenarioId: 'plan-custom',
           name: 'Plan Custom: Commander / Auto-Suggested Mix',
-          currentStorageM3: sandboxResult.custom.currentStorageM3,
-          maxWaterDepthM: sandboxResult.custom.maxWaterDepthM,
-          waterDepth: sandboxResult.custom.waterDepth,
+          currentStorageM3: Math.max(0, evaluationResult.baseline.currentStorageM3 - customAvoidedVolumeM3),
+          maxWaterDepthM: step2CustomResult.custom.maxWaterDepthM,
+          waterDepth: step2CustomResult.custom.waterDepth,
         }
       : null;
 
