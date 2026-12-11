@@ -797,11 +797,13 @@ export const OperationalTicketsView: React.FC = () => {
                         tools: ['High-pressure Vactor hydro-jetting truck', 'CCTV pipe camera system', 'Catch-basin grapple attachment', 'Confined-space gas monitor']
                       }
                     };
-                    const planMeta = wo.planId === 'plan-alpha'
-                      ? { leadAgency: 'Boston PWD / OEM', crossAgency: 'BWSC Coordination', reqSpecialty: 'FLOOD_BARRIER' }
+                    const planMeta = wo.planId === 'plan-custom'
+                      ? { leadAgency: 'Boston PWD / BWSC Unified', crossAgency: 'Multi-Agency Dewatering & Barrier', reqSpecialties: ['MOBILE_PUMP', 'FLOOD_BARRIER'] }
+                      : wo.planId === 'plan-alpha'
+                      ? { leadAgency: 'Boston PWD / OEM', crossAgency: 'BWSC Coordination', reqSpecialties: ['FLOOD_BARRIER'] }
                       : wo.planId === 'plan-beta'
-                      ? { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'MOBILE_PUMP' }
-                      : { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialty: 'HYDRO_JETTING' };
+                      ? { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialties: ['MOBILE_PUMP'] }
+                      : { leadAgency: 'BWSC', crossAgency: 'Boston PWD / OEM Coordination', reqSpecialties: ['HYDRO_JETTING'] };
 
                     const onDuty = crewRoster
                       .filter((m) => m.onDuty)
@@ -810,11 +812,11 @@ export const OperationalTicketsView: React.FC = () => {
                         return { ...m, displayName: user?.displayName || m.displayName || m.accountId, openTicketCount: user?.openTicketCount || 0 };
                       });
 
-                    const specDef = SPECIALTY_CATALOG[planMeta.reqSpecialty];
                     const primaryMatches = onDuty
-                      .filter((m) => m.specialty === planMeta.reqSpecialty)
+                      .filter((m) => planMeta.reqSpecialties.includes(m.specialty || ''))
                       .sort((a, b) => a.openTicketCount - b.openTicketCount);
                     const pickedPrimary = primaryMatches[0] || null;
+                    const specDef = SPECIALTY_CATALOG[pickedPrimary?.specialty || planMeta.reqSpecialties[0]];
 
                     const crossKeyword = planMeta.crossAgency.split(/\s+/)[0];
                     const crossMatches = onDuty
@@ -1372,7 +1374,9 @@ export const OperationalTicketsView: React.FC = () => {
                 {real.length === 0 && (
                   <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
                 )}
-                {real.map((wo) => renderWorkOrderCard(wo))}
+                {[...real]
+                  .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))
+                  .map((wo) => renderWorkOrderCard(wo))}
                 {demo.length > 0 && !hasRealWorkOrders && (
                   <Accordion title={`Example Templates (${demo.length})`} testId="example-templates">
                     <div className="space-y-4 pt-2">{demo.map((wo) => renderWorkOrderCard(wo))}</div>
