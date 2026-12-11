@@ -954,8 +954,8 @@ export const OperationalTicketsView: React.FC = () => {
                             type="text"
                             value={linkInputMap[wo.workOrderId] || ''}
                             onChange={(e) => setLinkInputMap({ ...linkInputMap, [wo.workOrderId]: e.target.value })}
-                            placeholder="Jira Issue Key (e.g. PLAT-1234)"
-                            className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-48 font-mono"
+                            placeholder="Jira key (e.g. PLAT-1234)"
+                            className="bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1 text-xs text-storm-100 placeholder-storm-600 focus:outline-none focus:border-cyan-500 w-56 font-mono"
                           />
                           <button
                             onClick={() => handleBindJiraIssue(wo)}

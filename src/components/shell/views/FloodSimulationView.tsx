@@ -325,6 +325,8 @@ export const FloodSimulationView: React.FC = () => {
 
   const handleResetPlayback = () => {
     setIsPlaying(false);
+    setClickedCell(null);
+    setHoveredCell(null);
     const fresh = createHydraulicState(liveHydraulicConfig);
     setSimState(fresh); simStateRef.current = fresh; liveDepthRef.current = fresh.waterDepth; syncHud(fresh, true);
   };
@@ -490,44 +492,48 @@ export const FloodSimulationView: React.FC = () => {
             )}
           </div>
 
+          {/* Non-overlapping Placement Mode & Sandbox Status Bar above map */}
+          {(sandboxEnabled && !customPreset && !customPresetError) || (hasCustomActions && !customPreset) ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {hasCustomActions && !customPreset && (
+                <div
+                  data-testid="sandbox-active-chip"
+                  className="inline-flex items-center gap-2 bg-onyx-950 border border-cyan-700/70 rounded px-2.5 py-1 text-[10px] font-mono text-cyan-200"
+                >
+                  <span>What-If Sandbox ({customActions.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearCustomActions();
+                      setAutoSuggestNotice(null);
+                    }}
+                    className="text-amber-300 hover:text-white font-bold underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+              {sandboxEnabled && !customPreset && !customPresetError && (
+                <div
+                  data-testid="placement-mode-banner"
+                  className="inline-flex items-center gap-2.5 bg-cyan-950 border border-cyan-400 rounded-full px-3 py-1 text-[11px] font-mono text-white shadow-sm"
+                >
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                  <span>PLACEMENT MODE ON · Click map to place {sandboxTool}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSandboxEnabled(false)}
+                    className="px-2 py-0.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[10px]"
+                  >
+                    Done Placing
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
           {/* Aspect-Matched Square Geospatial Canvas (no wide black side gutters) */}
           <div className="relative w-full aspect-square max-h-[600px] mx-auto bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
-            {sandboxEnabled && !customPreset && !customPresetError && (
-              <div
-                data-testid="placement-mode-banner"
-                className="absolute top-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2.5 bg-cyan-950/95 border border-cyan-400 rounded-full px-3.5 py-1 text-[11px] font-mono text-white shadow-lg"
-              >
-                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                <span>PLACEMENT MODE ON · Click map to place {sandboxTool}</span>
-                <button
-                  type="button"
-                  onClick={() => setSandboxEnabled(false)}
-                  className="px-2 py-0.5 rounded-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[10px]"
-                >
-                  Done Placing
-                </button>
-              </div>
-            )}
-
-            {hasCustomActions && !customPreset && (
-              <div
-                data-testid="sandbox-active-chip"
-                className="absolute top-2 left-2 z-20 flex items-center gap-2 bg-onyx-950/95 border border-cyan-700/70 rounded px-2.5 py-1 text-[10px] font-mono text-cyan-200"
-              >
-                <span>What-If Sandbox ({customActions.length})</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearCustomActions();
-                    setAutoSuggestNotice(null);
-                  }}
-                  className="text-amber-300 hover:text-white font-bold underline"
-                >
-                  Clear
-                </button>
-              </div>
-            )}
-
             {stageMode === 'disruption-analysis' && isComputingDisruption && (
               <div className="absolute inset-0 z-20 bg-onyx-950/75 flex items-center justify-center">
                 <div className="bg-onyx-900 border border-onyx-700 rounded px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-cyan-300">
@@ -559,47 +565,47 @@ export const FloodSimulationView: React.FC = () => {
               onSelectFacility={(fac) => setSelectedFacilityId(fac ? fac.facilityId : null)}
               onSelectRoad={(road) => setSelectedRoadId(road ? road.roadId : null)}
             />
+          </div>
 
-            {/* Bottom-Left Floating Cell Telemetry */}
-            <div className="absolute bottom-2 left-2 bg-onyx-950/95 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-mono text-storm-200 pointer-events-none max-w-[68%]">
-              {inspectorCell ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <span className="text-safety-orange font-bold">
-                    [{inspectorCell.row}, {inspectorCell.col}]
-                  </span>
-                  <span>Elev: {inspectorCell.elevationM.toFixed(2)}m</span>
-                  <span className="text-cyan-300 font-semibold">
-                    Depth: {(inspectorCell.waterDepthM * 100).toFixed(1)} cm
-                  </span>
-                  {stageMode === 'disruption-analysis' && inspectorCell.deltaWaterDepthM !== undefined && (
-                    <span
-                      className={
-                        inspectorCell.deltaWaterDepthM < -0.005
-                          ? 'text-amber-300 font-bold'
-                          : inspectorCell.deltaWaterDepthM > 0.005
-                          ? 'text-emerald-300 font-bold'
-                          : 'text-storm-300'
-                      }
-                    >
-                      {inspectorCell.deltaWaterDepthM < -0.005
-                        ? `Disruption Rise: +${(Math.abs(inspectorCell.deltaWaterDepthM) * 100).toFixed(1)} cm`
-                        : inspectorCell.deltaWaterDepthM > 0.005
-                        ? `Drawdown: -${(inspectorCell.deltaWaterDepthM * 100).toFixed(1)} cm`
-                        : 'Δ 0.0 cm'}
-                    </span>
-                  )}
-                  {inspectorCell.roadName && <span className="text-white">{inspectorCell.roadName}</span>}
-                  {inspectorCell.facility && <span className="text-cyan-200">{inspectorCell.facility.name}</span>}
-                  {inspectorCell.drainageInlet && (
-                    <span className="text-safety-orange">{inspectorCell.drainageInlet.inletId}</span>
-                  )}
-                </div>
-              ) : (
-                <span className="text-storm-300">
-                  Inspect any grid cell, drainage inlet, road corridor, or medical campus on the map.
+          {/* Dedicated Cell Telemetry Bar below Map (never overlaps zoom hint) */}
+          <div className="bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 text-[10px] font-mono text-storm-200">
+            {inspectorCell ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <span className="text-safety-orange font-bold">
+                  [{inspectorCell.row}, {inspectorCell.col}]
                 </span>
-              )}
-            </div>
+                <span>Elev: {inspectorCell.elevationM.toFixed(2)}m</span>
+                <span className="text-cyan-300 font-semibold">
+                  Depth: {(inspectorCell.waterDepthM * 100).toFixed(1)} cm
+                </span>
+                {stageMode === 'disruption-analysis' && inspectorCell.deltaWaterDepthM !== undefined && (
+                  <span
+                    className={
+                      inspectorCell.deltaWaterDepthM < -0.005
+                        ? 'text-amber-300 font-bold'
+                        : inspectorCell.deltaWaterDepthM > 0.005
+                        ? 'text-emerald-300 font-bold'
+                        : 'text-storm-300'
+                    }
+                  >
+                    {inspectorCell.deltaWaterDepthM < -0.005
+                      ? `Disruption Rise: +${(Math.abs(inspectorCell.deltaWaterDepthM) * 100).toFixed(1)} cm`
+                      : inspectorCell.deltaWaterDepthM > 0.005
+                      ? `Drawdown: -${(inspectorCell.deltaWaterDepthM * 100).toFixed(1)} cm`
+                      : 'Δ 0.0 cm'}
+                  </span>
+                )}
+                {inspectorCell.roadName && <span className="text-white">{inspectorCell.roadName}</span>}
+                {inspectorCell.facility && <span className="text-cyan-200">{inspectorCell.facility.name}</span>}
+                {inspectorCell.drainageInlet && (
+                  <span className="text-safety-orange">{inspectorCell.drainageInlet.inletId}</span>
+                )}
+              </div>
+            ) : (
+              <span className="text-storm-300">
+                Inspect any grid cell, drainage inlet, road corridor, or medical campus on the map.
+              </span>
+            )}
           </div>
           {canvasLayers.legend !== false && <MapLegend viewMode={effectiveCanvasViewMode} />}
 
@@ -775,10 +781,10 @@ export const FloodSimulationView: React.FC = () => {
                 <div className="pt-2 border-t border-onyx-800 space-y-2">
                   <div
                     data-testid="step2-baseline-badge"
-                    className="flex items-center justify-between gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-200"
+                    className="flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-storm-200"
                   >
                     <span className="text-storm-400">Step 2 Baseline:</span>
-                    <span className="text-cyan-300 font-semibold truncate">
+                    <span className="text-cyan-300 font-semibold">
                       {plainStormLabel(activeProfile)} · {activeDisruptionIds.length} blocked drain{activeDisruptionIds.length === 1 ? '' : 's'}
                     </span>
                   </div>

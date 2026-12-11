@@ -422,7 +422,13 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
   return (
     <div className="flex flex-col gap-3 h-full">
-      <StageIntro subtitle="Compare all three fixes under a 30-min peak-storm screening window (1,800 s), using the selected profile’s peak intensity—not its full-duration event." />
+      <StageIntro
+        subtitle={
+          hasPlanCustom
+            ? 'Compare Plans Alpha, Beta, Gamma, and your Plan Custom mix under a 30-min peak-storm screening window (1,800 s).'
+            : 'Compare all three fixes under a 30-min peak-storm screening window (1,800 s), using the selected profile’s peak intensity—not its full-duration event.'
+        }
+      />
       {/* Compact Top Scenario & Plan Selection Strip */}
       <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">

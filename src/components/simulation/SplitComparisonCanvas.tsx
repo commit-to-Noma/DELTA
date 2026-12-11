@@ -219,16 +219,16 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
 
       {/* Viewport Area */}
       {comparisonMode === 'side-by-side' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 flex-1 min-h-[430px]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {/* Left: Baseline */}
-          <div className="relative bg-onyx-950 rounded border border-onyx-800 overflow-hidden flex flex-col min-h-[380px]">
-            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex items-center justify-between text-[10px] font-mono">
+          <div className="relative bg-onyx-950 rounded border border-onyx-800 overflow-hidden flex flex-col">
+            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
               <span className="font-bold text-storm-200 uppercase tracking-wider">
                 {baselineLabel}
               </span>
               <span className="text-storm-300">IDENTICAL STORM &amp; DISRUPTIONS</span>
             </div>
-            <div className="flex-1 relative min-h-[340px]">
+            <div className="relative w-full aspect-square max-h-[420px] mx-auto">
               <GeographicSimulationCanvas
                 showViewportControls={false} interactiveViewport={false}
                 dataset={dataset}
@@ -247,14 +247,14 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           </div>
 
           {/* Right: Selected Plan */}
-          <div className="relative bg-onyx-950 rounded border border-cyan-900/60 overflow-hidden flex flex-col min-h-[380px]">
-            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex items-center justify-between text-[10px] font-mono">
+          <div className="relative bg-onyx-950 rounded border border-cyan-900/60 overflow-hidden flex flex-col">
+            <div className="px-2.5 py-1 bg-onyx-900/90 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
               <span className="font-bold text-cyan-300 uppercase tracking-wider">
                 {planShortLabel}
               </span>
               <span className="text-amber-300">Adverse Rise Hatched</span>
             </div>
-            <div className="flex-1 relative min-h-[340px]">
+            <div className="relative w-full aspect-square max-h-[420px] mx-auto">
               <GeographicSimulationCanvas
                 showViewportControls={false} interactiveViewport={false}
                 dataset={dataset}
@@ -353,10 +353,10 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             </div>
 
             {/* Corner Labels */}
-            <div className="absolute top-2 left-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
-              LEFT: {baselineLabel}
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
+              LEFT: Baseline
             </div>
-            <div className="absolute top-2 right-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
+            <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
               RIGHT: {planShortLabel}
             </div>
           </div>
@@ -482,10 +482,10 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             </div>
 
             {/* Corner Labels */}
-            <div className="absolute top-2 left-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
-              LEFT: {baselineLabel}
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-onyx-700 text-[10px] font-mono text-storm-200 pointer-events-none z-10">
+              LEFT: Baseline
             </div>
-            <div className="absolute top-2 right-2 max-w-[46%] truncate px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
+            <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-onyx-950/90 border border-cyan-700/70 text-[10px] font-mono text-cyan-200 pointer-events-none z-10">
               RIGHT: {planShortLabel}
             </div>
           </div>
