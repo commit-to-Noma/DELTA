@@ -985,6 +985,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     const adfText = JSON.stringify(adf);
     expect(adfText).toContain('High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)');
     expect(adfText).toContain('Heavy-Duty Winch & Rigging Assembly');
+    expect(adfText).toContain('ICS Task Force Dispatch Split & FEMA-Typed Equipment');
     expect(adfText).not.toContain('1x High-Capacity Diesel Pump (12.5 m³/s)');
     expect(adfText).not.toContain('500x Heavy-Duty Sandbag Units');
     expect(adfText).not.toContain('No on-duty specialists configured in Crew Roster');
@@ -1084,11 +1085,30 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(sub1.assignee.accountId).toBe('user-a');
     expect(sub2.assignee.accountId).toBe('user-b');
 
-    // Native ADF panel + tables
+    // Native ADF panel + tables + ICS Task Force sizing
     expect(parent.description.content.some((n: any) => n.type === 'panel')).toBe(true);
     expect(parent.description.content.filter((n: any) => n.type === 'table')).toHaveLength(2);
     expect(sub1.description.content.some((n: any) => n.type === 'panel')).toBe(true);
     expect(sub1.description.content.some((n: any) => n.type === 'table')).toBe(true);
+    const parentText = JSON.stringify(parent.description);
+    const sub1Text = JSON.stringify(sub1.description);
+    expect(parentText).toContain('Total Mobilized: 12 responders across 2 ICS Task Forces');
+    expect(parentText).toContain('FEMA NIMS Type 1-2 Trailer-Mounted Diesel Dewatering Pumps');
+    expect(sub1Text).toContain('6 personnel');
+    expect(sub1Text).toContain('Mobile Dewatering Pump Task Force');
+
+    // Verify 3-Task-Force plan-custom routing reports 20 total personnel
+    const { resolveNativeJiraRoutingForPlan } = await import('../src/resolvers/crewRoster.js');
+    const customRouting = resolveNativeJiraRoutingForPlan('plan-custom', 'PLAT', {
+      components: [
+        { id: '1', name: 'Mobile Pump Crew', lead: { accountId: 'u1', displayName: 'Nomathemba Ncube' } },
+        { id: '2', name: 'Flood Barrier Crew', lead: { accountId: 'u2', displayName: 'Mitch Davis' } },
+        { id: '3', name: 'Culvert Jetting Crew', lead: { accountId: 'u3', displayName: 'Alana Grant' } }
+      ]
+    });
+    expect(customRouting.taskForceCount).toBe(3);
+    expect(customRouting.totalPersonnel).toBe(20);
+    expect(customRouting.recommendedCrew.map((c: any) => c.crewSize)).toEqual([6, 7, 7]);
 
     // Confluence remotelink attached
     expect(postedRemoteLinks).toHaveLength(1);

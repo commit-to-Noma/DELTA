@@ -371,7 +371,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Governed Decision Records &amp; Native Jira Dispatch
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Once an Incident Commander approves a plan (or records an explicit Commander Override), DELTA writes an append-only Forge KVS record with SHA-256 integrity, dispatches native Jira work orders with Highest priority, today&apos;s due date, native Jira Components, ADF tables, and multi-role Subtasks with split equipment, links the Confluence audit playbook, surfaces context in the embedded Jira Issue Panel, and enforces Jira&apos;s Done workflow gate.
+                    Once an Incident Commander approves a plan (or records an explicit Commander Override), DELTA writes an append-only Forge KVS record with SHA-256 integrity, dispatches native Jira work orders with Highest priority, today&apos;s due date, native Jira Components, ADF tables, and multi-role ICS Task Force Subtasks (18–20+ total responders under Component Leads) with FEMA-typed equipment, links the Confluence audit playbook, surfaces context in the embedded Jira Issue Panel, and enforces Jira&apos;s Done workflow gate.
                   </p>
                   <div className="flex items-center gap-2 font-mono text-xs text-emerald-400">
                     <CheckCircle2 className="w-4 h-4" />

@@ -586,128 +586,77 @@ export async function getProjectComponents(projectKey, authContext = null, custo
 
 export function getRoleSplitForPlan(planId) {
   const id = String(planId || '').toLowerCase();
+  const mobilePumpTaskForce = {
+    specialty: 'MOBILE_PUMP',
+    specialtyName: 'Mobile Pump Crew',
+    icsUnitName: 'Mobile Dewatering Pump Task Force (BWSC EFS / Water Sector)',
+    agency: 'BWSC EFS / Water Sector',
+    crewSize: 6,
+    personnelBreakdown: '1 Task Force Leader + 2 NIMS Water Sector Utility Specialists + 2 Heavy Pump Operators + 1 Fuel/Safety Tech',
+    componentKeywords: ['mobile pump', 'pump', 'dewatering'],
+    roleBrief: 'Stage and operate FEMA NIMS Type 1-2 trailer-mounted diesel dewatering pumps at target sump',
+    tools: [
+      'FEMA NIMS Type 1-2 Trailer-Mounted Diesel Dewatering Pumps (3,000-4,200 GPM, 8"-10" suction)',
+      'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers',
+      'Bypass Manifolds, Fuel Transfer Drum & Spill Booms'
+    ]
+  };
+  const floodBarrierTaskForce = {
+    specialty: 'FLOOD_BARRIER',
+    specialtyName: 'Flood Barrier Crew',
+    icsUnitName: 'Deployable Flood Barrier Task Force (Boston PWD + BPD Traffic Liaison)',
+    agency: 'Boston PWD + BPD Liaison',
+    crewSize: 7,
+    personnelBreakdown: '1 Task Force Leader (PWD Supervisor) + 5 PWD Barrier Riggers/Laborers + 1 BPD Traffic/Corridor Liaison',
+    componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
+    roleBrief: 'Deploy modular aluminum barriers and water-filled bladders along hospital ingress and coordinate BPD road closures',
+    tools: [
+      'Modular Aluminum Post-and-Plate Barriers & Water-Filled PVC Bladders',
+      'Flatbed Truck + Sandbag/Plastic-Sheeting Seal Kit (~10 bags/doorway)',
+      'BPD Road-Closure Signage & Hospital Access Clearance Kit'
+    ]
+  };
+  const culvertJettingTaskForce = {
+    specialty: 'HYDRO_JETTING',
+    specialtyName: 'Culvert Jetting Crew',
+    icsUnitName: 'Culvert & Storm-Drain Clearing Task Force (BWSC Operations)',
+    agency: 'BWSC Operations',
+    crewSize: 7,
+    personnelBreakdown: '1 Task Force Leader (BWSC Field Supervisor) + 2-person Vactor Crew + 2-person Hydro-Jet Crew + 2 Backhoe/Dump Truck Operators',
+    componentKeywords: ['culvert', 'jetting', 'drainage', 'hydro'],
+    roleBrief: 'Clear choked culvert intake using BWSC Vactor vacuum truck, high-pressure hydro-jetting, and backhoe/dump support',
+    tools: [
+      'BWSC Vactor Vacuum Truck',
+      'High-Pressure Hydro-Jetting / Flusher Truck',
+      'Backhoe, Dump Truck, Grate Hooks & Shovels'
+    ]
+  };
+  const corridorBpdTaskForce = {
+    specialty: 'SITE_SAFETY',
+    specialtyName: 'Emergency Corridor & BPD Traffic Control',
+    icsUnitName: 'Emergency Corridor & BPD Traffic Control Unit (Boston PWD / BPD Operations)',
+    agency: 'Boston PWD / BPD Operations',
+    crewSize: 6,
+    personnelBreakdown: '1 Task Force Leader + 3 PWD Traffic/Corridor Crew + 2 BPD Operations Traffic Officers',
+    componentKeywords: ['safety', 'traffic', 'ems', 'bpd', 'flood barrier', 'mobile pump', 'culvert'],
+    roleBrief: 'Coordinate BPD road closures, hose crossovers, and emergency vehicle hospital corridor access',
+    tools: [
+      'BPD Road-Closure Barricades & Detour Signage',
+      'Traffic Hose Ramps & Cable Crossovers',
+      'Hospital Ambulance Corridor Clearance & Depth Gauge Kit'
+    ]
+  };
+
   if (id.includes('gamma') || id.includes('jetting') || id.includes('culvert')) {
-    return [
-      {
-        specialty: 'HYDRO_JETTING',
-        specialtyName: 'Culvert Jetting Operators',
-        agency: 'BWSC',
-        componentKeywords: ['culvert', 'jetting', 'drainage', 'hydro'],
-        roleBrief: 'Clear blocked culvert intake using high-pressure Vactor hydro-jetting and winch rigging',
-        tools: [
-          'High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)',
-          'Heavy-Duty Winch & Rigging Assembly',
-          'Debris Vacuum & Containment Bin'
-        ]
-      },
-      {
-        specialty: 'CONFINED_SAFETY',
-        specialtyName: 'Confined-Space Safety & Bypass',
-        agency: 'Boston PWD / OEM',
-        componentKeywords: ['safety', 'bypass', 'ems', 'flood barrier'],
-        roleBrief: 'Monitor confined-space air quality, stage sump bypass pump, and enforce retrieval safety',
-        tools: [
-          'Multi-Gas Atmospheric Safety Monitors (O2/H2S/CO/LEL)',
-          'Emergency Sump Bypass Pump & Layflat Hose',
-          'Personal Protective Equipment (PPE) & Retrieval Tripod'
-        ]
-      }
-    ];
+    return [culvertJettingTaskForce, corridorBpdTaskForce];
   }
   if (id.includes('alpha') || id.includes('barrier') || id.includes('sandbag')) {
-    return [
-      {
-        specialty: 'FLOOD_BARRIER',
-        specialtyName: 'Flood Barrier Crew',
-        agency: 'Boston PWD / OEM',
-        componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
-        roleBrief: 'Deploy rapid-modular flood barriers and sandbag crest along hospital ingress corridor',
-        tools: [
-          'Rapid-Deployable Modular Flood Barriers',
-          '1,200 Rapid Polypropylene Sandbags (Filled)',
-          '200 m 6-mil Geotextile Seepage Membrane & Anchors'
-        ]
-      },
-      {
-        specialty: 'SITE_SAFETY',
-        specialtyName: 'Site Safety & Traffic Control',
-        agency: 'Boston EMS / OEM',
-        componentKeywords: ['safety', 'traffic', 'ems', 'mobile pump'],
-        roleBrief: 'Maintain ambulance bay detour signage, barricades, and perimeter passability checks',
-        tools: [
-          'Ambulance Corridor Detour Signage',
-          'Road-Closure Barricades & Safety Flares',
-          'Perimeter Ingress Check Kit'
-        ]
-      }
-    ];
+    return [floodBarrierTaskForce, corridorBpdTaskForce];
   }
   if (id.includes('custom')) {
-    return [
-      {
-        specialty: 'MOBILE_PUMP',
-        specialtyName: 'Mobile Pump Operators',
-        agency: 'BWSC',
-        componentKeywords: ['mobile pump', 'pump', 'dewatering'],
-        roleBrief: 'Stage and operate mobile suction pump at deepest ponding depression',
-        tools: [
-          '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
-          '150 m Discharge Lay-Flat Hose & Strainer Basket',
-          'Fuel Transfer Drum & Spill Booms'
-        ]
-      },
-      {
-        specialty: 'FLOOD_BARRIER',
-        specialtyName: 'Flood Barrier Crew',
-        agency: 'Boston PWD / OEM',
-        componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
-        roleBrief: 'Erect targeted flood barrier perimeter to deflect sheet flow away from hospital access',
-        tools: [
-          'Rapid-Deployable Modular Flood Barriers',
-          '500× Sandbag Pallet & Geotextile Anchors'
-        ]
-      },
-      {
-        specialty: 'SITE_SAFETY',
-        specialtyName: 'Site Safety & Traffic Control',
-        agency: 'Boston EMS / OEM',
-        componentKeywords: ['safety', 'traffic', 'ems', 'culvert', 'jetting'],
-        roleBrief: 'Manage hose crossovers, emergency corridor barricades, and downstream ponding watch',
-        tools: [
-          'Traffic Hose Ramps & Cable Crossovers',
-          'Perimeter Barricades & High-Visibility Signage',
-          'Ingress Clearance Verification Kit'
-        ]
-      }
-    ];
+    return [mobilePumpTaskForce, floodBarrierTaskForce, culvertJettingTaskForce];
   }
-  return [
-    {
-      specialty: 'MOBILE_PUMP',
-      specialtyName: 'Mobile Pump Operators',
-      agency: 'BWSC',
-      componentKeywords: ['mobile pump', 'pump', 'dewatering'],
-      roleBrief: 'Stage and operate 2.0 m³/s trailer-mounted diesel suction pump at retention channel',
-      tools: [
-        '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
-        '150 m Discharge Lay-Flat Hose',
-        'Suction Strainer Basket',
-        'Fuel Transfer Drum & Spill Booms'
-      ]
-    },
-    {
-      specialty: 'SITE_SAFETY',
-      specialtyName: 'Site Safety & Traffic Control',
-      agency: 'Boston PWD / OEM',
-      componentKeywords: ['safety', 'traffic', 'ems', 'flood barrier', 'culvert'],
-      roleBrief: 'Deploy traffic hose ramps, perimeter barricades, and monitor ambulance ingress',
-      tools: [
-        'Traffic Hose Ramps & Cable Crossovers',
-        'Perimeter Barricades & High-Visibility Signage',
-        'Ingress Clearance Verification Kit'
-      ]
-    }
-  ];
+  return [mobilePumpTaskForce, corridorBpdTaskForce];
 }
 
 export function resolveNativeJiraRoutingForPlan(
@@ -788,6 +737,9 @@ export function resolveNativeJiraRoutingForPlan(
       recommendedCrew.push({
         specialty: role.specialty,
         specialtyName: role.specialtyName,
+        icsUnitName: role.icsUnitName,
+        crewSize: role.crewSize,
+        personnelBreakdown: role.personnelBreakdown,
         agency: role.agency,
         componentId,
         componentName,
@@ -798,6 +750,10 @@ export function resolveNativeJiraRoutingForPlan(
       });
     }
   }
+
+  const totalPersonnel = recommendedCrew.reduce((sum, m) => sum + (Number(m.crewSize) || 1), 0)
+    || roleSplit.reduce((sum, r) => sum + (Number(r.crewSize) || 1), 0);
+  const taskForceCount = recommendedCrew.length || roleSplit.length;
 
   const routingSource = hasComponentLead
     ? 'JIRA_COMPONENT_LEAD'
@@ -813,6 +769,8 @@ export function resolveNativeJiraRoutingForPlan(
     matchedComponents,
     equipmentChecklist,
     recommendedCrew,
+    totalPersonnel,
+    taskForceCount,
     shortageWarnings: []
   };
 }

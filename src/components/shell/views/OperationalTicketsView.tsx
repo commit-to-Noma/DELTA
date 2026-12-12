@@ -297,63 +297,41 @@ export const OperationalTicketsView: React.FC = () => {
             const linkedUrl = dispatchedLinks[wo.workOrderId]?.issueUrl || (linkedKey ? `${window.location.origin}/browse/${linkedKey}` : undefined);
             const showManualLink = !!showManualLinkIds[wo.workOrderId];
 
+            const mobilePumpUnit = {
+              role: 'Mobile Dewatering Pump Task Force (BWSC EFS / Water Sector)',
+              crewSize: 6,
+              keywords: ['mobile pump', 'pump', 'dewatering'],
+              tools: ['FEMA NIMS Type 1-2 Trailer-Mounted Diesel Dewatering Pumps (3,000-4,200 GPM, 8"-10" suction)', 'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers', 'Bypass Manifolds, Fuel Transfer Drum & Spill Booms']
+            };
+            const floodBarrierUnit = {
+              role: 'Deployable Flood Barrier Task Force (Boston PWD + BPD Liaison)',
+              crewSize: 7,
+              keywords: ['flood barrier', 'barrier', 'sandbag'],
+              tools: ['Modular Aluminum Post-and-Plate Barriers & Water-Filled PVC Bladders', 'Flatbed Truck + Sandbag/Plastic-Sheeting Seal Kit (~10 bags/doorway)', 'BPD Road-Closure Signage & Hospital Access Clearance Kit']
+            };
+            const culvertJettingUnit = {
+              role: 'Culvert & Storm-Drain Clearing Task Force (BWSC Operations)',
+              crewSize: 7,
+              keywords: ['culvert', 'jetting', 'drainage', 'hydro'],
+              tools: ['BWSC Vactor Vacuum Truck', 'High-Pressure Hydro-Jetting / Flusher Truck', 'Backhoe, Dump Truck, Grate Hooks & Shovels']
+            };
+            const corridorBpdUnit = {
+              role: 'Emergency Corridor & BPD Traffic Control Unit (Boston PWD / BPD)',
+              crewSize: 6,
+              keywords: ['safety', 'traffic', 'ems', 'bpd', 'flood barrier', 'mobile pump', 'culvert'],
+              tools: ['BPD Road-Closure Barricades & Detour Signage', 'Traffic Hose Ramps & Cable Crossovers', 'Hospital Ambulance Corridor Clearance & Depth Gauge Kit']
+            };
+
             const roleSplit =
               wo.planId === 'plan-gamma'
-                ? [
-                    {
-                      role: 'Culvert Jetting Operators',
-                      keywords: ['culvert', 'jetting', 'drainage', 'hydro'],
-                      tools: ['High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)', 'Heavy-Duty Winch & Rigging Assembly', 'Debris Vacuum & Containment Bin']
-                    },
-                    {
-                      role: 'Confined-Space Safety & Bypass',
-                      keywords: ['safety', 'bypass', 'ems', 'flood barrier'],
-                      tools: ['Multi-Gas Atmospheric Safety Monitors', 'Emergency Sump Bypass Pump & Layflat Hose', 'PPE & Retrieval Tripod']
-                    }
-                  ]
+                ? [culvertJettingUnit, corridorBpdUnit]
                 : wo.planId === 'plan-alpha'
-                ? [
-                    {
-                      role: 'Flood Barrier Crew',
-                      keywords: ['flood barrier', 'barrier', 'sandbag'],
-                      tools: ['Rapid-Deployable Modular Flood Barriers', '1,200 Rapid Sandbags', '200 m Geotextile Seepage Membrane']
-                    },
-                    {
-                      role: 'Site Safety & Traffic Control',
-                      keywords: ['safety', 'traffic', 'ems', 'mobile pump'],
-                      tools: ['Ambulance Corridor Detour Signage', 'Road-Closure Barricades & Safety Flares', 'Perimeter Ingress Check Kit']
-                    }
-                  ]
+                ? [floodBarrierUnit, corridorBpdUnit]
                 : wo.planId === 'plan-custom'
-                ? [
-                    {
-                      role: 'Mobile Pump Operators',
-                      keywords: ['mobile pump', 'pump', 'dewatering'],
-                      tools: ['2.0 m³/s Trailer-Mounted Diesel Suction Pump', '150 m Discharge Lay-Flat Hose & Strainer', 'Fuel Transfer Drum & Spill Booms']
-                    },
-                    {
-                      role: 'Flood Barrier Crew',
-                      keywords: ['flood barrier', 'barrier', 'sandbag'],
-                      tools: ['Rapid-Deployable Modular Flood Barriers', '500× Sandbag Pallet & Geotextile Anchors']
-                    },
-                    {
-                      role: 'Site Safety & Traffic Control',
-                      keywords: ['safety', 'traffic', 'ems', 'culvert', 'jetting'],
-                      tools: ['Traffic Hose Ramps & Cable Crossovers', 'Perimeter Barricades & Signage', 'Ingress Clearance Kit']
-                    }
-                  ]
-                : [
-                    {
-                      role: 'Mobile Pump Operators',
-                      keywords: ['mobile pump', 'pump', 'dewatering'],
-                      tools: ['2.0 m³/s Trailer-Mounted Diesel Suction Pump', '150 m Discharge Lay-Flat Hose', 'Suction Strainer & Fuel Drum']
-                    },
-                    {
-                      role: 'Site Safety & Traffic Control',
-                      keywords: ['safety', 'traffic', 'ems', 'flood barrier', 'culvert'],
-                      tools: ['Traffic Hose Ramps & Cable Crossovers', 'Perimeter Barricades & Signage', 'Ingress Clearance Kit']
-                    }
-                  ];
+                ? [mobilePumpUnit, floodBarrierUnit, culvertJettingUnit]
+                : [mobilePumpUnit, corridorBpdUnit];
+
+            const totalResponders = roleSplit.reduce((sum, r) => sum + r.crewSize, 0);
 
             const sortedUsers = [...assignableUsers]
               .filter((u) => u?.accountId)
@@ -362,7 +340,7 @@ export const OperationalTicketsView: React.FC = () => {
             const resolvedRows = roleSplit.map((r) => {
               const comp = jiraComponents.find((c) => r.keywords.some((kw) => String(c?.name || '').toLowerCase().includes(kw)));
               const lead = comp?.lead?.accountId ? comp.lead : null;
-              let assigneeText = 'Auto-routed via Jira Component / least-loaded member';
+              let assigneeText = 'Auto-routed via Jira Component Lead';
               if (lead && !usedAccs.has(lead.accountId)) {
                 usedAccs.add(lead.accountId);
                 assigneeText = `${comp.name} → @${lead.displayName}`;
@@ -444,10 +422,13 @@ export const OperationalTicketsView: React.FC = () => {
 
                   {/* Compact Jira Dispatch Split Table */}
                   <div className="bg-onyx-950 border border-onyx-800 rounded overflow-hidden" data-testid="jira-native-routing-preview">
-                    <div className="px-3 py-1.5 bg-onyx-900 border-b border-onyx-800 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                    <div className="px-3 py-1.5 bg-onyx-900 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-400">
                       <span className="flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5" />
-                        Jira Dispatch Split ({roleSplit.length} Subtasks · Priority: Highest · Due: Today)
+                        Jira Dispatch Split ({roleSplit.length} Task Forces · Priority: Highest · Due: Today)
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/70 text-emerald-300 font-bold" data-testid="total-mobilized-badge">
+                        Total Mobilized: {totalResponders} responders · {roleSplit.length} Task Forces
                       </span>
                       {routingLoading && <span className="text-storm-300 font-normal">Syncing Jira leads…</span>}
                     </div>
@@ -455,16 +436,18 @@ export const OperationalTicketsView: React.FC = () => {
                       <table className="w-full text-left text-[11px]">
                         <thead>
                           <tr className="border-b border-onyx-800 text-[10px] text-storm-300 uppercase">
-                            <th className="py-1.5 px-3">Role</th>
-                            <th className="py-1.5 px-3">Jira Component / Assignee</th>
-                            <th className="py-1.5 px-3">Role-Specific Tools</th>
+                            <th className="py-1.5 px-3">Component / ICS Task Force</th>
+                            <th className="py-1.5 px-3">Task Force Lead</th>
+                            <th className="py-1.5 px-3">Crew Size</th>
+                            <th className="py-1.5 px-3">Equipment Package</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-onyx-850">
                           {resolvedRows.map((row) => (
                             <tr key={row.role}>
-                              <td className="py-2 px-3 font-bold text-white whitespace-nowrap">{row.role}</td>
+                              <td className="py-2 px-3 font-bold text-white">{row.role}</td>
                               <td className="py-2 px-3 text-emerald-300 whitespace-nowrap">{row.assigneeText}</td>
+                              <td className="py-2 px-3 text-cyan-300 whitespace-nowrap font-bold">{row.crewSize} personnel</td>
                               <td className="py-2 px-3 text-storm-200 font-sans">{row.tools.join(' · ')}</td>
                             </tr>
                           ))}

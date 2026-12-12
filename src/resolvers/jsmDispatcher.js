@@ -108,34 +108,43 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
     [adfCell([{ type: 'text', text: 'Priority & Due Date' }]), adfCell([{ type: 'text', text: `${priority || 'Highest'} · Due ${dueDateStr} (${timingSummary})` }])]
   ];
 
+  const totalPersonnel = crewRecommendation?.totalPersonnel
+    || assignedCrew.reduce((sum, m) => sum + (Number(m.crewSize) || 1), 0);
+  const taskForceCount = crewRecommendation?.taskForceCount || assignedCrew.length;
+
   const crewRows = [
     [
-      adfCell([{ type: 'text', text: 'Role / Component', marks: [{ type: 'strong' }] }], true),
-      adfCell([{ type: 'text', text: 'Assignee', marks: [{ type: 'strong' }] }], true),
-      adfCell([{ type: 'text', text: 'Assigned Equipment', marks: [{ type: 'strong' }] }], true)
+      adfCell([{ type: 'text', text: 'Component / ICS Task Force', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Task Force Lead', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Crew Size & Breakdown', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment', marks: [{ type: 'strong' }] }], true)
     ],
     ...(assignedCrew.length > 0
       ? assignedCrew.map((member) => {
-          const displayName = member.user?.displayName || member.user?.accountId || 'Assigned Specialist';
+          const displayName = member.user?.displayName || member.user?.accountId || 'Task Force Leader';
           const accountId = member.user?.accountId || '';
           const tools = Array.isArray(member.toolsToBring) && member.toolsToBring.length > 0
             ? member.toolsToBring.join(', ')
             : effectiveEquipment.join(', ');
-          const roleLabel = member.componentName
-            ? `${member.specialtyName || member.specialty} (${member.componentName})`
-            : `${member.specialtyName || member.specialty}`;
+          const unitTitle = member.icsUnitName || member.specialtyName || member.specialty;
+          const roleLabel = member.componentName ? `${member.componentName} — ${unitTitle}` : unitTitle;
+          const crewInfo = member.crewSize
+            ? `${member.crewSize} personnel (${member.personnelBreakdown || 'ICS Task Force'})`
+            : 'ICS Task Force';
           const assigneeNodes = accountId
             ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
             : [{ type: 'text', text: displayName }];
           return [
             adfCell([{ type: 'text', text: roleLabel }]),
             adfCell(assigneeNodes),
+            adfCell([{ type: 'text', text: crewInfo }]),
             adfCell([{ type: 'text', text: tools }])
           ];
         })
       : [[
-          adfCell([{ type: 'text', text: plan?.name || 'Field Response Crew' }]),
-          adfCell([{ type: 'text', text: 'Assigned via Jira project routing' }]),
+          adfCell([{ type: 'text', text: plan?.name || 'Municipal ICS Task Force' }]),
+          adfCell([{ type: 'text', text: 'Assigned via Jira Component Lead' }]),
+          adfCell([{ type: 'text', text: '6-7 personnel per Task Force' }]),
           adfCell([{ type: 'text', text: effectiveEquipment.join(', ') }])
         ]])
   ];
@@ -151,8 +160,11 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
           {
             type: 'paragraph',
             content: [
-              { type: 'text', text: 'CRITICAL HYDRAULIC DISPATCH ORDER\n', marks: [{ type: 'strong' }] },
+              { type: 'text', text: 'CRITICAL HYDRAULIC DISPATCH ORDER (FEMA NIMS/ICS)\n', marks: [{ type: 'strong' }] },
               { type: 'text', text: `Plan: ${plan?.name || 'Hydraulic Mitigation Protocol'} · Decision: ${decisionRecord?.decisionId || dispatchOrder.decisionId} · Operation: ${operationId}\n` },
+              ...(totalPersonnel > 0
+                ? [{ type: 'text', text: `Total Mobilized: ${totalPersonnel} responders across ${taskForceCount} ICS Task Forces (FEMA NIMS span-of-control: 1 Jira Assignee = 1 Task Force Leader)\n` }]
+                : []),
               { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Issued: ${issuedAt}` }
             ]
           }
@@ -167,7 +179,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
       {
         type: 'heading',
         attrs: { level: 3 },
-        content: [{ type: 'text', text: 'Crew Dispatch Split & Required Equipment' }]
+        content: [{ type: 'text', text: 'ICS Task Force Dispatch Split & FEMA-Typed Equipment' }]
       },
       adfTable(crewRows)
     ]
@@ -192,7 +204,10 @@ export function buildSpecialistSubtaskAdf({
   const plan = decisionRecord?.chosenPlan;
   const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
   const accountId = member?.user?.accountId || '';
-  const specialtyLabel = member?.specialtyName || member?.specialty || 'Field Specialist';
+  const specialtyLabel = member?.icsUnitName || member?.specialtyName || member?.specialty || 'ICS Task Force';
+  const crewBreakdown = member?.crewSize
+    ? `${member.crewSize} personnel (${member.personnelBreakdown || 'ICS Task Force'})`
+    : '6-7 personnel (ICS Task Force)';
   const tools = Array.isArray(member?.toolsToBring) && member.toolsToBring.length > 0
     ? member.toolsToBring
     : ['Standard field PPE'];
@@ -206,9 +221,10 @@ export function buildSpecialistSubtaskAdf({
 
   const detailRows = [
     [adfCell([{ type: 'text', text: 'Item', marks: [{ type: 'strong' }] }], true), adfCell([{ type: 'text', text: 'Details', marks: [{ type: 'strong' }] }], true)],
-    [adfCell([{ type: 'text', text: 'Assignee & Role' }]), adfCell([...assigneeNodes, { type: 'text', text: ` — ${specialtyLabel}` }])],
-    [adfCell([{ type: 'text', text: 'What You Are Doing' }]), adfCell([{ type: 'text', text: roleBrief }])],
-    [adfCell([{ type: 'text', text: 'Tools to Bring' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
+    [adfCell([{ type: 'text', text: 'Task Force Leader & ICS Unit' }]), adfCell([...assigneeNodes, { type: 'text', text: ` — ${specialtyLabel}` }])],
+    [adfCell([{ type: 'text', text: 'Crew Size & Breakdown' }]), adfCell([{ type: 'text', text: crewBreakdown }])],
+    [adfCell([{ type: 'text', text: 'What Your Task Force Is Doing' }]), adfCell([{ type: 'text', text: roleBrief }])],
+    [adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
     [adfCell([{ type: 'text', text: 'Where to Deploy' }]), adfCell([{ type: 'text', text: `${resolvedLocation.name} · ${resolvedLocation.gridCellFormatted} · ${resolvedLocation.wgs84Formatted} (${resolvedLocation.accessCorridor})` }])],
     [adfCell([{ type: 'text', text: 'When & Priority' }]), adfCell([{ type: 'text', text: `${priority || 'Highest'} · Due ${dueDateStr} · ${timingSummary}` }])]
   ];
@@ -224,7 +240,7 @@ export function buildSpecialistSubtaskAdf({
           {
             type: 'paragraph',
             content: [
-              { type: 'text', text: `SPECIALIST FIELD BRIEFING — ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
+              { type: 'text', text: `ICS TASK FORCE FIELD BRIEFING — ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
               { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId}` }
             ]
           }

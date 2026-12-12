@@ -40,7 +40,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
           </div>
 
           <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
-            Urban flash floods threaten entire districts—overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> pairs a deterministic 2D diffusive-wave terrain solver with Atlassian Rovo and Jira governance: simulate storm runoff across your catchment, compare competing engineering interventions side-by-side, replan live as conditions shift, and turn human-approved decisions into crewed, auditable Jira work orders.
+            Urban flash floods threaten entire districts—overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
           </p>
 
           {/* Primary CTA and Spec Buttons */}
@@ -97,8 +97,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
               <span className="font-mono text-[10px] uppercase">FIELD EXECUTION</span>
               <Ticket className="w-3.5 h-3.5 text-emerald-400" />
             </div>
-            <div className="font-display font-semibold text-lg text-storm-100">Crewed Jira Dispatch</div>
-            <div className="font-mono text-[10px] text-storm-300 mt-0.5">Live Workload • Confluence Audit</div>
+            <div className="font-display font-semibold text-lg text-storm-100">ICS Task Force Dispatch</div>
+            <div className="font-mono text-[10px] text-storm-300 mt-0.5">FEMA NIMS Task Forces in Jira</div>
           </div>
         </div>
       </div>
