@@ -30,7 +30,7 @@ Opening **DELTA Engine** from a Jira project opens the **DELTA Landing Page**. C
 ## 1. Simulate
 
 - **Active Incident Setup:** Choose the **NOAA Atlas 14 50-Year 6-Hour Regional Benchmark** (Boston Logan Station 19-0770, `104.2 mm`) or synthetic exploratory stress profiles, and toggle modeled drain blockages (**Brookline Avenue Culvert**, **Fenway Emerald Necklace Choke Point**, **Longwood Low Basin Sump**). These are scenario inputs for planning comparison, not live weather or field-sensor observations.
-- **2D Diffusive-Wave Hydraulic Solver:** Runs deterministically inside Forge on the preloaded Boston Longwood / Muddy River `64 × 64` grid (`~25.2 m × 34.0 m` cells in `EPSG:26986`). The **Flood Depth** layer and simulated scenario banner reflect the active storm and blockage state.
+- **2D Diffusive-Wave Hydraulic Solver:** Runs deterministically inside Forge on the preloaded Boston Longwood Medical Area / Muddy River `64 × 64` grid (`~25.2 m × 34.0 m` cells in `EPSG:26986`), built from **USGS 3DEP** elevation and **OpenStreetMap** roads, buildings, and hospitals. The **Flood Depth** layer and simulated scenario banner reflect the active storm and blockage state.
 - **Right-Side `LIVE MAP INSPECTOR` & Symbology:** Hover over any cell, hospital, drain, or mitigation marker to stream plain-English telemetry into the fixed right-side `LIVE MAP INSPECTOR` without covering the map. At default zoom (`<= 1.5x`), hospital markers render compact codes (`BCH`, `BWH`, `DFCI`, `BIDMC-W`, `BIDMC-E`) so labels never collide with mitigation badges; full hospital names appear in the inspector on hover.
 - **Auto-Suggest Optimal Placement & Sandbox:** Run **Auto-Suggest Optimal Placement** to place protective mitigations (Mobile Pump and Flood Barrier) on deepest ponding cells, and toggle **Unmitigated** vs **With Placements** to inspect modeled flood reduction. Use the **Click-Anywhere Sandbox** to test custom placements or import custom JSON/GeoJSON catchments (up to `2 MB`).
 - **Save Snapshot:** Persists the project-scoped simulation snapshot—including peak depth, surface storage, active disruptions, and computed `atRiskFacilities`—into Forge KVS for the Jira Issue Panel, proactive trigger, and Rovo.
@@ -41,8 +41,8 @@ Opening **DELTA Engine** from a Jira project opens the **DELTA Landing Page**. C
 
 - **4-Plan Apples-to-Apples Comparison:** Evaluates **Plan Alpha** (Rapid Deployable Flood Barriers at Francis St), **Plan Beta** (High-Capacity Mobile Pump at Muddy River Retention Invert `[17, 25]`), **Plan Gamma** (Culvert Hydro-Jetting at Brookline Ave `[17, 26]`), and **Plan Custom** (your Step 1 Auto-Suggested / Sandbox mix) over the same 30-minute (`1,800 s`) peak-storm screening window.
 - **Aligned Visual Map Modes:** Compare `CURRENT SITUATION (NO ACTION)` against `AFTER [PLAN] (PROJECTED)` using **Side-by-Side**, **Comparison Curtain**, **Swipe Slider**, or **Signed Δh Overlay** (highlighting localized drawdown vs adverse deflection, with a clear note when `Plan Gamma` shows `+0 m³` because Brookline Culvert is not blocked).
-- **Hospital & Road Access Impact + Real-World Units:** Always-visible **Hospital & Road Access Impact** screening table plus adverse-deflection readouts translated into real-world units (hectares, `m²`, and approximate street segments).
-- **Zero-Harm Ranking & Commander Override:** **Plan Ranking Breakdown** explains the Rank #1 zero-harm recommendation alongside trade-offs for higher-removal plans. Selecting a non-#1 plan triggers an explicit **Commander Override** banner inside the **Approve Decision & Record It** modal, requiring documented engineering rationale before recording.
+- **Hospital & Road Access Impact + Real-World Units:** Always-visible **Hospital & Road Access Impact** screening table using the **≥30 cm (12 in)** impassable-corridor emergency/ambulance safety threshold, plus adverse-deflection readouts translated into real-world units (hectares, `m²`, and approximate street segments).
+- **Boston Downstream-Diversion Rule & Commander Override:** Following **Boston Deployable Flood Barrier Guidance**, every barrier or pump plan is checked for offsite/downstream water diversion—ranking zero-harm plans first in **Plan Ranking Breakdown**. Selecting a non-#1 plan triggers an explicit **Commander Override** banner inside the **Approve Decision & Record It** modal, requiring documented engineering rationale before recording.
 - **Audit, Stress Matrix & Export + Confluence:** Switch to the **Audit, Stress Matrix & Export** tab for the multi-scenario stress matrix, SHA-256 scenario integrity verification, Markdown/HTML export, and optional **Confluence** audit playbook publication.
 
 ---
@@ -51,8 +51,12 @@ Opening **DELTA Engine** from a Jira project opens the **DELTA Landing Page**. C
 
 Step 3 delegates field coordination, people, equipment, and lifecycle tracking directly to **Jira**:
 
-- **Compact Launchpad Card:** Displays a single-line Plan + Target Site summary, a compact **Jira Dispatch Split** table, `Priority: Highest · Due: Today` (surfacing dispatched work in Jira Calendar, Timeline, and Your Work), and one primary CTA (**Dispatch to Jira** → **Open PLAT-XXXXX in Jira ↗**), plus a subtle **Link existing issue** toggle.
-- **Multi-Role Subtasks & Native Jira Components:** Creating a Jira dispatch assigns the parent issue using native **Jira Components** (`Mobile Pump Crew`, `Flood Barrier Crew`, `Culvert Jetting Crew`), sets `Priority: Highest` and `Due Date: Today`, formats descriptions with native **ADF Panels and Tables**, attaches the published **Confluence** playbook via Jira `remotelink`, and spawns **2–3 role-specific Jira Subtasks** assigned to distinct `PLAT` teammates with split per-role equipment checklists.
+- **Compact Launchpad Card:** Displays a single-line Plan + Target Site summary, a compact **Jira Dispatch Split** table with total mobilized responder headcount (`18–20+` responders across 3 Task Forces in a severe storm), `Priority: Highest · Due: Today` (surfacing dispatched work in Jira Calendar, Timeline, and Your Work), and one primary CTA (**Dispatch to Jira** → **Open PLAT-XXXXX in Jira ↗**), plus a subtle **Link existing issue** toggle.
+- **FEMA NIMS/ICS Task Forces, Native Components & Multi-Role Subtasks:** Under **FEMA NIMS/ICS** span of control, each Jira Subtask assigns **1 Task Force Leader** (native Jira Component Lead) overseeing a **6–7 person** field unit—never 2 lone workers:
+  - **BWSC EFS / Water Sector** (`Mobile Pump Crew`, 6 personnel): **FEMA NIMS Type 1–2** trailer-mounted diesel dewatering pumps (`3,000–4,200 GPM`, `8"–10"` cam-lock hoses).
+  - **Boston PWD + BPD Traffic Liaison** (`Flood Barrier Crew`, 7 personnel): modular aluminum post-and-plate barriers, water-filled PVC bladders, sandbag seal kits, and BPD road-closure / hospital-corridor clearance.
+  - **BWSC Operations** (`Culvert Jetting Crew`, 7 personnel): Vactor vacuum truck, high-pressure hydro-jetting/flusher truck, backhoe, and dump truck.
+  Creating a dispatch sets `Priority: Highest` and `Due Date: Today`, formats descriptions with native **ADF Panels and Tables**, attaches the published **Confluence** playbook via Jira `remotelink`, and spawns the role-specific Jira Subtasks assigned to distinct `PLAT` teammates.
 
 ---
 
@@ -78,8 +82,8 @@ See [`mcp/SKILL.md`](mcp/SKILL.md) and [`mcp/tools.json`](mcp/tools.json) for ac
 ## Modeling scope and important limitations
 
 - **No live weather or sensor feeds:** Standard runs use the Boston Logan NOAA Atlas 14 benchmark (`Station 19-0770`) and synthetic stress profiles, not live radar, rain gauges, or IoT sensors.
-- **Screening-only outputs:** Modeled depth, road thresholds, and hospital access summaries are planning-level approximations, not real-time passability reports or certified emergency-vehicle routing.
-- **Simplified culvert physics:** The Boston Longwood grid is `64 × 64` (`~25.2 m × 34.0 m` cells in `EPSG:26986`), and the Brookline culvert is modeled as an unrouted point sink with heuristic capacity rather than a field-verified conveyance curve.
+- **Screening-only outputs:** Modeled depth, the **≥30 cm (12 in)** road-access threshold, and hospital access summaries are planning-level approximations, not real-time passability reports or certified emergency-vehicle routing.
+- **Simplified culvert physics:** The Boston Longwood grid (`USGS 3DEP` + `OpenStreetMap` in `EPSG:26986`) is `64 × 64` (`~25.2 m × 34.0 m` cells), and the Brookline culvert is modeled as an unrouted point sink with heuristic capacity rather than a field-verified conveyance curve.
 - **Application-level audit records:** Decision records use project-scoped Forge KVS with SHA-256 scenario integrity hashes and backend metric validation — not a cryptographic ledger.
 
 ---

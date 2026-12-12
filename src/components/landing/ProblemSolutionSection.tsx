@@ -92,13 +92,13 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, Culvert Jetting, and Auto-Suggested Plan Custom against the identical storm.
+                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Uses <strong className="text-storm-100">USGS 3DEP</strong> elevation, <strong className="text-storm-100">OpenStreetMap</strong> assets (<code className="text-xs text-hydro-400">EPSG:26986</code>), and <strong className="text-storm-100">NOAA Atlas 14</strong> 6-hour storms (50-Year = <code className="text-xs text-hydro-400">104.2 mm</code>) in a mass-conserving 2D diffusive-wave solver across Baseline, Barriers, Mobile Pumps, Culvert Jetting, and Plan Custom.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-safety-orange flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Live Replanning &amp; Auto-Placement:</strong> Toggle blocked drains or run deterministic Auto-Suggest Placement and recompute terrain depths immediately.
+                  <strong className="text-storm-100">≥30 cm Corridor &amp; Downstream-Diversion Checks:</strong> Enforces the <strong className="text-storm-100">≥30 cm (12 in)</strong> emergency-vehicle threshold and <strong className="text-storm-100">Boston Deployable Flood Barrier Guidance</strong>—ranking zero-harm plans first and requiring a logged Commander Override for localized water diversion.
                 </div>
               </li>
               <li className="flex items-start gap-3">
@@ -110,7 +110,7 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Governed Jira Dispatch &amp; Workflow Gate:</strong> Human Incident Commander approves, records a SHA-256 verified decision in Forge KVS, dispatches FEMA ICS Task Forces via native Jira Components &amp; multi-role Subtasks with linked Confluence playbooks, and enforces Jira&apos;s Done workflow gate.
+                  <strong className="text-storm-100">FEMA NIMS/ICS Task Force Dispatch &amp; Gate:</strong> Human Commander approves a SHA-256 KVS decision and dispatches <strong className="text-storm-100">18–20+ responders across 3 ICS Task Forces</strong> (1 Component Lead = 1 Task Force Leader) via native Jira Subtasks, Confluence playbooks, and the Jira Done gate.
                 </div>
               </li>
             </ul>

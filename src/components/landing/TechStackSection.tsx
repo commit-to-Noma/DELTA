@@ -36,7 +36,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'ATLASSIAN NATIVE',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-      what: 'Binds SHA-256 verified KVS decisions to Jira work orders, enforces the Done workflow gate, and publishes opt-in Confluence audits.',
+      what: 'Binds SHA-256 KVS decisions and Jira Done workflow gates to FEMA NIMS/ICS Task Forces (1 Component Lead = 6–7 person unit across BWSC, PWD & BPD with FEMA Type 1–2 equipment) and Confluence playbooks.',
       why: 'Turns simulation results into tracked, auditable field execution with SLA accountability.',
     },
     {
@@ -45,7 +45,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'DETERMINISTIC CORE',
       icon: Binary,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
-      what: 'Executes a mass-conserving 2D overland flow solver on 64×64 USGS 3DEP and custom catchment grids.',
+      what: 'Executes a mass-conserving 2D diffusive-wave solver on USGS 3DEP + OpenStreetMap grids (EPSG:26986) under NOAA Atlas 14 storms (104.2 mm), checking ≥30 cm (12 in) corridors and downstream diversion.',
       why: 'Deterministic physics-based computation yields reproducible, mass-balanced comparisons across identical storms.',
     },
     {

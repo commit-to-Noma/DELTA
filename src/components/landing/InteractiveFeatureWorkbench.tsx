@@ -112,7 +112,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     High-Resolution Elevation &amp; Custom Catchment Import
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    DELTA loads the Boston Longwood USGS 3DEP / OSM reference catchment (64×64) or imports custom municipal catchment JSON/GeoJSON grids with terrain elevation, culverts, pumps, and hospital arteries.
+                    DELTA loads the Boston Longwood <strong className="text-storm-100">USGS 3DEP</strong> elevation and <strong className="text-storm-100">OpenStreetMap</strong> road, building, and hospital grid (<code className="text-xs text-hydro-400">64×64</code> in <code className="text-xs text-hydro-400">EPSG:26986</code>) or imports custom municipal catchment JSON/GeoJSON grids.
                   </p>
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
@@ -277,7 +277,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Hospital Sites &amp; Access Screening
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Compare baseline and intervention screening with synchronized Before/After comparison maps, Signed Δh Overlay, and the Hospital &amp; Road Access Impact table. DELTA reports modeled water-depth tiers; these are not verified route conditions or vehicle passability.
+                    Evaluates <strong className="text-storm-100">NOAA Atlas 14</strong> 6-hour storms (<code className="text-xs text-purple-300">104.2 mm</code> 50-Year) against the <strong className="text-storm-100">≥30 cm (12 in)</strong> impassable-corridor safety threshold and <strong className="text-storm-100">Boston Deployable Flood Barrier Guidance</strong> downstream-diversion checks—ranking zero-harm plans first and requiring a logged Commander Override for localized diversion.
                   </p>
                   <div className="p-3 bg-onyx-950 rounded border border-onyx-800 text-xs font-mono text-storm-300">
                     <span className="text-purple-400 font-bold">SCREENING SCOPE:</span> Modeled cell depths only; route access and field conditions require verification.
@@ -371,7 +371,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Governed Decision Records &amp; Native Jira Dispatch
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Once an Incident Commander approves a plan (or records an explicit Commander Override), DELTA writes an append-only Forge KVS record with SHA-256 integrity, dispatches native Jira work orders with Highest priority, today&apos;s due date, native Jira Components, ADF tables, and multi-role ICS Task Force Subtasks (18–20+ total responders under Component Leads) with FEMA-typed equipment, links the Confluence audit playbook, surfaces context in the embedded Jira Issue Panel, and enforces Jira&apos;s Done workflow gate.
+                    Under <strong className="text-storm-100">FEMA NIMS/ICS Task Force</strong> span of control, each native Jira Component Lead is 1 Task Force Leader overseeing a 6–7 person unit (18–20+ responders across 3 Task Forces): <strong className="text-storm-100">BWSC EFS</strong> (FEMA NIMS Type 1–2 3,000–4,200 GPM diesel pumps), <strong className="text-storm-100">Boston PWD + BPD</strong> (modular barriers, PVC bladders, road-closure clearance), and <strong className="text-storm-100">BWSC Operations</strong> (Vactor vacuum, hydro-jetting, backhoe &amp; dump truck), governed by SHA-256 KVS records, Confluence playbooks, and Jira&apos;s Done gate.
                   </p>
                   <div className="flex items-center gap-2 font-mono text-xs text-emerald-400">
                     <CheckCircle2 className="w-4 h-4" />
