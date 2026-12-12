@@ -1,25 +1,23 @@
-# DELTA — Evidence Index (Step 1 Verification, 2026-11-30)
+# DELTA — Evidence Index (Updated 2026-12-12)
 
-One-page proof map for judges, auditors, and future sessions. Commit `31f050f` on `main`.
+One-page proof map for judges, auditors, and release verification. Code baseline prior to this docs sync: commit `e68d15b` on `main`.
 
 | Claim | Evidence | Status |
-|---|---|---|
-| Public repo | `gh repo view commit-to-Noma/DELTA` → `visibility: PUBLIC`; raw README/PRIVACY/manifest all HTTP 200 | ✅ Verified |
-| Category | README: Codegeist 2026, Apps for Specialized Industries | ✅ Verified |
-| Code gates | `npm run lint` clean · `npm test` **269/269 (23 files)** · `npm run build` clean · `forge lint` "No issues found" (forge CLI 16.0.0) | ✅ Verified at HEAD |
-| Manifest platform | `jira:projectPage`, `jira:issuePanel`, `trigger` (avi:jira:created:issue), `jira:workflowValidator`, `rovo:agent` (4 starters), `rovo:skill`, `rovo:mcp` (7 GET `action` tools), Custom UI `dist` | ✅ Verified in `manifest.yml` |
-| Rovo skill | `skills/delta-hydraulic-advisor/SKILL.md`: name=folder, `allowed-tools` = 7 `dependencies.tools`, agent `skills:` attached | ✅ Verified |
-| Production install | `forge install list -e production`: nomathembancube2005 Jira+Confluence v3 Up-to-date; dev: one-atlas v5 Up-to-date | ✅ Verified |
-| Privacy / RoA | `PRIVACY.md` (Forge KVS only, no egress); production "Runs on Atlassian" eligible | ✅ Verified |
-| GitHub About | Description + topics `codegeist-2026`, `atlassian-forge`, `rovo` set via `gh repo edit` | ✅ Done 2026-11-30 |
-| TWG live return | Code: `requestTeamworkGraph` (`api.asUser()`, op `delta_TeamworkGraphSearch`, errors parsed, 25-cap, backoff, honest `TWG_UNAVAILABLE`). `forge logs -e development` returned no lines (retention/no recent invocation), so a live return is **not yet re-proven**. No `read:graph:*` scopes added — spike inconclusive, do not add scopes on speculation | ⚠️ Needs one live Rovo call (prep below) |
-| External MCP call | Endpoint `https://mcp.atlassian.com/forge/7c4b604a-2340-4df7-8c0a-8fd8e44b7a12`; toggle + `scripts/verify-rovo-mcp.mjs` exist; no recorded external-client call yet | ⚠️ Prep below |
-| Gate Block→Pass | Block proven live (HTTP 400, PLAT-33511). Pass after linking approved DEC record not yet recorded | ⚠️ Prep below |
-| Confluence audit page | Generated in space `EO` during Golden Journey; visual format not yet inspected this round | ⚠️ Prep below |
-| YouTube / Devpost / Marketplace | Not yet created/submitted — only remaining Stage One blockers | ❌ Pending (Step 3) |
+| --- | --- | --- |
+| Public repository | `gh repo view commit-to-Noma/DELTA` → `visibility: PUBLIC`; `README.md`, `PRIVACY.md`, and `manifest.yml` on `main` | ✅ Verified |
+| Competition tracks | Primary: **Apps for Specialized Industries** · Bonus track: **Best Agents — Rovo** | ✅ Aligned |
+| Code & test gates | `npm run lint` clean · `npx vitest run --maxWorkers=1` **362/362 tests (35 files)** · `npm run build` clean · `npm run verify:mcp` (8 actions) · `forge lint` `"No issues found."` | ✅ Verified at `e68d15b` |
+| Forge manifest modules | `jira:projectPage`, `jira:issuePanel`, `trigger` (`avi:jira:created:issue`), `jira:workflowValidator`, `rovo:agent` (`DELTA Hydraulic Advisor`, 4 starters), `rovo:skill`, `rovo:mcp` (`DELTA Hydraulic MCP`, 8 `GET` `action` tools), Custom UI `dist` | ✅ Verified in `manifest.yml` |
+| Rovo skill & MCP parity | `skills/delta-hydraulic-advisor/SKILL.md` + `mcp/tools.json` verified via `npm run verify:mcp` (`8` actions: `get-simulation-status`, `evaluate-interventions`, `get-decision-record`, `simulate-what-if`, `list-decision-records`, `query-teamwork-graph`, `query-facility-dependencies`, `query-related-context`) | ✅ Verified |
+| Forge environments | `development`: `delta-decision-engine` **v8.89.0** (`Runs on Atlassian` eligible, deployed on `one-atlas-xttm.atlassian.net` `PLAT`/`EO`) · `production`: pending final promotion | ✅ `development` v8.89.0 live |
+| Privacy & `Runs on Atlassian` | `PRIVACY.md` + zero external solver egress (Forge KVS + Atlassian REST/Graph APIs only); `forge deploy -e development` reports `Runs on Atlassian` eligible | ✅ Verified |
+| Live Jira Components & multi-role Subtasks | Live `PLAT` Components configured (`Mobile Pump Crew` → `Nomathemba Ncube`, `Flood Barrier Crew` → `Mitch Davis`, `Culvert Jetting Crew` → `Alana Grant`); `jsmDispatcher.js` + `crewRoster.js` dispatch `Priority: Highest`, `Due Date: Today`, native ADF Panels/Tables, Confluence `remotelink`, and 2–3 role-specific Subtasks (`TEST-NATIVE-03` passing) | ✅ Verified |
+| Live Workflow Gate (`Done` block) | Verified live on `PLAT-33510` (`HTTP 400` `DELTA Gate Blocked` when unlinked); unit-tested in `tests/workflowValidator.test.ts` and `tests/pass3-storage-and-strict-gate.test.ts` | ✅ Block live-verified |
+| Live Rovo `simulate-what-if` | Live-verified on `DELTA Hydraulic Advisor` in `PLAT`: computes real drainage (`> 0 m³`), reports 10-minute screening burst disclosure, never fabricates hospital/vehicle clearance; `FloodSimulationView.tsx` now propagates `atRiskFacilities` into `saveSimulationSnapshot` | ✅ Verified |
+| Confluence audit playbook | Optional `Publish audit page to Confluence` in Step 2 writes to space `EO` and links back onto the dispatched Jira issue via `remotelink` | ✅ Implemented & tested |
+| YouTube / Devpost / Marketplace | Final screen recording + Devpost submission pending | ⏳ Pending user recording |
 
-## Prep: exact next live steps (user in browser, ~10 min)
-1. **TWG spike:** Rovo Chat → DELTA Hydraulic Advisor → "What Jira incidents and Confluence runbooks relate to Brookline Culvert?" Note whether context returns live nodes or `TWG_UNAVAILABLE`; then report back for `forge logs` correlation.
-2. **Gate pass:** DELTA Engine → approve a Decision Record linked to `PLAT-33511` → move `PLAT-33511` to Done (must pass; screenshot both block and pass).
-3. **Confluence:** open the audit page in space `EO` from the approval result; check summary table, metrics, scenarioHash, Jira link render cleanly.
-4. **External MCP:** enable Connected Apps toggle (Admin → Connected Apps → delta-decision-engine → Tools ON), connect Copilot/Claude/Cursor to the endpoint above, call `get-simulation-status`, screenshot the result.
+## Final Pre-Submission Release Checklist
+1. Record the 3:45–4:15 demo video using [`docs/competition/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) on `one-atlas-xttm.atlassian.net` (`development` v8.89.0).
+2. Capture the 8 Devpost gallery screenshots listed in `VIDEO_SCRIPT.md`.
+3. Promote to production when ready: `forge deploy -e production --approve MAJOR_VERSION_RULE`.

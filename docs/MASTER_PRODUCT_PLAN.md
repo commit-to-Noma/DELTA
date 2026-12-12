@@ -1,11 +1,11 @@
 # DELTA MASTER PRODUCT PLAN
 
-## Founder Upgrades Implementation Checklist
+## Architecture & Product Implementation Checklist
 
-- [x] **Multi-Agency Unified Command & Boston EOC/BWSC framing** - Replace generic "firefighter" language with authentic municipal EOC / BWSC / PWD roles and real ~3 km staging context from 980 Harrison Ave
-- [x] **Dynamic Auto-Placement** - Add deterministic "Auto-Suggest Optimal Placement" algorithm that scans the active flooded grid 
-- [x] **Sequential Pulses + Serious Technical Vector Map Icons** - Replace generic markers with tiny, crisp geometric SVG icons for Sandbags, Mobile Pumps, and Jet-Trucks
-- [x] **Specialty Crew/Duty Roster + Live Jira Workload** - Pull real Jira project users + live open-ticket workload + KVS specialty/on-duty roster
-- [x] **Role-Specific Equipment & Cross-Agency Mutual-Aid Requests** - Attach specialty-specific equipment checklist and enable cross-agency coordination
-- [x] **Plain-English "Why #1 Won" Card** - Create crisp 3-line "Why #1 won / Why others lost" summary card in Step 2
-- [x] **Post-Incident After-Action Outcome Log** - Add "Log Mission Outcome" form on dispatched/completed work orders
+- [x] **Multi-Agency Unified Command & Boston Longwood EOC Framing** — Authentic municipal EOC / BWSC / PWD terminology grounded in the Boston Longwood / Muddy River `64 × 64` (`EPSG:26986`) catchment, with explicit screening-only scientific disclosures.
+- [x] **Dynamic Auto-Suggest Optimal Placement & Mitigated Toggle** — Deterministic `Auto-Suggest Optimal Placement` scans active ponding and places protective mitigations (`Mobile Pump` + `Flood Barrier`) with an `Unmitigated` vs `With Placements` toggle and before/after volume readout.
+- [x] **Technical Vector Map Symbology & Right-Side `LIVE MAP INSPECTOR`** — Crisp geometric SVG/Canvas icons, compact hospital codes (`BCH`, `BWH`, `DFCI`, `BIDMC-W`, `BIDMC-E`) at default zoom (`<= 1.5x`) to prevent badge collisions, and hover telemetry streamed into the fixed right-side `LIVE MAP INSPECTOR`.
+- [x] **4-Plan Apples-to-Apples Comparison & Commander Override** — Evaluates `Plan Alpha`, `Plan Beta`, `Plan Gamma`, and `Plan Custom` over the same `1,800 s` peak-storm window, with aligned `Side-by-Side`, `Comparison Curtain`, `Swipe Slider`, and `Signed Δh Overlay` modes, always-visible Hospital & Road Access Impact table, `Plan Ranking Breakdown`, and explicit `Commander Override` approval flow.
+- [x] **Atlassian-Native Jira Dispatch (Step 3 Minimalist Launchpad)** — Replaced earlier in-app KVS crew roster and in-app after-action drawers with native Jira execution: native Jira Components (`Mobile Pump Crew`, `Flood Barrier Crew`, `Culvert Jetting Crew`) with distinct `PLAT` Component Leads, 2–3 role-specific multi-teammate Jira Subtasks with split per-role equipment, `Priority: Highest`, `Due Date: Today` (surfacing in Calendar, Timeline, and Your Work), native ADF Panels & Tables, and linked Confluence playbooks via Jira `remotelink`.
+- [x] **Jira Workflow Gate, Proactive Trigger & Issue Panel** — Enforced `jira:workflowValidator` (`DELTA Gate Blocked` on unapproved transitions), deduplicated `avi:jira:created:issue` comment trigger, and embedded `jira:issuePanel` with `Pending Step 2 comparison` / linked decision metrics and dark-themed sidebar preview.
+- [x] **Rovo `DELTA Hydraulic Advisor` (8 Zero-Egress Tools)** — Live `simulate-what-if` 10-minute 2D screening burst, `atRiskFacilities` snapshot propagation, `evaluate-interventions`, `query-teamwork-graph`, `query-facility-dependencies`, and `query-related-context` with strict read-only human-in-the-loop safety.

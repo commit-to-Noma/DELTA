@@ -1,17 +1,27 @@
-# DELTA — Demo Video Script (target 4:30, hard limit 5:00)
+# DELTA — Demo Video Script (Target 3:45–4:15, Hard Limit 5:00)
 
-Record on `one-atlas-xttm.atlassian.net` (dev v5) for UI, mention production install. Replace `[LIVE: …]` with the numbers on screen at recording time — never narrate stale figures.
+Format: **Live screen recording + AI voiceover (TTS) + short on-screen overlay text (3–6 words)**.
+Record on `one-atlas-xttm.atlassian.net` (`PLAT` / `EO`, `development` **v8.89.0**). Replace `[LIVE: …]` with the exact numbers visible on screen during recording — never narrate stale figures.
 
-| Time | Scene | Say / do |
-|---|---|---|
-| 0:00–0:30 | Hook | "When a storm chokes city drainage, hospital access roads flood while dispatch works blind. DELTA is a deterministic 2D flood decision engine inside Jira: simulate, compare interventions, a human commander approves, and Jira dispatches the work — with an immutable audit trail." Show Longwood map, 5 hospitals. |
-| 0:30–1:10 | Stage 1–2 Simulation | Pick storm stress, ▶ Run, zoom/pan map, smooth water + flow arrows toward corridors. "Real USGS terrain, 64×64 physics solver, mass-conserving — not a mock." |
-| 1:10–1:50 | Disruption + Sandbox | Toggle Brookline culvert blockage; then Sandbox ON, drop a pump on the map, show recomputed avoided volume `[LIVE: m³]`. |
-| 1:50–2:30 | Stage 3 Interventions | Compare Plans Alpha/Beta/Gamma, pick recommended plan, show trade-offs (avoided volume, peak depth, adverse cells). Ask Rovo starter: "Compare the flood interventions…" |
-| 2:30–3:10 | Stage 4 Decision | Stage 4 Executive Card → Approve Decision, tick Publish to Confluence, Confirm & Record. Open the Confluence `EO` audit page: metrics table, scenarioHash, SHA-256 verify. |
-| 3:10–3:50 | Stage 5 Dispatch | DISPATCH LIVE JIRA ISSUE → open the created ticket + Issue Panel snapshot. Show proactive trigger comment on a flood issue. |
-| 3:50–4:10 | Workflow gate | Move unlinked `PLAT-33511` to Done → red DELTA Gate Blocked (HTTP 400). Link approved record → Done passes. |
-| 4:10–4:30 | MCP + close | 20s external MCP clip: Copilot/Claude calls `get-simulation-status` live. Close: "Runs on Atlassian. Human-approved. Auditable. Install link in the description." |
+| Time | Live On-Screen Actions | AI Voiceover Script | On-Screen Overlay Text |
+| --- | --- | --- | --- |
+| **0:00–0:25** | Open **DELTA Engine** in Jira project `PLAT` to show the **DELTA Landing Page** (`01 // PROBLEM` → `03 // ENGINE`), then click **Open Command Center →**. | "When flash floods hit a medical district, one wrong drain decision can cut off hospital access. DELTA is a deterministic 2D flood decision engine inside Atlassian Jira: DELTA owns the hydraulic physics and decision math, while Jira, Confluence, and Rovo own the people, dispatch, playbooks, and governance." | `2D Flood Physics Inside Jira` |
+| **0:25–1:05** | On **1. Simulate**, confirm `50-Year Storm · 104 mm`, toggle **Brookline Avenue Culvert** + **Fenway Emerald Necklace** blockages, hover over `BCH` / `DFCI` to show `LIVE MAP INSPECTOR`, click **Auto-Suggest Optimal Placement**, toggle **Unmitigated** vs **With Placements**, then click **Save Snapshot**. | "Here in Step 1, we select the NOAA 50-year benchmark storm and toggle two field-reported drain blockages. Hovering any hospital streams live screening telemetry into the right-side Live Map Inspector without covering the map. Clicking Auto-Suggest places a mobile pump and barrier, dropping flood volume by `[LIVE: m³]`. We save the snapshot so Jira and Rovo see the exact at-risk hospitals." | `Step 1: Simulate & Save Snapshot` |
+| **1:05–1:55** | Click **Compare Plans (Step 2) →**, view all 4 cards (`Plan Alpha`, `Plan Beta`, `Plan Gamma`, `Plan Custom`), toggle **Comparison Curtain** and **Signed Δh Overlay**, scroll to **Hospital & Road Access Impact**, select `Plan Custom`, click **Approve Decision**, tick **Publish audit page to Confluence**, enter rationale, and confirm. | "Step 2 evaluates all four plans—including our custom placement—over the same 30-minute peak window. Comparison Curtain and Signed Delta-H let commanders inspect drawdown versus downstream deflection in real hectares and street blocks, alongside the Hospital and Road Access table. Plan Beta ranks first under zero-harm rules, or a commander can execute an explicit Commander Override, record the SHA-256 decision in Forge KVS, and publish the audit playbook to Confluence." | `Step 2: 4-Plan Math & Override` |
+| **1:55–2:50** | Click **Dispatch in Jira (Step 3) →**, show the minimalist Launchpad card (`Jira Dispatch Split`, `Priority: Highest · Due: Today`), click **Dispatch to Jira**, then open the created **`PLAT-*`** ticket. Show `Priority: Highest`, `Due Date`, native Components, ADF summary table, 2–3 assigned **Subtasks** with split equipment, linked **Confluence** playbook, and the **DELTA Flood Mitigation Decision** Issue Panel. | "Step 3 is a minimalist Jira Launchpad—no duplicate forms inside DELTA. One click creates the parent Jira work order set to Highest priority and due today, routes it via native Jira Components, formats the brief in native ADF panels and tables, attaches the Confluence playbook, and spawns role-specific Subtasks assigned to distinct teammates with only the tools their role needs. Right on the ticket, the embedded DELTA Issue Panel shows the live decision and snapshot." | `Step 3: Multi-Role Jira Dispatch` |
+| **2:50–3:15** | Open an unlinked `PLAT` issue and attempt to move it to **Done** → show red **`DELTA Gate Blocked`**. Then show a linked issue passing cleanly (or link the decision). | "Governance is enforced by Jira itself. Trying to close an unapproved flood ticket triggers DELTA's Forge workflow validator and blocks the transition until a human-approved, project-bound decision is linked." | `Enforced Jira Workflow Gate` |
+| **3:15–3:50** | Open **Ask Rovo** → select **DELTA Hydraulic Advisor**, ask *"What if rainfall is 1.5x and Brookline culvert is 70% blocked in PLAT?"* → highlight live drainage output, `atRiskFacilities`, and the 10-minute screening disclosure. | "Finally, Rovo's DELTA Hydraulic Advisor exposes eight zero-egress tools. Asking a live what-if question runs our 2D solver for a 10-minute screening burst—returning real drainage math and at-risk hospitals without ever hallucinating road clearance or bypassing human approval." | `Live Rovo What-If Hydraulics` |
+| **3:50–4:05** | Return to **DELTA Engine** overview / badge view. | "Deterministic physics, human-approved governance, and native Jira execution—running 100% on Atlassian." | `Runs on Atlassian · Human-Approved` |
 
-## Capture checklist ( Devpost gallery )
-Map zoom/flow arrows · Sandbox pump placement · Executive Summary + SHA-256 badge · Confluence page · Live dispatch ticket · Gate blocked banner · MCP client response.
+---
+
+## Devpost Screenshot Gallery Checklist (8 Shots)
+
+1. **Landing Page Hero & Architecture** (`DELTA Engine` project page overview)
+2. **Step 1 `1. Simulate`** (Blockages active + `LIVE MAP INSPECTOR` + `Auto-Suggest` markers + `With Placements`)
+3. **Step 2 `2. Decide`** (`Comparison Curtain` / `Signed Δh Overlay` + 4-plan cards + Hospital & Road Access Impact table)
+4. **Commander Override & Confluence Audit Page** (Approval modal + published `EO` Confluence audit/playbook page)
+5. **Step 3 Minimalist Jira Launchpad** (`Jira Dispatch Split` table + single `Dispatch to Jira` CTA)
+6. **Live `PLAT-*` Parent Ticket & Multi-Role Subtasks** (`Priority: Highest`, `Due Date: Today`, native ADF table, Component, Confluence `remotelink`, and split Subtasks)
+7. **Issue Panel & Workflow Gate** (`DELTA Flood Mitigation Decision` panel + `DELTA Gate Blocked` banner on unlinked `Done`)
+8. **Rovo `DELTA Hydraulic Advisor`** (Live `simulate-what-if` response with real drainage, at-risk hospitals, and 10-minute screening disclosure)
