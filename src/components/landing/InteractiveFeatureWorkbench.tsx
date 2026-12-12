@@ -55,7 +55,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
             { id: 'disruptions', code: 'MOD-02', label: 'Disruption & Replan', icon: AlertOctagon },
             { id: 'hospital', code: 'MOD-03', label: 'Hospital Screening', icon: HeartHandshake },
             { id: 'rovo', code: 'MOD-04', label: 'Rovo Accountable AI', icon: Sparkles },
-            { id: 'decision', code: 'MOD-05', label: 'Decision Record & JSM', icon: FileCheck },
+            { id: 'decision', code: 'MOD-05', label: 'Decision Record & Jira', icon: FileCheck },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeModuleId === tab.id;
@@ -106,13 +106,13 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-5 space-y-4">
                   <div className="font-mono text-xs text-hydro-500 font-semibold tracking-wider">
-                    USGS 3DEP + PRESET &amp; CUSTOM CATCHMENTS
+                    USGS 3DEP + CUSTOM CATCHMENT IMPORT
                   </div>
                   <h3 className="text-2xl font-display font-bold text-storm-100">
-                    High-Resolution Elevation &amp; District Switching
+                    High-Resolution Elevation &amp; Custom Catchment Import
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    DELTA loads the Boston Longwood USGS 3DEP / OSM reference catchment (64×64), switches cleanly to the Cedar Creek screening preset, or imports custom municipal catchment JSON grids with terrain elevation, culverts, pumps, and hospital arteries.
+                    DELTA loads the Boston Longwood USGS 3DEP / OSM reference catchment (64×64) or imports custom municipal catchment JSON/GeoJSON grids with terrain elevation, culverts, pumps, and hospital arteries.
                   </p>
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
@@ -121,7 +121,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     </div>
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
                       <div className="font-mono text-[10px] text-storm-300">CATCHMENT SUPPORT</div>
-                      <div className="font-mono text-sm text-emerald-400 font-bold">Preset + Custom JSON</div>
+                      <div className="font-mono text-sm text-emerald-400 font-bold">Boston Longwood + JSON</div>
                     </div>
                   </div>
                 </div>
@@ -365,13 +365,13 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <div className="lg:col-span-5 space-y-4">
                   <div className="font-mono text-xs text-emerald-400 font-semibold tracking-wider">
-                    CREW ROSTER • WORKFLOW GATE • CONFLUENCE AUDIT
+                    NATIVE JIRA COMPONENTS • SUBTASKS • WORKFLOW GATE
                   </div>
                   <h3 className="text-2xl font-display font-bold text-storm-100">
-                    Governed Decision Records &amp; Crewed Jira Dispatch
+                    Governed Decision Records &amp; Native Jira Dispatch
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Once an Incident Commander approves a plan, DELTA writes an append-only Forge KVS record with SHA-256 integrity, stages crewed Jira work orders with role-specific equipment checklists, optionally publishes a Confluence audit page, enforces Jira&apos;s Done workflow gate, and logs After-Action outcomes.
+                    Once an Incident Commander approves a plan (or records an explicit Commander Override), DELTA writes an append-only Forge KVS record with SHA-256 integrity, dispatches native Jira work orders with Highest priority, today&apos;s due date, native Jira Components, ADF tables, and multi-role Subtasks with split equipment, links the Confluence audit playbook, surfaces context in the embedded Jira Issue Panel, and enforces Jira&apos;s Done workflow gate.
                   </p>
                   <div className="flex items-center gap-2 font-mono text-xs text-emerald-400">
                     <CheckCircle2 className="w-4 h-4" />
