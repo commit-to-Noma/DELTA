@@ -359,10 +359,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                     ? `${Math.round(snapshotRun.currentStorageM3).toLocaleString()} m³`
                     : '—'}
                 </strong></span>
-                <span>Plan Beta avoided volume<br /><strong className={darkTheme ? 'text-emerald-400' : 'text-green-700'}>
+                <span>Plan Beta avoided volume<br /><strong className={planBeta?.avoidedSurfaceVolumeM3 != null ? (darkTheme ? 'text-emerald-400' : 'text-green-700') : (darkTheme ? 'text-storm-400' : 'text-gray-500')}>
                   {planBeta?.avoidedSurfaceVolumeM3 != null
                     ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
-                    : 'No matching comparison'}
+                    : 'Pending Step 2 comparison'}
                 </strong></span>
               </div>
             </>

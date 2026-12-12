@@ -355,12 +355,24 @@ export const FloodSimulationView: React.FC = () => {
       for (let i = 0; i < activeDepth.length; i++) {
         if (activeDepth[i] > peak) peak = activeDepth[i];
       }
+      const atRiskFacilities = disruptionComparison
+        ? disruptionComparison.disrupted.hospitals
+            .filter((h) => h.status !== 'ACCESSIBLE')
+            .map((h) => h.name)
+        : (dataset.criticalFacilities || [])
+            .filter((f) => {
+              const [r, c] = f.gridCell;
+              const idx = r * nx + c;
+              return idx >= 0 && idx < activeDepth.length && activeDepth[idx] >= 0.15;
+            })
+            .map((f) => f.name);
       const res: any = await invoke('saveSimulationSnapshot', {
         profileId: activeProfile.id,
         activeDisruptionIds,
         elapsedSeconds:
           stageMode === 'disruption-analysis' ? activeProfile.durationSeconds : simStateRef.current.totalTimeSeconds,
         peakDepthM: Math.round(peak * 1000) / 1000,
+        atRiskFacilities,
         currentStorageM3: stageMode === 'disruption-analysis' && disruptionComparison
           ? disruptionComparison.disrupted.currentStorageM3
           : Math.round(simStateRef.current.accounting.currentStorageM3),

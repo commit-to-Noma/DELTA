@@ -832,7 +832,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         ctx.restore();
 
         if (px >= 0 && px <= width && py >= 0 && py <= height) {
-          const label = width < 960 
+          const label = view.zoom <= 1.5 || width < 960
             ? (COMPACT_FACILITY_MAP_LABELS[fac.facilityId] ?? fac.facilityId.replace(/^FAC-\d+-/, '').replace(/-/g, ' '))
             : (FACILITY_MAP_LABELS[fac.facilityId] ?? fac.name.replace(' Hospital', ''));
           facilityLabels.push({

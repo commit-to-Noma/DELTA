@@ -106,18 +106,25 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
   // -------------------------------------------------------------
   // Part A: Coordinate Integrity, Dataset Derivation & Provenance
   // -------------------------------------------------------------
-  it('TEST-COORD-01: [Mocked] Derives exact Brookline Culvert coordinates for Plan Beta from dataset', () => {
-    const loc = resolveDispatchLocation(SAMPLE_APPROVED_DECISION_BETA.chosenPlan);
-    expect(loc.name).toBe('Brookline Avenue Muddy River Culvert Inflow');
-    expect(loc.epsg26986.x).toBe(232302.11);
-    expect(loc.epsg26986.y).toBe(899074.88);
-    expect(loc.wgs84.lat).toBe(42.34150);
-    expect(loc.wgs84.lon).toBe(-71.10800);
-    expect(loc.gridCell).toEqual([17, 26]);
-    expect(loc.epsg26986Formatted).toContain('232,302.11 m');
-    expect(loc.epsg26986Formatted).toContain('899,074.88 m');
-    expect(loc.wgs84Formatted).toBe('42.34150° N, 71.10800° W');
-    expect(loc.gridCellFormatted).toBe('[Row 17, Col 26]');
+  it('TEST-COORD-01: [Mocked] Derives exact retention pump coordinates for Plan Beta and Brookline Culvert coordinates for Plan Gamma', () => {
+    const locBeta = resolveDispatchLocation(SAMPLE_APPROVED_DECISION_BETA.chosenPlan);
+    expect(locBeta.name).toBe('Muddy River Channel Retention Invert Depression (Planning Staging Location)');
+    expect(locBeta.epsg26986.x).toBe(232277.11);
+    expect(locBeta.epsg26986.y).toBe(899074.88);
+    expect(locBeta.wgs84.lat).toBe(42.34150);
+    expect(locBeta.wgs84.lon).toBe(-71.10830);
+    expect(locBeta.gridCell).toEqual([17, 25]);
+    expect(locBeta.epsg26986Formatted).toContain('232,277.11 m');
+    expect(locBeta.epsg26986Formatted).toContain('899,074.88 m');
+    expect(locBeta.wgs84Formatted).toBe('42.34150° N, 71.10830° W');
+    expect(locBeta.gridCellFormatted).toBe('[Row 17, Col 25]');
+
+    const locGamma = resolveDispatchLocation({ planId: 'plan-gamma', name: 'Plan Gamma' });
+    expect(locGamma.name).toBe('Brookline Avenue Muddy River Culvert Inflow');
+    expect(locGamma.epsg26986.x).toBe(232302.11);
+    expect(locGamma.epsg26986.y).toBe(899074.88);
+    expect(locGamma.gridCell).toEqual([17, 26]);
+    expect(locGamma.gridCellFormatted).toBe('[Row 17, Col 26]');
   });
 
   it('TEST-COORD-02: [Mocked] Derives Plan Alpha location from intermediate centerline vertex (Node 1) of OSM Way 1377084984', () => {

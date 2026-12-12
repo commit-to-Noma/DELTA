@@ -80,8 +80,23 @@ export const GEOGRAPHIC_ENVELOPE = {
  * Explicitly grounded in surveyed culverts and road segment features (never building centroids).
  */
 export const AUTHORITATIVE_INTERVENTION_LOCATIONS = {
-  // Plan Beta: Muddy River / Brookline Ave culvert clearing and mobile pumping
+  // Plan Beta: Mobile pump staging at Muddy River channel retention invert depression [17, 25]
   'plan-beta': {
+    siteId: 'PUMP-BETA-MOBILE',
+    name: 'Muddy River Channel Retention Invert Depression (Planning Staging Location)',
+    facilityCategory: 'Mobile Pump Retention Basin Staging',
+    projected: { x: 232277.11, y: 899074.88 },
+    wgs84: { lat: 42.34150, lon: -71.10830 },
+    gridCell: [17, 25],
+    featureType: 'mobile_pump_staging',
+    featureId: 'PUMP-BETA-MOBILE',
+    accessCorridor: 'Longwood Ave → Brookline Ave South (Unverified Ingress Route)'
+  },
+  // Plan Alpha: Rapid deployable barrier along Francis Street roadway protecting BWH ambulance access
+  // Derived from intermediate centerline vertex (Node 1) of OSM road feature ROAD-1377084984 (Francis St secondary corridor fronting emergency bay)
+  'plan-alpha': DERIVED_PLAN_ALPHA_LOCATION,
+  // Plan Gamma: Brookline Avenue Muddy River Culvert Inflow clearing [17, 26]
+  'plan-gamma': {
     siteId: 'CULVERT-01-BROOKLINE',
     name: 'Brookline Avenue Muddy River Culvert Inflow',
     facilityCategory: 'Hydraulic Culvert Headwall & Conduit Intake',
@@ -90,22 +105,7 @@ export const AUTHORITATIVE_INTERVENTION_LOCATIONS = {
     gridCell: [17, 26],
     featureType: 'culvert_inlet',
     featureId: 'CULVERT-01-BROOKLINE',
-    accessCorridor: 'Longwood Ave → Brookline Ave South (Francis St ambulance approach clear)'
-  },
-  // Plan Alpha: Rapid deployable barrier along Francis Street roadway protecting BWH ambulance access
-  // Derived from intermediate centerline vertex (Node 1) of OSM road feature ROAD-1377084984 (Francis St secondary corridor fronting emergency bay)
-  'plan-alpha': DERIVED_PLAN_ALPHA_LOCATION,
-  // Plan Gamma / Choke: Fenway Emerald Necklace restriction point
-  'plan-gamma': {
-    siteId: 'CULVERT-02-FENWAY-CHOKE',
-    name: 'Fenway Emerald Necklace Choke Point',
-    facilityCategory: 'Parkland Overland Restriction & Weir',
-    projected: { x: 232713.09, y: 899298.94 },
-    wgs84: { lat: 42.34350, lon: -71.10300 },
-    gridCell: [8, 42],
-    featureType: 'culvert_inlet',
-    featureId: 'CULVERT-02-FENWAY-CHOKE',
-    accessCorridor: 'Park Drive → Agassiz Road Staging Area'
+    accessCorridor: 'Brookline Ave Northbound Approach (Unverified Ingress Corridor)'
   },
   'plan-custom': {
     siteId: 'CUSTOM-MIX-LONGWOOD',
