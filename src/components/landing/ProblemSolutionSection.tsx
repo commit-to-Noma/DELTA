@@ -92,7 +92,7 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, and Culvert Jetting against the same storm in ~2–3 seconds.
+                  <strong className="text-storm-100">Identical-Storm Comparison:</strong> Evaluates Baseline vs. Barriers, Mobile Pumps, Culvert Jetting, and Auto-Suggested Plan Custom against the identical storm.
                 </div>
               </li>
               <li className="flex items-start gap-3">
@@ -110,14 +110,14 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Governed Jira Dispatch &amp; Workflow Gate:</strong> Human Incident Commander approves, records a SHA-256 verified decision in Forge KVS, dispatches crewed Jira work orders with optional Confluence audit, and enforces Jira&apos;s Done workflow gate.
+                  <strong className="text-storm-100">Governed Jira Dispatch &amp; Workflow Gate:</strong> Human Incident Commander approves, records a SHA-256 verified decision in Forge KVS, dispatches FEMA ICS Task Forces via native Jira Components &amp; multi-role Subtasks with linked Confluence playbooks, and enforces Jira&apos;s Done workflow gate.
                 </div>
               </li>
             </ul>
 
             <div className="mt-8 pt-4 border-t border-onyx-800 font-mono text-xs text-storm-300 flex items-center justify-between">
               <span>RESULT:</span>
-              <span className="text-emerald-400 font-semibold uppercase">Modeled Screening; Field Access Unverified</span>
+              <span className="text-emerald-400 font-semibold uppercase">Auditable Screening &amp; Governed Dispatch</span>
             </div>
           </div>
         </div>

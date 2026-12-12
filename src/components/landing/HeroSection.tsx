@@ -98,7 +98,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
               <Ticket className="w-3.5 h-3.5 text-emerald-400" />
             </div>
             <div className="font-display font-semibold text-lg text-storm-100">ICS Task Force Dispatch</div>
-            <div className="font-mono text-[10px] text-storm-300 mt-0.5">FEMA NIMS Task Forces in Jira</div>
+            <div className="font-mono text-[10px] text-storm-300 mt-0.5">Jira Components • ICS Task Forces • Playbooks</div>
           </div>
         </div>
       </div>

@@ -55,7 +55,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
             { id: 'disruptions', code: 'MOD-02', label: 'Disruption & Replan', icon: AlertOctagon },
             { id: 'hospital', code: 'MOD-03', label: 'Hospital Screening', icon: HeartHandshake },
             { id: 'rovo', code: 'MOD-04', label: 'Rovo Accountable AI', icon: Sparkles },
-            { id: 'decision', code: 'MOD-05', label: 'Decision Record & Jira', icon: FileCheck },
+            { id: 'decision', code: 'MOD-05', label: 'Native Jira Dispatch & Gate', icon: FileCheck },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeModuleId === tab.id;
@@ -277,7 +277,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Hospital Sites &amp; Access Screening
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Compare baseline and intervention screening with the swipe slider. DELTA reports modeled water-depth tiers; these are not verified route conditions or vehicle passability.
+                    Compare baseline and intervention screening with synchronized Before/After comparison maps, Signed Δh Overlay, and the Hospital &amp; Road Access Impact table. DELTA reports modeled water-depth tiers; these are not verified route conditions or vehicle passability.
                   </p>
                   <div className="p-3 bg-onyx-950 rounded border border-onyx-800 text-xs font-mono text-storm-300">
                     <span className="text-purple-400 font-bold">SCREENING SCOPE:</span> Modeled cell depths only; route access and field conditions require verification.

@@ -32,7 +32,7 @@ export const TechStackSection: React.FC = () => {
     },
     {
       name: 'Jira & Confluence Governance',
-      role: 'Crewed Dispatch, Gate & Audit',
+      role: 'ICS Task Force Dispatch, Gate & Playbooks',
       badge: 'ATLASSIAN NATIVE',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
@@ -54,7 +54,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'GEOSPATIAL UI',
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
-      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, and the Before/After Swipe Slider.',
+      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, synchronized Before/After comparison maps, Signed Δh Overlay, and Live Map Inspector.',
       why: 'Combines interactive Canvas-based terrain visualization with strict TypeScript type safety.',
     },
   ];

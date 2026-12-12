@@ -24,7 +24,7 @@ export const WorkflowSection: React.FC = () => {
     {
       num: '03',
       title: 'DISPATCH',
-      actor: 'Jira & Confluence',
+      actor: 'Jira Components, Subtasks & Confluence',
       badge: 'CLOSED LOOP',
       desc: 'Dispatch native Jira work orders with Highest priority, due date, Jira Components, ADF tables, multi-role ICS Task Force Subtasks (18–20+ responders), and linked Confluence playbooks.',
       icon: SendHorizontal,
