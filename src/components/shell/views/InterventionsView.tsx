@@ -789,7 +789,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Intervention Sink</span>
                   <span className="text-sm font-bold text-cyan-300">
-                    {selectedDiff.inletDrainageAccounting.interventionSinkExtractionM3.toLocaleString()} m³
+                    {(selectedPlanId === 'plan-gamma' && !activeDisruptions.some((d) => d.targetInletId === 'CULVERT-01-BROOKLINE')
+                      ? 0
+                      : selectedDiff.inletDrainageAccounting.interventionSinkExtractionM3
+                    ).toLocaleString()} m³
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
@@ -847,6 +850,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 </div>
               )}
 
+              {selectedPlanId === 'plan-gamma' && !activeDisruptions.some((d) => d.targetInletId === 'CULVERT-01-BROOKLINE') && (
+                <div className="bg-onyx-950 border border-cyan-800/60 rounded px-2.5 py-1.5 text-[11px] text-cyan-200 leading-snug">
+                  Brookline Avenue Culvert is currently open (nominal) — high-pressure jetting yields +0 m³ incremental drainage until a culvert blockage is reported.
+                </div>
+              )}
+
               <p className="text-[11px] text-storm-300 leading-relaxed">
                 {selectedDiff.classificationRationale}
               </p>
@@ -858,7 +867,16 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             <div className="bg-onyx-900 border border-onyx-800 rounded-lg p-3.5">
               <div className="flex items-center gap-2 mb-2.5">
                 <Trophy className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm text-white">Why This Plan Ranks First</span>
+                <span className="font-bold text-sm text-white">
+                  Plan Ranking Breakdown · Rank #1:{' '}
+                  {effectiveRanking.recommendedPlanId === 'plan-alpha'
+                    ? 'Plan Alpha'
+                    : effectiveRanking.recommendedPlanId === 'plan-beta'
+                    ? 'Plan Beta'
+                    : effectiveRanking.recommendedPlanId === 'plan-gamma'
+                    ? 'Plan Gamma'
+                    : 'Plan Custom'}
+                </span>
               </div>
               
               <div className="space-y-2 text-[11px]">
