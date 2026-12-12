@@ -64,202 +64,119 @@ async function persistDispatchDecisionLink(client, decision, issueKey, dispatche
 // Live dispatch is human-triggered only: createDispatchTicket is invoked from an
 // authenticated Incident Commander action and succeeds only when Jira returns a real issue.
 
+function adfCell(contentNodes, isHeader = false) {
+  return {
+    type: isHeader ? 'tableHeader' : 'tableCell',
+    content: [{ type: 'paragraph', content: contentNodes }]
+  };
+}
+
+function adfTable(rows) {
+  return {
+    type: 'table',
+    attrs: { isNumberColumnEnabled: false, layout: 'default' },
+    content: rows.map((cells) => ({ type: 'tableRow', content: cells }))
+  };
+}
+
 /**
- * Builds an Atlassian Document Format (ADF) document for Jira issue description.
- * Embeds exact authoritative coordinates, verified corridor, and equipment specs.
+ * Builds an Atlassian Document Format (ADF) document for Jira issue description
+ * using native ADF panels and structured tables.
  */
 export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resolvedLocation, operationId, crewRecommendation = null) {
-  const { equipment, priority, timeToCriticalInundation, deploymentWindow } = dispatchOrder;
+  const { equipment, priority, timeToCriticalInundation, deploymentWindow, duedate } = dispatchOrder;
   const approver = decisionRecord?.humanApprover;
   const plan = decisionRecord?.chosenPlan;
   const issuedAt = dispatchOrder.dispatchedAt || new Date().toISOString();
+  const dueDateStr = duedate || issuedAt.slice(0, 10);
   const timingSummary = deploymentWindow || timeToCriticalInundation || 'Immediate deployment upon Incident Commander approval';
   const assignedCrew = Array.isArray(crewRecommendation?.recommendedCrew) ? crewRecommendation.recommendedCrew : [];
-  const shortageWarnings = Array.isArray(crewRecommendation?.shortageWarnings) ? crewRecommendation.shortageWarnings : [];
+  const effectiveEquipment = Array.isArray(equipment) && equipment.length > 0
+    ? equipment
+    : getPlanEquipmentChecklist(plan?.planId || dispatchOrder.planId);
 
-  const locationBulletList = [
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Site Name: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.name }
-        ]
-      }]
-    }
+  const siteRows = [
+    [adfCell([{ type: 'text', text: 'Field', marks: [{ type: 'strong' }] }], true), adfCell([{ type: 'text', text: 'Value', marks: [{ type: 'strong' }] }], true)],
+    [adfCell([{ type: 'text', text: 'Target Site' }]), adfCell([{ type: 'text', text: resolvedLocation.name }])],
+    ...(resolvedLocation.provenanceNotice
+      ? [[adfCell([{ type: 'text', text: 'Staging Provenance:' }]), adfCell([{ type: 'text', text: resolvedLocation.provenanceNotice }])]]
+      : []),
+    [adfCell([{ type: 'text', text: 'Geodetic (WGS84)' }]), adfCell([{ type: 'text', text: resolvedLocation.wgs84Formatted }])],
+    [adfCell([{ type: 'text', text: 'Projected Grid (EPSG:26986)' }]), adfCell([{ type: 'text', text: resolvedLocation.epsg26986Formatted }])],
+    [adfCell([{ type: 'text', text: 'Catchment Grid Cell' }]), adfCell([{ type: 'text', text: resolvedLocation.gridCellFormatted }])],
+    [adfCell([{ type: 'text', text: 'Clear Access Corridor' }]), adfCell([{ type: 'text', text: resolvedLocation.accessCorridor }])],
+    [adfCell([{ type: 'text', text: 'Priority & Due Date' }]), adfCell([{ type: 'text', text: `${priority || 'Highest'} · Due ${dueDateStr} (${timingSummary})` }])]
   ];
 
-  if (resolvedLocation.provenanceNotice) {
-    locationBulletList.push({
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Staging Provenance: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.provenanceNotice }
-        ]
-      }]
-    });
-  }
-
-  locationBulletList.push(
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Geodetic (WGS84): ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.wgs84Formatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Projected Grid (EPSG:26986 NAD83 Massachusetts): ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.epsg26986Formatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Catchment Grid Cell: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.gridCellFormatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Designated Clear Access Corridor: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.accessCorridor }
-        ]
-      }]
-    }
-  );
+  const crewRows = [
+    [
+      adfCell([{ type: 'text', text: 'Role / Component', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Assignee', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Assigned Equipment', marks: [{ type: 'strong' }] }], true)
+    ],
+    ...(assignedCrew.length > 0
+      ? assignedCrew.map((member) => {
+          const displayName = member.user?.displayName || member.user?.accountId || 'Assigned Specialist';
+          const accountId = member.user?.accountId || '';
+          const tools = Array.isArray(member.toolsToBring) && member.toolsToBring.length > 0
+            ? member.toolsToBring.join(', ')
+            : effectiveEquipment.join(', ');
+          const roleLabel = member.componentName
+            ? `${member.specialtyName || member.specialty} (${member.componentName})`
+            : `${member.specialtyName || member.specialty}`;
+          const assigneeNodes = accountId
+            ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
+            : [{ type: 'text', text: displayName }];
+          return [
+            adfCell([{ type: 'text', text: roleLabel }]),
+            adfCell(assigneeNodes),
+            adfCell([{ type: 'text', text: tools }])
+          ];
+        })
+      : [[
+          adfCell([{ type: 'text', text: plan?.name || 'Field Response Crew' }]),
+          adfCell([{ type: 'text', text: 'Assigned via Jira project routing' }]),
+          adfCell([{ type: 'text', text: effectiveEquipment.join(', ') }])
+        ]])
+  ];
 
   return {
     type: 'doc',
     version: 1,
     content: [
       {
-        type: 'heading',
-        attrs: { level: 2 },
-        content: [{ type: 'text', text: '🚨 CRITICAL HYDRAULIC DISPATCH ORDER' }]
-      },
-      {
-        type: 'paragraph',
+        type: 'panel',
+        attrs: { panelType: 'warning' },
         content: [
-          { type: 'text', text: 'Authorized by: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'})\n` },
-          { type: 'text', text: 'Decision Audit ID: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${decisionRecord?.decisionId || dispatchOrder.decisionId}\n` },
-          { type: 'text', text: 'Dispatch Operation ID: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${operationId}\n` },
-          { type: 'text', text: 'Approved Mitigation Plan: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${plan?.name || 'Hydraulic Mitigation Protocol'}` }
-        ]
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: '📍 Target Coordinates & Staging Location' }]
-      },
-      {
-        type: 'bulletList',
-        content: locationBulletList
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: '🛠 Required Equipment & Response SLA' }]
-      },
-      {
-        type: 'bulletList',
-        content: (Array.isArray(equipment) && equipment.length > 0
-          ? equipment
-          : getPlanEquipmentChecklist(plan?.planId || dispatchOrder.planId)
-        ).map((item) => ({
-          type: 'listItem',
-          content: [{
+          {
             type: 'paragraph',
-            content: [{ type: 'text', text: item }]
-          }]
-        }))
-      },
-      {
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Operational Priority: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${priority || 'Highest'}\n` },
-          { type: 'text', text: 'Issued At: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${issuedAt}\n` },
-          { type: 'text', text: 'Target Deployment Window: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${timingSummary}` }
+            content: [
+              { type: 'text', text: 'CRITICAL HYDRAULIC DISPATCH ORDER\n', marks: [{ type: 'strong' }] },
+              { type: 'text', text: `Plan: ${plan?.name || 'Hydraulic Mitigation Protocol'} · Decision: ${decisionRecord?.decisionId || dispatchOrder.decisionId} · Operation: ${operationId}\n` },
+              { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Issued: ${issuedAt}` }
+            ]
+          }
         ]
       },
       {
         type: 'heading',
         attrs: { level: 3 },
-        content: [{ type: 'text', text: '👷 Auto-Assigned Specialist Crew & Tools to Bring' }]
+        content: [{ type: 'text', text: 'Target Site, Coordinates & Schedule' }]
       },
-      ...(assignedCrew.length > 0
-        ? [
-            {
-              type: 'bulletList',
-              content: assignedCrew.map((member) => {
-                const tools = Array.isArray(member.toolsToBring) && member.toolsToBring.length > 0
-                  ? member.toolsToBring.join(', ')
-                  : 'Standard field PPE';
-                const displayName = member.user?.displayName || member.user?.accountId || 'Assigned Specialist';
-                const accountId = member.user?.accountId || '';
-                const paragraphContent = accountId
-                  ? [
-                      { type: 'mention', attrs: { id: accountId, text: `@${displayName}` } },
-                      { type: 'text', text: ` — ${member.specialtyName || member.specialty} (${member.agency || 'Municipal EOC'})\n` },
-                      { type: 'text', text: 'What to do: ', marks: [{ type: 'strong' }] },
-                      { type: 'text', text: `${member.roleBrief || `Execute ${plan?.name || 'mitigation plan'} at ${resolvedLocation.name}`}\n` },
-                      { type: 'text', text: 'Tools to bring: ', marks: [{ type: 'strong' }] },
-                      { type: 'text', text: tools }
-                    ]
-                  : [
-                      { type: 'text', text: `${displayName} — ${member.specialtyName || member.specialty}\n` },
-                      { type: 'text', text: 'Tools to bring: ', marks: [{ type: 'strong' }] },
-                      { type: 'text', text: tools }
-                    ];
-                return {
-                  type: 'listItem',
-                  content: [{ type: 'paragraph', content: paragraphContent }]
-                };
-              })
-            }
-          ]
-        : [
-            {
-              type: 'paragraph',
-              content: [{
-                type: 'text',
-                text: shortageWarnings.length > 0
-                  ? `Jira auto-routing notice (${shortageWarnings.join('; ')}). Review Jira assignee and component swimlane.`
-                  : 'Assigned via Jira project routing — review Jira assignee and component swimlane.'
-              }]
-            }
-          ])
+      adfTable(siteRows),
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: 'Crew Dispatch Split & Required Equipment' }]
+      },
+      adfTable(crewRows)
     ]
   };
 }
 
 /**
- * Builds a dedicated Atlassian Document Format (ADF) briefing for a single specialist's Jira Subtask:
- * What they are doing, Tools to bring, Where to deploy, and When.
+ * Builds a dedicated Atlassian Document Format (ADF) briefing for a single specialist's Jira Subtask
+ * using native ADF panel + structured table.
  */
 export function buildSpecialistSubtaskAdf({
   member,
@@ -269,7 +186,8 @@ export function buildSpecialistSubtaskAdf({
   parentIssueKey,
   issuedAt,
   deploymentWindow,
-  priority
+  priority,
+  duedate
 }) {
   const plan = decisionRecord?.chosenPlan;
   const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
@@ -280,83 +198,19 @@ export function buildSpecialistSubtaskAdf({
     : ['Standard field PPE'];
   const roleBrief = member?.roleBrief || `Execute ${plan?.name || 'mitigation plan'} at ${resolvedLocation.name}`;
   const timingSummary = deploymentWindow || 'Immediate deployment upon Incident Commander approval';
+  const dueDateStr = duedate || (issuedAt ? String(issuedAt).slice(0, 10) : new Date().toISOString().slice(0, 10));
 
-  const headerParagraph = [
-    ...(accountId
-      ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
-      : [{ type: 'text', text: displayName, marks: [{ type: 'strong' }] }]),
-    { type: 'text', text: ` — ${specialtyLabel} (${member?.agency || 'Municipal EOC'})\n` },
-    { type: 'text', text: 'Parent Dispatch Ticket: ', marks: [{ type: 'strong' }] },
-    { type: 'text', text: `${parentIssueKey}\n` },
-    { type: 'text', text: 'Decision Audit ID: ', marks: [{ type: 'strong' }] },
-    { type: 'text', text: `${decisionRecord?.decisionId || 'N/A'}\n` },
-    { type: 'text', text: 'Dispatch Operation ID: ', marks: [{ type: 'strong' }] },
-    { type: 'text', text: `${operationId}` }
-  ];
+  const assigneeNodes = accountId
+    ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
+    : [{ type: 'text', text: displayName, marks: [{ type: 'strong' }] }];
 
-  const whereBullets = [
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Site Name: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.name }
-        ]
-      }]
-    },
-    ...(resolvedLocation.provenanceNotice
-      ? [{
-          type: 'listItem',
-          content: [{
-            type: 'paragraph',
-            content: [
-              { type: 'text', text: 'Staging Provenance: ', marks: [{ type: 'strong' }] },
-              { type: 'text', text: resolvedLocation.provenanceNotice }
-            ]
-          }]
-        }]
-      : []),
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Geodetic (WGS84): ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.wgs84Formatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Projected Grid (EPSG:26986): ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.epsg26986Formatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Catchment Grid Cell: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.gridCellFormatted }
-        ]
-      }]
-    },
-    {
-      type: 'listItem',
-      content: [{
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Designated Clear Access Corridor: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: resolvedLocation.accessCorridor }
-        ]
-      }]
-    }
+  const detailRows = [
+    [adfCell([{ type: 'text', text: 'Item', marks: [{ type: 'strong' }] }], true), adfCell([{ type: 'text', text: 'Details', marks: [{ type: 'strong' }] }], true)],
+    [adfCell([{ type: 'text', text: 'Assignee & Role' }]), adfCell([...assigneeNodes, { type: 'text', text: ` — ${specialtyLabel}` }])],
+    [adfCell([{ type: 'text', text: 'What You Are Doing' }]), adfCell([{ type: 'text', text: roleBrief }])],
+    [adfCell([{ type: 'text', text: 'Tools to Bring' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
+    [adfCell([{ type: 'text', text: 'Where to Deploy' }]), adfCell([{ type: 'text', text: `${resolvedLocation.name} · ${resolvedLocation.gridCellFormatted} · ${resolvedLocation.wgs84Formatted} (${resolvedLocation.accessCorridor})` }])],
+    [adfCell([{ type: 'text', text: 'When & Priority' }]), adfCell([{ type: 'text', text: `${priority || 'Highest'} · Due ${dueDateStr} · ${timingSummary}` }])]
   ];
 
   return {
@@ -364,67 +218,19 @@ export function buildSpecialistSubtaskAdf({
     version: 1,
     content: [
       {
-        type: 'heading',
-        attrs: { level: 2 },
-        content: [{ type: 'text', text: `👷 SPECIALIST FIELD BRIEFING — ${specialtyLabel}` }]
-      },
-      {
-        type: 'paragraph',
-        content: headerParagraph
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: "📋 What You're Doing" }]
-      },
-      {
-        type: 'paragraph',
+        type: 'panel',
+        attrs: { panelType: 'info' },
         content: [
-          { type: 'text', text: `${roleBrief}\n` },
-          { type: 'text', text: 'Approved Plan: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: plan?.name || 'Hydraulic Mitigation Protocol' }
-        ]
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: '🛠 Tools to Bring' }]
-      },
-      {
-        type: 'bulletList',
-        content: tools.map((tool) => ({
-          type: 'listItem',
-          content: [{
+          {
             type: 'paragraph',
-            content: [{ type: 'text', text: tool }]
-          }]
-        }))
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: '📍 Where to Deploy' }]
-      },
-      {
-        type: 'bulletList',
-        content: whereBullets
-      },
-      {
-        type: 'heading',
-        attrs: { level: 3 },
-        content: [{ type: 'text', text: '⏱ When & Priority' }]
-      },
-      {
-        type: 'paragraph',
-        content: [
-          { type: 'text', text: 'Issued At: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${issuedAt || new Date().toISOString()}\n` },
-          { type: 'text', text: 'Target Deployment Window: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: `${timingSummary}\n` },
-          { type: 'text', text: 'Operational Priority: ', marks: [{ type: 'strong' }] },
-          { type: 'text', text: priority || 'High' }
+            content: [
+              { type: 'text', text: `SPECIALIST FIELD BRIEFING — ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
+              { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId}` }
+            ]
+          }
         ]
-      }
+      },
+      adfTable(detailRows)
     ]
   };
 }
@@ -777,8 +583,11 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
   const summary = dispatchOrder.summary ||
     `FIELD DISPATCH: ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} [${decision.decisionId}]`;
 
+  const dueDateToday = dispatchOrder.duedate || new Date().toISOString().slice(0, 10);
+  const effectivePriority = dispatchOrder.priority || 'Highest';
+
   const adfDescription = buildDispatchAdfDescription(
-    { ...dispatchOrder, equipment: effectiveEquipment },
+    { ...dispatchOrder, equipment: effectiveEquipment, priority: effectivePriority, duedate: dueDateToday },
     decision,
     resolvedLocation,
     operationId,
@@ -790,7 +599,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       project: { key: projectKey },
       summary: summary.slice(0, 250),
       issuetype: { name: issueTypeName },
-      priority: { name: dispatchOrder.priority || 'High' },
+      priority: { name: effectivePriority },
+      duedate: dueDateToday,
       ...(matchedComponents.length > 0 ? { components: matchedComponents.map((c) => ({ id: c.id })) } : {}),
       ...(leadSpecialist?.user?.accountId ? { assignee: { accountId: leadSpecialist.user.accountId } } : {}),
       labels: ['delta-dispatch', operationId],
@@ -901,6 +711,37 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
   const specialistSubtasks = [];
   const subtaskWarnings = [];
 
+  // 9a. Attach Confluence Emergency SOP / Audit link onto the Jira ticket if present
+  const confluenceUrl = dispatchOrder.confluenceUrl || decision?.confluencePageUrl || decision?.confluenceAuditUrl || null;
+  if (confluenceUrl) {
+    try {
+      const remoteLinkBody = {
+        object: {
+          url: confluenceUrl,
+          title: `DELTA Emergency SOP & Hydraulic Audit (${decision.decisionId})`
+        }
+      };
+      if (!customJiraClient) {
+        const hasForgeRuntime = typeof globalThis !== 'undefined' &&
+          (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+        if (hasForgeRuntime) {
+          await api.asApp().requestJira(route`/rest/api/3/issue/${createdIssue.key}/remotelink`, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(remoteLinkBody)
+          });
+        }
+      } else if (typeof customJiraClient.requestJira === 'function') {
+        await customJiraClient.requestJira(`/rest/api/3/issue/${createdIssue.key}/remotelink`, {
+          method: 'POST',
+          body: remoteLinkBody
+        });
+      }
+    } catch (remoteErr) {
+      console.warn('[DELTA] Confluence remote link skipped:', remoteErr?.message || remoteErr);
+    }
+  }
+
   // 9b. Create a dedicated Jira Subtask for each picked on-duty specialist (non-fatal per specialist)
   if (assignedCrew && assignedCrew.recommendedCrew.length > 0) {
     const subtaskTypeName = await resolveSubtaskIssueTypeName(projectKey, { customJiraClient: customJiraClient || null });
@@ -908,11 +749,16 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       subtaskWarnings.push(`Project '${projectKey}' has no Jira Subtask issue type enabled; skipped per-specialist subtask creation.`);
     } else {
       const deploymentWindow = dispatchOrder.deploymentWindow || dispatchOrder.timeToCriticalInundation || 'Immediate deployment upon Incident Commander approval';
-      const priority = dispatchOrder.priority || 'High';
+      const priority = effectivePriority;
 
       for (const member of assignedCrew.recommendedCrew) {
         const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
         const specialtySlug = String(member?.specialty || 'crew').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        const memberComponents = member?.componentId
+          ? [{ id: member.componentId }]
+          : matchedComponents.length > 0
+          ? matchedComponents.map((c) => ({ id: c.id }))
+          : [];
         const subtaskPayload = {
           fields: {
             project: { key: projectKey },
@@ -920,7 +766,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
             issuetype: { name: subtaskTypeName },
             summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
             priority: { name: priority },
-            ...(matchedComponents.length > 0 ? { components: matchedComponents.map((c) => ({ id: c.id })) } : {}),
+            duedate: dueDateToday,
+            ...(memberComponents.length > 0 ? { components: memberComponents } : {}),
             ...(member?.user?.accountId ? { assignee: { accountId: member.user.accountId } } : {}),
             labels: ['delta-specialist-task', `parent-${operationId}`, specialtySlug],
             description: buildSpecialistSubtaskAdf({
@@ -931,7 +778,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
               parentIssueKey: createdIssue.key,
               issuedAt: dispatchOrder.dispatchedAt || dispatchedAt,
               deploymentWindow,
-              priority
+              priority,
+              duedate: dueDateToday
             })
           }
         };

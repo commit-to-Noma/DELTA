@@ -1007,5 +1007,85 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(fallbackRouted.routingSource).toBe('JIRA_LEAST_LOADED_MEMBER');
     expect(fallbackRouted.recommendedCrew[0].user.accountId).toBe('acc-free');
   });
+
+  it('TEST-NATIVE-03: Multi-role subtasks split equipment across distinct teammates, set Highest priority & today duedate, use ADF tables, and attach Confluence remotelink', async () => {
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+
+    await seedSimulationSnapshotsIn(storage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
+    const decisionWithConf = {
+      ...SAMPLE_APPROVED_DECISION_BETA,
+      decisionId: 'DEC-MULTI-01',
+      confluencePageUrl: 'https://one-atlas-xttm.atlassian.net/wiki/spaces/EO/pages/12345'
+    };
+    await recordDecision(decisionWithConf, storage, COMMANDER_AUTH);
+
+    const postedIssues: any[] = [];
+    const postedRemoteLinks: any[] = [];
+    const jiraClient = {
+      async searchJira() { return []; },
+      async getAssignableUsersWithWorkload() {
+        return [
+          { accountId: 'user-a', displayName: 'Alice Ops', openTicketCount: 0 },
+          { accountId: 'user-b', displayName: 'Bob Safety', openTicketCount: 1 }
+        ];
+      },
+      async requestJira(path: string, opts?: any) {
+        if (path === '/rest/api/3/project/EMERG') {
+          return { issueTypes: [{ name: 'Task', subtask: false }, { name: 'Sub-task', subtask: true }] };
+        }
+        if (path === '/rest/api/3/project/EMERG/components') {
+          return [{ id: '201', name: 'Mobile Pump Crew', lead: { accountId: 'user-a', displayName: 'Alice Ops' } }];
+        }
+        if (path === '/rest/api/3/issue') {
+          postedIssues.push(opts.body);
+          const idx = postedIssues.length;
+          return { id: String(1000 + idx), key: `EMERG-${1000 + idx}`, self: `https://example.atlassian.net/rest/api/3/issue/EMERG-${1000 + idx}` };
+        }
+        if (path === '/rest/api/3/issue/EMERG-1001/remotelink') {
+          postedRemoteLinks.push(opts.body);
+          return { id: 'rl-1' };
+        }
+        throw new Error(`Unexpected path ${path}`);
+      }
+    };
+
+    const res: any = await createDispatchTicket(
+      { decisionId: 'DEC-MULTI-01' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+
+    expect(res.success).toBe(true);
+    expect(postedIssues).toHaveLength(3); // 1 parent + 2 role-specific subtasks for Plan Beta
+    const parent = postedIssues[0].fields;
+    const sub1 = postedIssues[1].fields;
+    const sub2 = postedIssues[2].fields;
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    expect(parent.priority.name).toBe('Highest');
+    expect(parent.duedate).toBe(todayStr);
+    expect(sub1.priority.name).toBe('Highest');
+    expect(sub1.duedate).toBe(todayStr);
+    expect(sub2.priority.name).toBe('Highest');
+    expect(sub2.duedate).toBe(todayStr);
+
+    // Distinct teammates across subtasks
+    expect(sub1.assignee.accountId).toBe('user-a');
+    expect(sub2.assignee.accountId).toBe('user-b');
+
+    // Native ADF panel + tables
+    expect(parent.description.content.some((n: any) => n.type === 'panel')).toBe(true);
+    expect(parent.description.content.filter((n: any) => n.type === 'table')).toHaveLength(2);
+    expect(sub1.description.content.some((n: any) => n.type === 'panel')).toBe(true);
+    expect(sub1.description.content.some((n: any) => n.type === 'table')).toBe(true);
+
+    // Confluence remotelink attached
+    expect(postedRemoteLinks).toHaveLength(1);
+    expect(postedRemoteLinks[0].object.url).toBe('https://one-atlas-xttm.atlassian.net/wiki/spaces/EO/pages/12345');
+  });
 });
 });

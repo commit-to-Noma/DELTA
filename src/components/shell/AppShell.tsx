@@ -58,12 +58,6 @@ const CatchmentSwitcher: React.FC = () => {
       shortName: 'Boston Longwood',
       name: 'Boston Longwood Medical Area',
       description: 'USGS 3DEP LiDAR & OSM Reference - Boston OEM / BWSC District'
-    },
-    {
-      id: 'cedar-creek-demo',
-      shortName: 'Cedar Creek',
-      name: 'Cedar Creek Demonstration Grid',
-      description: 'Screening Preset - Simplified 8x8 catchment'
     }
   ];
 
@@ -505,7 +499,11 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   </div>
                 </div>
                 <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
-                  <IssuePanel onOpenFullApp={() => setActiveStage('interventions')} />
+                  <IssuePanel
+                    darkTheme
+                    latestDispatchedIssueKey={workOrders.find((w) => !isDemoWorkOrder(w) && w.jiraIntegration?.linkedIssueKey)?.jiraIntegration?.linkedIssueKey}
+                    onOpenFullApp={() => setActiveStage('interventions')}
+                  />
                 </div>
               </div>
             )}

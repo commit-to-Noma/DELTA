@@ -631,28 +631,32 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           .map((hospital) => hospital.hospitalName)}
       />
 
-      {/* Confirmation Banner after Approval */}
+      {/* Confirmation Card after Approval */}
       {approvedRecord && (
-        <div className="bg-emerald-950/40 border border-emerald-700/60 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-emerald-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span>
-              Decision <strong>{approvedRecord.decisionId}</strong> recorded for{' '}
-              <strong>{approvedRecord.chosenPlan?.name}</strong>.
-            </span>
+        <div className="bg-emerald-950/40 border border-emerald-600/70 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-emerald-100 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+            <div>
+              <div className="font-bold text-white">
+                Decision {approvedRecord.decisionId} Approved &amp; Recorded
+              </div>
+              <div className="text-[11px] text-emerald-200/90 font-sans">
+                {approvedRecord.chosenPlan?.name} · Ready for Jira Component &amp; crew dispatch
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleProceedToBriefing}
-              className="text-emerald-300 hover:text-white underline font-bold"
+              className="px-3 py-1.5 rounded bg-onyx-900 hover:bg-onyx-800 border border-emerald-700/70 text-emerald-300 hover:text-white font-bold transition-colors"
             >
-              View decision record
+              View Audit Record
             </button>
             <button
               type="button"
               onClick={() => setActiveStage('operations')}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors"
             >
               <span>Dispatch in Jira (Step 3)</span>
               <ArrowRight className="w-3.5 h-3.5" />

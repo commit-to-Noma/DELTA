@@ -100,7 +100,7 @@ describe('Phase 2 — Stage 5 collapsed demo templates', () => {
     expect(src).toContain('Example Templates');
     expect(src).toContain('testId="example-templates"');
     expect(src).toContain('work-order-compact-summary');
-    expect(src).toContain('Dispatch Live Jira Issue');
+    expect(src).toContain('Dispatch to Jira');
     expect(src).toContain('const queueWorkOrders = hasRealWorkOrders');
     expect(src).toContain('demo.length > 0 && !hasRealWorkOrders');
     const acc = read('src/components/common/Accordion.tsx');

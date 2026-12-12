@@ -30,6 +30,8 @@ import { HydraulicPayoffCard } from '../common/HydraulicPayoffCard';
 interface IssuePanelProps {
   initialIssueKey?: string;
   onOpenFullApp?: () => void;
+  darkTheme?: boolean;
+  latestDispatchedIssueKey?: string;
 }
 
 interface LinkedDecision {
@@ -67,7 +69,12 @@ interface LinkedDecision {
   linkedAt?: string;
 }
 
-export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenFullApp }) => {
+export const IssuePanel: React.FC<IssuePanelProps> = ({
+  initialIssueKey,
+  onOpenFullApp,
+  darkTheme = false,
+  latestDispatchedIssueKey
+}) => {
   const [issueKey, setIssueKey] = useState<string>(initialIssueKey || '');
   const [snapshot, setSnapshot] = useState<any>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
@@ -239,46 +246,63 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
     : null;
 
   return (
-    <div className="bg-white text-gray-900 border border-gray-200 rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm">
+    <div className={`${darkTheme ? 'bg-onyx-950 text-storm-100 border-onyx-800' : 'bg-white text-gray-900 border-gray-200'} border rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm`}>
       {/* Top Banner / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b ${darkTheme ? 'border-onyx-800' : 'border-gray-200'} pb-3`}>
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded bg-orange-50 text-orange-600 border border-orange-200">
-            <Waves className="w-4 h-4 text-orange-600" />
+          <div className={`p-1.5 rounded border ${darkTheme ? 'bg-safety-orange/15 text-safety-orange border-safety-orange/40' : 'bg-orange-50 text-orange-600 border-orange-200'}`}>
+            <Waves className={`w-4 h-4 ${darkTheme ? 'text-safety-orange' : 'text-orange-600'}`} />
           </div>
           <div>
-            <div className="font-bold text-sm tracking-wide text-gray-900 flex items-center gap-2">
+            <div className={`font-bold text-sm tracking-wide flex items-center gap-2 ${darkTheme ? 'text-white' : 'text-gray-900'}`}>
               <span>DELTA HYDRAULIC DECISION CONTEXT</span>
               {issueKey && (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-gray-50 border border-gray-200 text-gray-600">
+                <span className={`text-[10px] px-2 py-0.5 rounded border ${darkTheme ? 'bg-onyx-900 border-onyx-700 text-cyan-300' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
                   {issueKey}
                 </span>
               )}
             </div>
-            <div className="text-[10px] text-gray-500 font-sans">
+            <div className={`text-[10px] font-sans ${darkTheme ? 'text-storm-300' : 'text-gray-500'}`}>
               2D Diffusive-Wave Hydrodynamic Screening Ledger
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               fetchLinkedDecision(issueKey);
               fetchSnapshot();
             }}
             disabled={isLoading}
-            className="px-2.5 py-1 rounded bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 flex items-center gap-1 transition-colors text-[11px]"
+            className={`px-2.5 py-1 rounded border flex items-center gap-1 transition-colors text-[11px] ${darkTheme ? 'bg-onyx-900 hover:bg-onyx-800 text-storm-200 border-onyx-700' : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'}`}
             title="Refresh decision context"
           >
             <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
             <span>REFRESH</span>
           </button>
 
+          {latestDispatchedIssueKey && !issueKey && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const { router } = await import('@forge/bridge');
+                  router.open(`/browse/${latestDispatchedIssueKey}`);
+                } catch {
+                  window.open(`${window.location.origin}/browse/${latestDispatchedIssueKey}`, '_blank');
+                }
+              }}
+              className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition-colors text-[11px] font-bold"
+            >
+              <span>Open {latestDispatchedIssueKey} in Jira (Apps → DELTA Engine) ↗</span>
+            </button>
+          )}
+
           {onOpenFullApp && (
             <button
               onClick={onOpenFullApp}
-              className="px-2.5 py-1 rounded bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 transition-colors text-[11px] font-bold"
+              className={`px-2.5 py-1 rounded border flex items-center gap-1 transition-colors text-[11px] font-bold ${darkTheme ? 'bg-safety-orange/20 hover:bg-safety-orange/30 text-safety-orange border-safety-orange/50' : 'bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200'}`}
             >
               <span>DELTA ENGINE</span>
               <ExternalLink className="w-3 h-3" />
@@ -317,25 +341,25 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
           emptyMessage="This decision record does not contain a complete baseline and intervention comparison."
         />
       ) : (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px]" data-testid="flood-impact-snapshot">
-          <div className="mb-2 font-bold uppercase tracking-wider text-gray-800">Saved simulation snapshot</div>
+        <div className={`rounded-lg border p-3 text-[11px] ${darkTheme ? 'border-cyan-800/60 bg-onyx-900 text-storm-200' : 'border-blue-200 bg-blue-50'}`} data-testid="flood-impact-snapshot">
+          <div className={`mb-2 font-bold uppercase tracking-wider ${darkTheme ? 'text-cyan-300' : 'text-gray-800'}`}>Saved simulation snapshot</div>
           {snapshotRun ? (
             <>
-              <div className="mb-2 text-gray-500">
+              <div className={`mb-2 ${darkTheme ? 'text-storm-300' : 'text-gray-500'}`}>
                 Saved at T+{Number.isFinite(snapshotRun.elapsedSimulationSeconds)
                   ? `${Math.round(snapshotRun.elapsedSimulationSeconds)}s`
                   : 'time unavailable'}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <span>Saved-run peak depth<br /><strong className="text-blue-700">
+                <span>Saved-run peak depth<br /><strong className={darkTheme ? 'text-cyan-300' : 'text-blue-700'}>
                   {Number.isFinite(snapshotRun.maxWaterDepthM) ? `${snapshotRun.maxWaterDepthM} m` : '—'}
                 </strong></span>
-                <span>Saved-run surface storage<br /><strong className="text-blue-700">
+                <span>Saved-run surface storage<br /><strong className={darkTheme ? 'text-cyan-300' : 'text-blue-700'}>
                   {Number.isFinite(snapshotRun.currentStorageM3)
                     ? `${Math.round(snapshotRun.currentStorageM3).toLocaleString()} m³`
                     : '—'}
                 </strong></span>
-                <span>Plan Beta avoided volume<br /><strong className="text-green-700">
+                <span>Plan Beta avoided volume<br /><strong className={darkTheme ? 'text-emerald-400' : 'text-green-700'}>
                   {planBeta?.avoidedSurfaceVolumeM3 != null
                     ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
                     : 'No matching comparison'}
@@ -343,25 +367,25 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
               </div>
             </>
           ) : (
-            <div className="text-gray-500">
+            <div className={darkTheme ? 'text-storm-300' : 'text-gray-500'}>
               {snapshot?.simulation?.status === 'STALE_RUN'
                 ? 'The saved simulation is stale. Run a fresh Golden Journey to refresh this snapshot.'
                 : snapshotError || 'No stored simulation run yet. Open DELTA Engine and complete the Golden Journey.'}
             </div>
           )}
           {snapshotRun && !snapshotMatchesEvaluation && (
-            <p className="mt-1 text-[10px] text-gray-500">
+            <p className={`mt-1 text-[10px] ${darkTheme ? 'text-storm-300' : 'text-gray-500'}`}>
               Plan Beta metrics are hidden until the saved run and evaluation have the same canonical scenario and disruption set.
             </p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
-            <span className="text-gray-600">Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
-            {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className="text-orange-700 underline">Open Ops Center</button>}
+            <span className={darkTheme ? 'text-storm-300' : 'text-gray-600'}>Confluence audit link appears on the Decision &amp; Briefing screen after Publish.</span>
+            {onOpenFullApp && <button type="button" onClick={onOpenFullApp} className={`underline ${darkTheme ? 'text-safety-orange' : 'text-orange-700'}`}>Open Ops Center</button>}
           </div>
         </div>
       )}
 
-      {!issueKey ? <div className="p-3 rounded bg-gray-50 border border-gray-200 text-gray-600 text-[11px]">Open this panel from a real Jira issue to load its linked decision.</div> : isLoading ? (
+      {!issueKey ? <div className={`p-3 rounded border text-[11px] ${darkTheme ? 'bg-onyx-900 border-onyx-800 text-storm-300' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>Open this panel from a real Jira issue to load its linked decision.</div> : isLoading ? (
         <div className="p-6 text-center text-gray-500 space-y-2">
           <RefreshCw className="w-5 h-5 animate-spin mx-auto text-orange-600" />
           <div>Querying Forge KVS for issue-linked decision records...</div>
@@ -680,10 +704,19 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({ initialIssueKey, onOpenF
       )}
 
       {/* Model Limitations Notice (Truth Gate) */}
-      <div className="p-2.5 rounded bg-gray-50 border border-gray-200 flex items-start gap-2 text-[10px] text-gray-600">
-        <Info className="w-3.5 h-3.5 text-gray-500 flex-shrink-0 mt-0.5" />
+      <div
+        className={`p-2.5 rounded border flex items-start gap-2 text-[10px] ${
+          darkTheme
+            ? 'bg-storm-950/60 border-storm-800 text-storm-300'
+            : 'bg-gray-50 border-gray-200 text-gray-600'
+        }`}
+      >
+        <Info className={`w-3.5 h-3.5 flex-shrink-0 mt-0.5 ${darkTheme ? 'text-storm-400' : 'text-gray-500'}`} />
         <div>
-          <span className="font-bold text-gray-700">SCIENTIFIC SCREENING NOTICE:</span> 2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
+          <span className={`font-bold ${darkTheme ? 'text-storm-200' : 'text-gray-700'}`}>
+            SCIENTIFIC SCREENING NOTICE:
+          </span>{' '}
+          2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
         </div>
       </div>
     </div>

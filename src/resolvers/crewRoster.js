@@ -584,110 +584,233 @@ export async function getProjectComponents(projectKey, authContext = null, custo
   }
 }
 
+export function getRoleSplitForPlan(planId) {
+  const id = String(planId || '').toLowerCase();
+  if (id.includes('gamma') || id.includes('jetting') || id.includes('culvert')) {
+    return [
+      {
+        specialty: 'HYDRO_JETTING',
+        specialtyName: 'Culvert Jetting Operators',
+        agency: 'BWSC',
+        componentKeywords: ['culvert', 'jetting', 'drainage', 'hydro'],
+        roleBrief: 'Clear blocked culvert intake using high-pressure Vactor hydro-jetting and winch rigging',
+        tools: [
+          'High-Pressure Hydro-Jetting Unit (3,000 PSI / 80 GPM)',
+          'Heavy-Duty Winch & Rigging Assembly',
+          'Debris Vacuum & Containment Bin'
+        ]
+      },
+      {
+        specialty: 'CONFINED_SAFETY',
+        specialtyName: 'Confined-Space Safety & Bypass',
+        agency: 'Boston PWD / OEM',
+        componentKeywords: ['safety', 'bypass', 'ems', 'flood barrier'],
+        roleBrief: 'Monitor confined-space air quality, stage sump bypass pump, and enforce retrieval safety',
+        tools: [
+          'Multi-Gas Atmospheric Safety Monitors (O2/H2S/CO/LEL)',
+          'Emergency Sump Bypass Pump & Layflat Hose',
+          'Personal Protective Equipment (PPE) & Retrieval Tripod'
+        ]
+      }
+    ];
+  }
+  if (id.includes('alpha') || id.includes('barrier') || id.includes('sandbag')) {
+    return [
+      {
+        specialty: 'FLOOD_BARRIER',
+        specialtyName: 'Flood Barrier Crew',
+        agency: 'Boston PWD / OEM',
+        componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
+        roleBrief: 'Deploy rapid-modular flood barriers and sandbag crest along hospital ingress corridor',
+        tools: [
+          'Rapid-Deployable Modular Flood Barriers',
+          '1,200 Rapid Polypropylene Sandbags (Filled)',
+          '200 m 6-mil Geotextile Seepage Membrane & Anchors'
+        ]
+      },
+      {
+        specialty: 'SITE_SAFETY',
+        specialtyName: 'Site Safety & Traffic Control',
+        agency: 'Boston EMS / OEM',
+        componentKeywords: ['safety', 'traffic', 'ems', 'mobile pump'],
+        roleBrief: 'Maintain ambulance bay detour signage, barricades, and perimeter passability checks',
+        tools: [
+          'Ambulance Corridor Detour Signage',
+          'Road-Closure Barricades & Safety Flares',
+          'Perimeter Ingress Check Kit'
+        ]
+      }
+    ];
+  }
+  if (id.includes('custom')) {
+    return [
+      {
+        specialty: 'MOBILE_PUMP',
+        specialtyName: 'Mobile Pump Operators',
+        agency: 'BWSC',
+        componentKeywords: ['mobile pump', 'pump', 'dewatering'],
+        roleBrief: 'Stage and operate mobile suction pump at deepest ponding depression',
+        tools: [
+          '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
+          '150 m Discharge Lay-Flat Hose & Strainer Basket',
+          'Fuel Transfer Drum & Spill Booms'
+        ]
+      },
+      {
+        specialty: 'FLOOD_BARRIER',
+        specialtyName: 'Flood Barrier Crew',
+        agency: 'Boston PWD / OEM',
+        componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
+        roleBrief: 'Erect targeted flood barrier perimeter to deflect sheet flow away from hospital access',
+        tools: [
+          'Rapid-Deployable Modular Flood Barriers',
+          '500× Sandbag Pallet & Geotextile Anchors'
+        ]
+      },
+      {
+        specialty: 'SITE_SAFETY',
+        specialtyName: 'Site Safety & Traffic Control',
+        agency: 'Boston EMS / OEM',
+        componentKeywords: ['safety', 'traffic', 'ems', 'culvert', 'jetting'],
+        roleBrief: 'Manage hose crossovers, emergency corridor barricades, and downstream ponding watch',
+        tools: [
+          'Traffic Hose Ramps & Cable Crossovers',
+          'Perimeter Barricades & High-Visibility Signage',
+          'Ingress Clearance Verification Kit'
+        ]
+      }
+    ];
+  }
+  return [
+    {
+      specialty: 'MOBILE_PUMP',
+      specialtyName: 'Mobile Pump Operators',
+      agency: 'BWSC',
+      componentKeywords: ['mobile pump', 'pump', 'dewatering'],
+      roleBrief: 'Stage and operate 2.0 m³/s trailer-mounted diesel suction pump at retention channel',
+      tools: [
+        '2.0 m³/s Trailer-Mounted Diesel Suction Pump (Godwin HL250M)',
+        '150 m Discharge Lay-Flat Hose',
+        'Suction Strainer Basket',
+        'Fuel Transfer Drum & Spill Booms'
+      ]
+    },
+    {
+      specialty: 'SITE_SAFETY',
+      specialtyName: 'Site Safety & Traffic Control',
+      agency: 'Boston PWD / OEM',
+      componentKeywords: ['safety', 'traffic', 'ems', 'flood barrier', 'culvert'],
+      roleBrief: 'Deploy traffic hose ramps, perimeter barricades, and monitor ambulance ingress',
+      tools: [
+        'Traffic Hose Ramps & Cable Crossovers',
+        'Perimeter Barricades & High-Visibility Signage',
+        'Ingress Clearance Verification Kit'
+      ]
+    }
+  ];
+}
+
 export function resolveNativeJiraRoutingForPlan(
   planId,
   projectKey,
   { components = [], usersWithWorkload = [] } = {}
 ) {
   const id = String(planId || '').toLowerCase();
-  const isGamma = id.includes('gamma') || id.includes('jetting') || id.includes('culvert');
   const isAlpha = id.includes('alpha') || id.includes('barrier') || id.includes('sandbag');
   const isCustom = id.includes('custom');
 
-  const keywords = isGamma
-    ? ['culvert', 'jetting', 'drainage', 'hydro']
-    : isAlpha
-    ? ['flood barrier', 'barrier', 'sandbag']
-    : isCustom
-    ? ['mobile pump', 'flood barrier', 'pump', 'barrier']
-    : ['mobile pump', 'pump', 'dewatering'];
-
-  const specialtyId = isGamma
-    ? 'HYDRO_JETTING'
-    : isAlpha
-    ? 'FLOOD_BARRIER'
-    : 'MOBILE_PUMP';
-  const specialty = CREW_SPECIALTIES[specialtyId];
+  const roleSplit = getRoleSplitForPlan(planId);
   const equipmentChecklist = getPlanEquipmentChecklist(planId);
   const leadAgency = isAlpha ? 'Boston PWD / OEM' : isCustom ? 'Boston PWD / BWSC Unified' : 'BWSC';
 
-  const matchedComponents = (Array.isArray(components) ? components : []).filter((c) => {
-    const lower = String(c?.name || '').toLowerCase();
-    return keywords.some((kw) => lower.includes(kw));
-  });
+  const compList = Array.isArray(components) ? components : [];
+  const sortedUsers = [...(Array.isArray(usersWithWorkload) ? usersWithWorkload : [])]
+    .filter((u) => u?.accountId)
+    .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
+  const workloadById = new Map(sortedUsers.map((u) => [u.accountId, u]));
 
-  const componentWithLead = matchedComponents.find((c) => c?.lead?.accountId);
-  const workloadById = new Map(
-    (Array.isArray(usersWithWorkload) ? usersWithWorkload : [])
-      .filter((u) => u?.accountId)
-      .map((u) => [u.accountId, u])
-  );
-
+  const matchedComponents = [];
+  const seenCompIds = new Set();
+  const usedAccountIds = new Set();
   const recommendedCrew = [];
-  let routingSource = 'JIRA_UNASSIGNED';
+  let hasComponentLead = false;
+  let hasLeastLoaded = false;
 
-  if (componentWithLead) {
-    routingSource = 'JIRA_COMPONENT_LEAD';
-    const leadUser = workloadById.get(componentWithLead.lead.accountId);
-    recommendedCrew.push({
-      specialty: specialtyId,
-      specialtyName: specialty.name,
-      agency: specialty.agency,
-      componentName: componentWithLead.name,
-      roleBrief: specialty.description,
-      toolsToBring: equipmentChecklist,
-      user: {
-        accountId: componentWithLead.lead.accountId,
-        displayName: componentWithLead.lead.displayName || leadUser?.displayName || componentWithLead.lead.accountId
-      },
-      openTicketCount: leadUser?.openTicketCount ?? 0
+  for (const role of roleSplit) {
+    const roleComps = compList.filter((c) => {
+      const lower = String(c?.name || '').toLowerCase();
+      return role.componentKeywords.some((kw) => lower.includes(kw));
     });
-  } else if (Array.isArray(usersWithWorkload) && usersWithWorkload.length > 0) {
-    routingSource = 'JIRA_LEAST_LOADED_MEMBER';
-    const sorted = [...usersWithWorkload]
-      .filter((u) => u?.accountId)
-      .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
-    const primary = sorted[0];
-    if (primary) {
-      recommendedCrew.push({
-        specialty: specialtyId,
-        specialtyName: specialty.name,
-        agency: specialty.agency,
-        roleBrief: specialty.description,
-        toolsToBring: equipmentChecklist,
-        user: {
-          accountId: primary.accountId,
-          displayName: primary.displayName || primary.accountId,
-          emailAddress: primary.emailAddress || ''
-        },
-        openTicketCount: primary.openTicketCount ?? 0
-      });
+    for (const c of roleComps) {
+      if (c?.id && !seenCompIds.has(c.id)) {
+        seenCompIds.add(c.id);
+        matchedComponents.push({ id: c.id, name: c.name });
+      }
     }
-    if (isCustom && sorted.length > 1) {
-      const secondary = sorted[1];
-      const barrierSpec = CREW_SPECIALTIES.FLOOD_BARRIER;
+
+    const unusedLeadComp = roleComps.find((c) => c?.lead?.accountId && !usedAccountIds.has(c.lead.accountId));
+    const anyLeadComp = unusedLeadComp || roleComps.find((c) => c?.lead?.accountId);
+
+    let pickedUser = null;
+    let componentId = anyLeadComp?.id || roleComps[0]?.id || null;
+    let componentName = anyLeadComp?.name || roleComps[0]?.name || null;
+
+    if (unusedLeadComp) {
+      hasComponentLead = true;
+      usedAccountIds.add(unusedLeadComp.lead.accountId);
+      const u = workloadById.get(unusedLeadComp.lead.accountId);
+      pickedUser = {
+        accountId: unusedLeadComp.lead.accountId,
+        displayName: unusedLeadComp.lead.displayName || u?.displayName || unusedLeadComp.lead.accountId
+      };
+    } else if (sortedUsers.length > 0) {
+      hasLeastLoaded = true;
+      const unusedUser = sortedUsers.find((u) => !usedAccountIds.has(u.accountId));
+      const fallbackLeadUser = !unusedUser && anyLeadComp?.lead?.accountId ? anyLeadComp.lead : null;
+      const chosen = unusedUser || fallbackLeadUser || sortedUsers[0];
+      if (chosen?.accountId) {
+        usedAccountIds.add(chosen.accountId);
+        pickedUser = {
+          accountId: chosen.accountId,
+          displayName: chosen.displayName || chosen.accountId,
+          emailAddress: chosen.emailAddress || ''
+        };
+      }
+    } else if (anyLeadComp?.lead?.accountId) {
+      hasComponentLead = true;
+      pickedUser = {
+        accountId: anyLeadComp.lead.accountId,
+        displayName: anyLeadComp.lead.displayName || anyLeadComp.lead.accountId
+      };
+    }
+
+    if (pickedUser) {
       recommendedCrew.push({
-        specialty: 'FLOOD_BARRIER',
-        specialtyName: barrierSpec.name,
-        agency: barrierSpec.agency,
-        roleBrief: barrierSpec.description,
-        toolsToBring: getPlanEquipmentChecklist('plan-alpha'),
-        user: {
-          accountId: secondary.accountId,
-          displayName: secondary.displayName || secondary.accountId,
-          emailAddress: secondary.emailAddress || ''
-        },
-        openTicketCount: secondary.openTicketCount ?? 0
+        specialty: role.specialty,
+        specialtyName: role.specialtyName,
+        agency: role.agency,
+        componentId,
+        componentName,
+        roleBrief: role.roleBrief,
+        toolsToBring: role.tools,
+        user: pickedUser,
+        openTicketCount: workloadById.get(pickedUser.accountId)?.openTicketCount ?? 0
       });
     }
   }
+
+  const routingSource = hasComponentLead
+    ? 'JIRA_COMPONENT_LEAD'
+    : hasLeastLoaded
+    ? 'JIRA_LEAST_LOADED_MEMBER'
+    : 'JIRA_UNASSIGNED';
 
   return {
     planId,
     projectKey,
     leadAgency,
     routingSource,
-    matchedComponents: matchedComponents.map((c) => ({ id: c.id, name: c.name })),
+    matchedComponents,
     equipmentChecklist,
     recommendedCrew,
     shortageWarnings: []
