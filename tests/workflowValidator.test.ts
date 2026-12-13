@@ -196,6 +196,46 @@ describe('Jira Workflow Validator Gate Suite', () => {
     expect(validateWorkflowValidatorConfig({}).allowAdminFallback).toBe(true);
   });
 
+  it('allows a newly dispatched Administrators-fallback ticket (PLAT-33522 pattern) while blocking unlinked PLAT-33525', async () => {
+    const storage = {
+      store: new Map<string, any>([
+        ['issue-decision:PLAT-33522', 'DEC-MXM09PLX-JUHE'],
+        ['decision:DEC-MXM09PLX-JUHE', {
+          decisionId: 'DEC-MXM09PLX-JUHE',
+          status: 'DISPATCHED',
+          projectKey: 'PLAT',
+          linkedIssueKey: 'PLAT-33522',
+          scenarioHash: VALID_SCENARIO.scenarioHash,
+          scenarioHashVersion: VALID_SCENARIO.scenarioHashVersion,
+          canonicalScenario: VALID_SCENARIO.canonicalScenario,
+          humanApprover: {
+            displayName: 'Duty Incident Commander',
+            role: 'Administrators',
+            authorizedVia: 'administrators-fallback',
+            fallback: true
+          }
+        }]
+      ]),
+      async get(key: string) { return this.store.get(key); },
+      async set(key: string, value: any) { this.store.set(key, value); },
+      async delete(key: string) { this.store.delete(key); }
+    };
+
+    const defaultConfig = validateWorkflowValidatorConfig({ projectKey: 'PLAT' });
+    const passResult = await validateTransition({
+      issue: { key: 'PLAT-33522' },
+      configuration: defaultConfig
+    }, storage);
+    expect(passResult).toEqual({ result: true });
+
+    const blockResult = await validateTransition({
+      issue: { key: 'PLAT-33525' },
+      configuration: defaultConfig
+    }, storage);
+    expect(blockResult.result).toBe(false);
+    expect(blockResult.errorMessage).toBe(GATE_ERROR_MESSAGES.NO_DECISION_RECORD('PLAT-33525'));
+  });
+
   it('bypasses a shared-workflow transition outside its configured project without reading KVS', async () => {
     const storage = {
       async get() { throw new Error('KVS should not be read for a non-target project'); }

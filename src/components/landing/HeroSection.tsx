@@ -23,9 +23,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
         {/* Hero Slogan & Title */}
         <div className="max-w-3xl">
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-display font-bold tracking-tight text-storm-50 leading-[1.08] mb-4">
-            Decision Engine for <br />
+            Urban Flood Physics &amp; <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
-              Local Terrain & Action.
+              Governed Jira Dispatch.
             </span>
           </h1>
 
