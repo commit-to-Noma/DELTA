@@ -31,6 +31,16 @@ export async function invokeSafe(functionKey: string, payload?: any): Promise<an
     return forgeInvokeFn(functionKey, payload);
   }
 
+  if (isRunningInIframe) {
+    return {
+      success: false,
+      error: {
+        code: 'FORGE_BRIDGE_UNAVAILABLE',
+        message: 'Forge bridge is unavailable in this Jira iframe. Reload the page and retry.'
+      }
+    };
+  }
+
   // Local fallback for standalone browser inspection
   if (functionKey === 'listDecisions') {
     try {
@@ -50,15 +60,15 @@ export async function invokeSafe(functionKey: string, payload?: any): Promise<an
         ...payload,
         decisionId,
         schemaVersion: '2.0.0',
-        scenarioHash: payload?.scenarioHash || 'sha256:7f8e3a2b1c4d9e0f',
+        scenarioHash: payload?.scenarioHash || 'local-preview-unhashed',
         chosenPlan: payload?.chosenPlan || {
           planId: 'plan-gamma',
           name: 'Plan Gamma: Emergency High-Velocity Culvert Jetting'
         },
         humanApprover: {
-          displayName: payload?.humanApprover?.displayName || 'Cmdr. Vance',
+          displayName: payload?.humanApprover?.displayName || 'Local Preview Commander',
           role: 'Incident Commander',
-          accountId: 'qm:commander-vance',
+          accountId: 'local-preview-session',
           authorizationPolicy: 'Incident Commander Role Verification',
           approvalTimestamp: new Date().toISOString(),
           verifiedAt: new Date().toISOString()

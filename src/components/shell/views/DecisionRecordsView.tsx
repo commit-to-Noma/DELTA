@@ -303,15 +303,17 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
                 <span>{isLoading ? 'REFRESHING...' : 'REFRESH KVS'}</span>
               </button>
 
-              <button
-                id="btn-execute-kvs-smoke-test"
-                onClick={handleExecuteSmokeTestWrite}
-                disabled={writeStatus.type === 'loading'}
-                className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
-              </button>
+              {typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1' && (
+                <button
+                  id="btn-execute-kvs-smoke-test"
+                  onClick={handleExecuteSmokeTestWrite}
+                  disabled={writeStatus.type === 'loading'}
+                  className="px-3.5 py-1.5 rounded bg-safety-orange hover:bg-safety-hover text-white font-bold flex items-center gap-1.5 transition-colors shadow-tactical disabled:opacity-50"
+                >
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  <span>{writeStatus.type === 'loading' ? 'COMMITTING TO KVS...' : 'WRITE TEST DECISION (DEC-TEST-0001)'}</span>
+                </button>
+              )}
             </div>
           </div>
 

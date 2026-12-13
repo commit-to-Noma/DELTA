@@ -704,8 +704,8 @@ export function getSeedWorkOrders(): OperationalWorkOrder[] {
       approvalTimestamp: '2026-11-25T14:30:00.000Z'
     },
     engineeringRationale: 'Plan Gamma addresses complete culvert blockage at Brookline Ave intake, modeling a 12.5 m³/s nominal capacity heuristic that avoids 22 m³ of surface floodwater along primary hospital access corridors under screening simulation.',
-    linkedIssueKey: 'PLAT-4902',
-    linkedAt: '2026-11-25T14:32:00.000Z'
+    linkedIssueKey: undefined,
+    linkedAt: undefined
   };
 
   const seedBetaDecision = {
@@ -772,7 +772,7 @@ export function getSeedWorkOrders(): OperationalWorkOrder[] {
     linkedAt: undefined
   };
 
-  const woGamma = prepareWorkOrderFromDecision(seedGammaDecision, 'JIRA_LINKED', 'WO-DEC-2026-081-gamma');
+  const woGamma = prepareWorkOrderFromDecision(seedGammaDecision, 'COMMANDER_STAGED', 'WO-DEC-2026-081-gamma');
   const woBeta = prepareWorkOrderFromDecision(seedBetaDecision, 'COMMANDER_STAGED', 'WO-DEC-2026-080-beta');
   const woAlpha = prepareWorkOrderFromDecision(seedAlphaDecision, 'PREPARED_DRAFT', 'WO-DEC-2026-079-alpha');
 
