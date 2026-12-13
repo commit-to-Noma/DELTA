@@ -133,7 +133,7 @@ export const OperationalTicketsView: React.FC = () => {
       } else {
         const raw = res?.error?.message || res?.message || '';
         const friendly = /not found/i.test(raw)
-          ? 'This work order is a demo seed — its decision was never approved on the server, so there is nothing to dispatch. Go to Step 2 → Approve Decision (a real work order is created automatically), then come back and dispatch that one. (Nothing was created.)'
+          ? 'This work order is a demo seed: its decision was never approved on the server, so there is nothing to dispatch. Go to Step 2 -> Approve Decision (a real work order is created automatically), then come back and dispatch that one. (Nothing was created.)'
           : raw || 'Live dispatch requires Forge Jira access; no ticket was created.';
         setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'error', message: friendly } }));
         setActionNotice(friendly);
@@ -360,14 +360,14 @@ export const OperationalTicketsView: React.FC = () => {
                 usedAccs.add(lead.accountId);
                 leadId = lead.accountId;
                 const leadWl = sortedUsers.find((u) => u.accountId === lead.accountId);
-                const wlText = leadWl ? (leadWl.openTicketCount === 0 ? '0 active tasks · Available' : `${leadWl.openTicketCount} active`) : 'Component Lead';
-                assigneeText = `${comp.name} → @${lead.displayName} (${wlText})`;
+                const wlText = leadWl ? (leadWl.openTicketCount === 0 ? 'Available (0 open)' : `${leadWl.openTicketCount} open`) : 'Component Lead';
+                assigneeText = `${comp.name} -> @${lead.displayName} (${wlText})`;
               } else if (sortedUsers.length > 0) {
                 const pick = sortedUsers.find((u) => !usedAccs.has(u.accountId)) || sortedUsers[0];
                 usedAccs.add(pick.accountId);
                 leadId = pick.accountId;
-                const wlText = (pick.openTicketCount ?? 0) === 0 ? '0 active tasks · Available' : `${pick.openTicketCount} active`;
-                assigneeText = `${comp ? `${comp.name} → ` : ''}@${pick.displayName} (${wlText})`;
+                const wlText = (pick.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${pick.openTicketCount} open`;
+                assigneeText = `${comp ? `${comp.name} -> ` : ''}@${pick.displayName} (${wlText})`;
               } else if (comp) {
                 assigneeText = `${comp.name} (Component Lead)`;
               }
@@ -375,7 +375,7 @@ export const OperationalTicketsView: React.FC = () => {
                 || sortedUsers.find((u) => u.accountId !== leadId);
               if (crewMate) {
                 usedAccs.add(crewMate.accountId);
-                const mateWl = (crewMate.openTicketCount ?? 0) === 0 ? '0 active · Available' : `${crewMate.openTicketCount} active`;
+                const mateWl = (crewMate.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${crewMate.openTicketCount} open`;
                 assigneeText += ` + @${crewMate.displayName} (${mateWl})`;
               }
               return { ...r, assigneeText };
@@ -459,23 +459,26 @@ export const OperationalTicketsView: React.FC = () => {
                       </span>
                       {routingLoading && <span className="text-storm-300 font-normal">Syncing Jira leads…</span>}
                     </div>
+                    <div className="px-3 py-1.5 bg-onyx-950 border-b border-onyx-800 text-[10px] text-storm-300">
+                      Command Chain: <strong className="text-storm-100">Incident Commander</strong> -&gt; <strong className="text-storm-100">{roleSplit.length} Task Force Leads</strong> -&gt; <strong className="text-storm-100">Jira Support Coordinators &amp; Field Units</strong>
+                    </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-[11px]">
+                      <table className="w-full table-fixed text-left text-[11px]">
                         <thead>
                           <tr className="border-b border-onyx-800 text-[10px] text-storm-300 uppercase">
-                            <th className="py-1.5 px-3">Component / ICS Task Force</th>
-                            <th className="py-1.5 px-3">Task Force Lead</th>
-                            <th className="py-1.5 px-3">Crew Size</th>
-                            <th className="py-1.5 px-3">Equipment Package</th>
+                            <th className="w-[26%] py-1.5 px-3">Component / ICS Task Force</th>
+                            <th className="w-[30%] py-1.5 px-3">Jira Coordinators (Lead + Support)</th>
+                            <th className="w-[14%] py-1.5 px-3">Field Unit Template (ICS)</th>
+                            <th className="w-[30%] py-1.5 px-3">Equipment Package</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-onyx-850">
                           {resolvedRows.map((row) => (
                             <tr key={row.role}>
-                              <td className="py-2 px-3 font-bold text-white">{row.role}</td>
-                              <td className="py-2 px-3 text-emerald-300 whitespace-nowrap">{row.assigneeText}</td>
-                              <td className="py-2 px-3 text-cyan-300 whitespace-nowrap font-bold">{row.crewSize} personnel</td>
-                              <td className="py-2 px-3 text-storm-200 font-sans">{row.tools.join(' · ')}</td>
+                              <td className="py-2 px-3 font-bold text-white align-top">{row.role}</td>
+                              <td className="py-2 px-3 text-emerald-300 align-top break-words">{row.assigneeText}</td>
+                              <td className="py-2 px-3 text-cyan-300 align-top font-bold">{row.crewSize} personnel</td>
+                              <td className="py-2 px-3 text-storm-200 font-sans align-top">{row.tools.join(' · ')}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -511,7 +514,7 @@ export const OperationalTicketsView: React.FC = () => {
                         </a>
                       ) : isDemoWorkOrder(wo) ? (
                         <span className="px-3 py-1 rounded bg-onyx-800 border border-onyx-700 text-storm-300 text-xs">
-                          Example template — approve a decision in Step 2 to dispatch
+                          Example template: approve a decision in Step 2 to dispatch
                         </span>
                       ) : (
                         <button
@@ -695,7 +698,7 @@ export const OperationalTicketsView: React.FC = () => {
             return (
               <>
                 {real.length === 0 && (
-                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet — approve a decision in Step 2 to create one, then dispatch it here.</div>
+                  <div className="p-6 text-center bg-onyx-900 border border-onyx-800 rounded-lg text-storm-300 font-mono text-xs">No real work orders yet: approve a decision in Step 2 to create one, then dispatch it here.</div>
                 )}
                 {[...real]
                   .sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''))

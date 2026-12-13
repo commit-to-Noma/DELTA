@@ -38,6 +38,7 @@
  */
 
 import { kvs as forgeKvs } from '@forge/kvs';
+import api, { route } from '@forge/api';
 import {
   verifyIncidentCommanderAuthorization,
   AUTHORIZATION_POLICY_NAME
@@ -393,9 +394,23 @@ export async function recordDecision(payload, storageOverride = null, authContex
   }
 
   // 7. Enforce Server-Certified Approver Identity (Client cannot spoof role or timestamp)
+  let resolvedDisplayName = payload.humanApprover?.displayName;
+  if (!resolvedDisplayName || resolvedDisplayName === 'Duty Incident Commander' || resolvedDisplayName === 'Incident Commander') {
+    const hasForge = typeof globalThis !== 'undefined' &&
+      (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+    if (hasForge && !authContext?.customRoleClient) {
+      try {
+        const myselfResp = await api.asUser().requestJira(route`/rest/api/3/myself`);
+        if (myselfResp.ok) {
+          const myself = await myselfResp.json();
+          if (myself?.displayName) resolvedDisplayName = myself.displayName;
+        }
+      } catch { /* fall back to default display name */ }
+    }
+  }
   const serverTimestamp = new Date().toISOString();
   const verifiedApprover = {
-    displayName: payload.humanApprover?.displayName || 'Incident Commander',
+    displayName: resolvedDisplayName || 'Incident Commander',
     accountId: serverAccountId,
     role: auth.role || 'Incident Commander',
     authorizedVia: auth.authorizedVia || null,

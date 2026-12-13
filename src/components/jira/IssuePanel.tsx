@@ -104,7 +104,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
         const targetIssueKey = initialIssueKey || ctx?.extension?.issue?.key || '';
         setJiraSiteUrl(ctx?.siteUrl || ctx?.extension?.siteUrl || null);
         if (targetIssueKey) setIssueKey(targetIssueKey);
-        await fetchSnapshot(targetIssueKey || undefined, () => active);
+        await fetchSnapshot(targetIssueKey || latestDispatchedIssueKey || undefined, () => active);
       } catch (error) {
         if (active) {
           setSnapshotError(error instanceof Error ? error.message : String(error));
@@ -262,7 +262,9 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
               )}
             </div>
             <div className={`text-[10px] font-sans ${darkTheme ? 'text-storm-300' : 'text-gray-500'}`}>
-              2D Diffusive-Wave Hydrodynamic Screening Ledger
+              {darkTheme && !issueKey
+                ? 'Live Jira Issue Panel Preview (also embedded on every dispatched ticket under Apps -> DELTA Engine)'
+                : '2D Diffusive-Wave Hydrodynamic Screening Ledger'}
             </div>
           </div>
         </div>
@@ -683,7 +685,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                 >
                   {availableDecisions.map((d) => (
                     <option key={d.decisionId} value={d.decisionId} disabled={d.status !== 'APPROVED'}>
-                      {d.decisionId} — {d.chosenPlan.name} ({d.humanApprover?.displayName || 'Commander'}) · {d.status}
+                      {d.decisionId} | {d.chosenPlan.name} ({d.humanApprover?.displayName || 'Commander'}) · {d.status}
                     </option>
                   ))}
                 </select>

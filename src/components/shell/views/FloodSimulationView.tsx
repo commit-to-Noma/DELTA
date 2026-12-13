@@ -227,7 +227,7 @@ export const FloodSimulationView: React.FC = () => {
           .join(' + ');
         setAutoSuggestNotice(`Auto-Suggested protective mitigations: ${summary}`);
       } else {
-        setAutoSuggestNotice('No flooded cells above threshold yet — run the storm or enable a drain blockage first.');
+        setAutoSuggestNotice('No flooded cells above threshold yet. Run the storm or enable a drain blockage first.');
       }
     } catch (error) {
       console.error('Auto-suggest failed:', error);
@@ -405,7 +405,7 @@ export const FloodSimulationView: React.FC = () => {
           massBalanceErrorM3: Math.round(simStateRef.current.accounting.massBalanceErrorM3 * 100) / 100
         })
       });
-      setSaveTelemetryStatus(res?.success ? 'Snapshot saved — now live for Rovo & Jira Issue Panels' : (res as any)?.error?.message || 'Snapshot save failed');
+      setSaveTelemetryStatus(res?.success ? 'Snapshot saved: now live for Rovo & Jira Issue Panels' : (res as any)?.error?.message || 'Snapshot save failed');
     } catch (err: any) {
       setSaveTelemetryStatus(err?.message || 'Snapshot save failed');
     }
@@ -446,7 +446,7 @@ export const FloodSimulationView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3 h-full font-sans">
-      <StageIntro subtitle="Enter the active rainfall forecast and any field-reported drain blockages — DELTA simulates where water pools so you can compare plans in Step 2." />
+      <StageIntro subtitle="Enter the active rainfall forecast and any field-reported drain blockages. DELTA simulates where water pools so you can compare plans in Step 2." />
 
       {/* Balanced 2-Column Command Layout (7 / 12 Tight Square Map + 5 / 12 Incident Inputs & Telemetry) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 flex-1 min-h-0">
@@ -597,6 +597,66 @@ export const FloodSimulationView: React.FC = () => {
             </span>
           </div>
 
+          {/* 1-Click Auto-Suggest Strip directly above the map canvas */}
+          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] text-storm-200 leading-snug">
+                <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
+                Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
+              </div>
+              <button
+                type="button"
+                onClick={handleAutoSuggest}
+                disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
+                  isAutoSuggesting
+                    ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
+                    : 'bg-cyan-700 hover:bg-cyan-600 text-white'
+                }`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+                <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
+              </button>
+            </div>
+            {hasCustomActions && !customPreset && sandboxResult && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-onyx-800/80 text-[11px] font-mono">
+                <span className="text-emerald-300 font-bold">
+                  Before → After: {sandboxResult.baseline.currentStorageM3.toLocaleString()} m³ → {sandboxResult.custom.currentStorageM3.toLocaleString()} m³ ({sandboxResult.delta.avoidedVolumeM3 >= 0 ? '-' : '+'}{Math.abs(sandboxResult.delta.avoidedVolumeM3).toLocaleString()} m³ avoided)
+                </span>
+                <div className="inline-flex bg-onyx-900 border border-onyx-700 rounded p-0.5 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setSandboxPreviewMode('unmitigated')}
+                    className={`px-2 py-0.5 rounded transition-colors ${
+                      sandboxPreviewMode === 'unmitigated'
+                        ? 'bg-amber-900/70 text-amber-200 font-bold'
+                        : 'text-storm-300 hover:text-white'
+                    }`}
+                  >
+                    Unmitigated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSandboxPreviewMode('with-placements')}
+                    className={`px-2 py-0.5 rounded transition-colors ${
+                      sandboxPreviewMode === 'with-placements'
+                        ? 'bg-cyan-800 text-white font-bold'
+                        : 'text-storm-300 hover:text-white'
+                    }`}
+                  >
+                    With Placements
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          {autoSuggestNotice && (
+            <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
+              {autoSuggestNotice}
+              {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
+            </div>
+          )}
+
           {/* Aspect-Matched Square Geospatial Canvas (no wide black side gutters) */}
           <div className="relative w-full aspect-square max-h-[600px] mx-auto bg-onyx-950 rounded border border-onyx-800 overflow-hidden">
             {stageMode === 'disruption-analysis' && isComputingDisruption && (
@@ -675,66 +735,6 @@ export const FloodSimulationView: React.FC = () => {
             )}
           </div>
           {canvasLayers.legend !== false && <MapLegend viewMode={effectiveCanvasViewMode} />}
-
-          {/* 1-Click Auto-Suggest Strip below Legend */}
-          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] text-storm-200 leading-snug">
-                <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
-                Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
-              </div>
-              <button
-                type="button"
-                onClick={handleAutoSuggest}
-                disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
-                  isAutoSuggesting
-                    ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
-                    : 'bg-cyan-700 hover:bg-cyan-600 text-white'
-                }`}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
-                <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
-              </button>
-            </div>
-            {hasCustomActions && !customPreset && sandboxResult && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-onyx-800/80 text-[11px] font-mono">
-                <span className="text-emerald-300 font-bold">
-                  Before → After: {sandboxResult.baseline.currentStorageM3.toLocaleString()} m³ → {sandboxResult.custom.currentStorageM3.toLocaleString()} m³ ({sandboxResult.delta.avoidedVolumeM3 >= 0 ? '−' : '+'}{Math.abs(sandboxResult.delta.avoidedVolumeM3).toLocaleString()} m³ avoided)
-                </span>
-                <div className="inline-flex bg-onyx-900 border border-onyx-700 rounded p-0.5 text-[10px]">
-                  <button
-                    type="button"
-                    onClick={() => setSandboxPreviewMode('unmitigated')}
-                    className={`px-2 py-0.5 rounded transition-colors ${
-                      sandboxPreviewMode === 'unmitigated'
-                        ? 'bg-amber-900/70 text-amber-200 font-bold'
-                        : 'text-storm-300 hover:text-white'
-                    }`}
-                  >
-                    Unmitigated
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSandboxPreviewMode('with-placements')}
-                    className={`px-2 py-0.5 rounded transition-colors ${
-                      sandboxPreviewMode === 'with-placements'
-                        ? 'bg-cyan-800 text-white font-bold'
-                        : 'text-storm-300 hover:text-white'
-                    }`}
-                  >
-                    With Placements
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          {autoSuggestNotice && (
-            <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
-              {autoSuggestNotice}
-              {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
-            </div>
-          )}
         </div>
 
         {/* Right: Active Incident Setup + Live Telemetry + Asset Inspector */}
@@ -1151,11 +1151,11 @@ export const FloodSimulationView: React.FC = () => {
                   sandboxEnabled ? 'bg-cyan-600 text-white' : 'bg-onyx-800 text-storm-300'
                 }`}
               >
-                {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON — click map' : 'OFF'}
+                {customPreset ? 'Custom grid active' : customPresetError ? 'Import blocked' : sandboxEnabled ? 'ON: click map' : 'OFF'}
               </button>
             </div>
             <p className="text-[11px] text-storm-300 leading-snug">
-              Optional What-If Sandbox — test ad-hoc pumps, barriers, or blockages here without overwriting Step 2&apos;s 3 standard plans. Turn sandbox ON only when you want map clicks to place items.
+              Optional What-If Sandbox: test ad-hoc pumps, barriers, or blockages here without overwriting Step 2&apos;s 3 standard plans. Turn sandbox ON only when you want map clicks to place items.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">

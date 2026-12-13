@@ -173,7 +173,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     customActions
   } = useIncidentWorkspace();
 
-  const [comparisonMode, setComparisonMode] = useState<ComparisonViewMode>('side-by-side');
+  const [comparisonMode, setComparisonMode] = useState<ComparisonViewMode>('delta');
   const [showFullComparisonDrawer, setShowFullComparisonDrawer] = useState<boolean>(false);
   const [showTemporalSection, setShowTemporalSection] = useState<boolean>(false);
 
@@ -289,7 +289,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     if (selectedPlanId === 'plan-custom' && customPlanDef) {
       setEngineeringRationale(
         `Plan Custom (Commander / Auto-Suggested Mix: ${customPlanDef.description}) evaluated under ${evaluatedProfileLabel} with ${disruptionLabel}. ` +
-        `2D physics estimate — verify site access and equipment clearance before field rollout.`
+        `2D physics estimate: verify site access and equipment clearance before field rollout.`
       );
     } else if (selectedPlanId === 'plan-gamma') {
       setEngineeringRationale(
@@ -473,7 +473,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         subtitle={
           hasPlanCustom
             ? 'Compare Plans Alpha, Beta, Gamma, and your Plan Custom mix against the full active storm and reported drain blockages.'
-            : 'Compare all candidate plans against the full active storm and reported drain blockages — then approve your chosen plan for Jira dispatch.'
+            : 'Compare all candidate plans against the full active storm and reported drain blockages, then approve your chosen plan for Jira dispatch.'
         }
       />
       {/* Compact Top Scenario & Plan Selection Strip */}
@@ -541,7 +541,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-mono font-bold transition-colors disabled:opacity-50"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Approve Decision — {selectedPlanId.replace('plan-', 'Plan ').toUpperCase()}</span>
+            <span>Approve Decision: {selectedPlanId.replace('plan-', 'Plan ').toUpperCase()}</span>
           </button>
 
           <button
@@ -856,7 +856,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
               {selectedPlanId === 'plan-gamma' && !activeDisruptions.some((d) => d.targetInletId === 'CULVERT-01-BROOKLINE') && (
                 <div className="bg-onyx-950 border border-cyan-800/60 rounded px-2.5 py-1.5 text-[11px] text-cyan-200 leading-snug">
-                  Brookline Avenue Culvert is currently open (nominal) — high-pressure jetting yields +0 m³ incremental drainage until a culvert blockage is reported.
+                  Brookline Avenue Culvert is currently open (nominal): high-pressure jetting yields +0 m³ incremental drainage until a culvert blockage is reported.
                 </div>
               )}
 
@@ -1160,18 +1160,29 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 Key Emergency Corridors ({evaluationResult.baseline.impassableRoadCount} → {selectedPlanMetrics.impassableRoadCount} ≥30 cm)
               </div>
               <div className="divide-y divide-onyx-850">
-                {evaluationResult.baseline.roads
-                  .slice()
-                  .sort((a, b) => b.maxDepthM - a.maxDepthM)
-                  .slice(0, 5)
-                  .map((baseR) => {
+                {(() => {
+                  const topRoads = evaluationResult.baseline.roads
+                    .slice()
+                    .sort((a, b) => b.maxDepthM - a.maxDepthM)
+                    .slice(0, 5);
+                  const nameCounts = new Map<string, number>();
+                  for (const r of topRoads) nameCounts.set(r.name, (nameCounts.get(r.name) || 0) + 1);
+                  const seenByName = new Map<string, number>();
+                  const sectionTags = ['North', 'Central', 'South'];
+                  return topRoads.map((baseR) => {
+                    const count = nameCounts.get(baseR.name) || 1;
+                    const idxForName = seenByName.get(baseR.name) || 0;
+                    seenByName.set(baseR.name, idxForName + 1);
+                    const displayRoadName = count > 1
+                      ? `${baseR.name} (${sectionTags[idxForName] || `Seg ${idxForName + 1}`})`
+                      : baseR.name;
                     const planR = selectedPlanMetrics.roads.find((r) => r.roadId === baseR.roadId);
                     const baseCm = (baseR.maxDepthM * 100).toFixed(1);
                     const planCm = ((planR?.maxDepthM ?? baseR.maxDepthM) * 100).toFixed(1);
                     const dropped = (planR?.maxDepthM ?? baseR.maxDepthM) < baseR.maxDepthM - 0.005;
                     return (
                       <div key={baseR.roadId} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                        <span className="text-storm-100 truncate">{baseR.name}</span>
+                        <span className="text-storm-100 truncate" title={`${baseR.name} (${baseR.roadId})`}>{displayRoadName}</span>
                         <span className="shrink-0 flex items-center gap-1.5 text-[10px]">
                           <span className={baseR.status === 'CRITICAL_IMPASSABLE' ? 'text-red-400' : baseR.status === 'CAUTION_MINOR_PONDING' ? 'text-amber-300' : 'text-emerald-400'}>
                             {baseCm}cm
@@ -1183,7 +1194,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                         </span>
                       </div>
                     );
-                  })}
+                  });
+                })()}
               </div>
             </div>
           </div>
@@ -1224,7 +1236,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             {effectiveRanking.recommendedPlanId && selectedPlanId !== effectiveRanking.recommendedPlanId && (
               <div className="bg-amber-950/50 border border-amber-600/80 rounded p-2.5 text-amber-200 text-[11px] space-y-1">
                 <div className="font-bold text-amber-300 uppercase">
-                  Commander Override — Non-#1 Plan Selected
+                  Commander Override: Non-#1 Plan Selected
                 </div>
                 <p className="font-sans leading-snug">
                   The solver ranked{' '}
@@ -1238,29 +1250,35 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             )}
 
-            <div className="bg-onyx-950 border border-onyx-800 rounded p-3 space-y-1.5 text-[11px]">
-              <div className="text-white font-bold">{selectedPlanDef.name}</div>
-              <div className="text-storm-300">Profile: {evaluationResult.simulationMetadata.profileLabel}</div>
-              <div className="text-storm-300">
-                Disruptions: {evaluationResult.simulationMetadata.disruptionId} · Hash:{' '}
-                <span className="text-cyan-300">{activeScenarioHash}</span>
+            <div className="bg-onyx-950 border border-onyx-800 rounded-md p-3.5 space-y-3 text-[11px]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2.5 border-b border-onyx-800/80">
+                <div className="space-y-1">
+                  <span className="text-[9px] uppercase tracking-wider text-storm-400 block">Selected Plan &amp; Storm</span>
+                  <div className="text-white font-bold leading-snug">{selectedPlanDef.name}</div>
+                  <div className="text-storm-300 text-[10px]">{evaluationResult.simulationMetadata.profileLabel}</div>
+                </div>
+                <div className="space-y-1 sm:text-right">
+                  <span className="text-[9px] uppercase tracking-wider text-storm-400 block">Scenario Integrity</span>
+                  <div className="text-cyan-300 font-bold break-all">{activeScenarioHash}</div>
+                  <div className="text-storm-300 text-[10px]">Disruptions: {evaluationResult.simulationMetadata.disruptionId}</div>
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-1.5">
-                <div>
-                  <span className="text-storm-200 block">Avoided Volume</span>
-                  <span className="text-emerald-400 font-bold">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="bg-onyx-900/90 border border-onyx-800 rounded p-2">
+                  <span className="text-[9px] uppercase text-storm-300 block">Avoided Volume</span>
+                  <span className="text-emerald-400 font-bold text-xs">
                     {selectedDiff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}{selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
                   </span>
                 </div>
-                <div>
-                  <span className="text-storm-200 block">Peak Depth Δ</span>
-                  <span className="text-white font-bold">
+                <div className="bg-onyx-900/90 border border-onyx-800 rounded p-2">
+                  <span className="text-[9px] uppercase text-storm-300 block">Peak Depth Drop</span>
+                  <span className="text-white font-bold text-xs">
                     {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
                 </div>
-                <div>
-                  <span className="text-storm-200 block">Adverse Area</span>
-                  <span className="text-amber-300 font-bold">
+                <div className="bg-onyx-900/90 border border-onyx-800 rounded p-2">
+                  <span className="text-[9px] uppercase text-storm-300 block">Localized Diversion</span>
+                  <span className="text-amber-300 font-bold text-xs">
                     {selectedDiff.spatialDeflection.adverseCellCount > 0
                       ? `~${((selectedDiff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha (${selectedDiff.spatialDeflection.adverseCellCount} blocks)`
                       : 'None'}
@@ -1269,13 +1287,13 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-[11px] text-storm-300">
+            <div className="pt-1 space-y-2">
+              <label className="flex items-center gap-2 text-[11px] text-storm-200 cursor-pointer">
                 <input type="checkbox" checked={publishToConfluence} onChange={(e) => setPublishToConfluence(e.target.checked)} />
                 <span>Publish audit page to Confluence (opt-in, OFF by default)</span>
               </label>
               {publishToConfluence && (
-                <input type="text" value={confluenceSpaceKey} onChange={(e) => setConfluenceSpaceKey(e.target.value)} placeholder="Space key (optional — first available space is auto-discovered)" aria-label="Confluence space key (optional)" className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-[11px] text-storm-100 placeholder-storm-500 focus:outline-none focus:border-cyan-500" />
+                <input type="text" value={confluenceSpaceKey} onChange={(e) => setConfluenceSpaceKey(e.target.value)} placeholder="Space key (optional: first available space is auto-discovered)" aria-label="Confluence space key (optional)" className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-[11px] text-storm-100 placeholder-storm-500 focus:outline-none focus:border-cyan-500" />
               )}
               {confluenceNotice && <div className="text-[11px] text-cyan-300">{confluenceNotice}</div>}
             </div>

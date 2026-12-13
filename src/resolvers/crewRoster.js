@@ -507,7 +507,7 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
           ...user,
           openTicketCount: count,
           activeTasks: count,
-          availabilityLabel: count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`
+          availabilityLabel: count === 0 ? 'Available (0 open)' : `${count} open`
         };
       })
       .sort((a, b) => (a.openTicketCount ?? Number.MAX_SAFE_INTEGER) - (b.openTicketCount ?? Number.MAX_SAFE_INTEGER));
@@ -674,7 +674,7 @@ export function getRoleSplitForPlan(planId) {
 export function resolveNativeJiraRoutingForPlan(
   planId,
   projectKey,
-  { components = [], usersWithWorkload = [] } = {}
+  { components = [], usersWithWorkload = [], commanderAccountId = null } = {}
 ) {
   const id = String(planId || '').toLowerCase();
   const isAlpha = id.includes('alpha') || id.includes('barrier') || id.includes('sandbag');
@@ -685,10 +685,14 @@ export function resolveNativeJiraRoutingForPlan(
   const leadAgency = isAlpha ? 'Boston PWD / OEM' : isCustom ? 'Boston PWD / BWSC Unified' : 'BWSC';
 
   const compList = Array.isArray(components) ? components : [];
-  const sortedUsers = [...(Array.isArray(usersWithWorkload) ? usersWithWorkload : [])]
+  const baseSortedUsers = [...(Array.isArray(usersWithWorkload) ? usersWithWorkload : [])]
     .filter((u) => u?.accountId)
     .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
-  const workloadById = new Map(sortedUsers.map((u) => [u.accountId, u]));
+  const nonCommanderUsers = commanderAccountId
+    ? baseSortedUsers.filter((u) => u.accountId !== commanderAccountId)
+    : baseSortedUsers;
+  const sortedUsers = nonCommanderUsers.length >= roleSplit.length ? nonCommanderUsers : baseSortedUsers;
+  const workloadById = new Map(baseSortedUsers.map((u) => [u.accountId, u]));
 
   const matchedComponents = [];
   const seenCompIds = new Set();
@@ -709,8 +713,8 @@ export function resolveNativeJiraRoutingForPlan(
       }
     }
 
-    const unusedLeadComp = roleComps.find((c) => c?.lead?.accountId && !usedAccountIds.has(c.lead.accountId));
-    const anyLeadComp = unusedLeadComp || roleComps.find((c) => c?.lead?.accountId);
+    const unusedLeadComp = roleComps.find((c) => c?.lead?.accountId && !usedAccountIds.has(c.lead.accountId) && (!commanderAccountId || nonCommanderUsers.length < roleSplit.length || c.lead.accountId !== commanderAccountId));
+    const anyLeadComp = unusedLeadComp || roleComps.find((c) => c?.lead?.accountId && (!commanderAccountId || nonCommanderUsers.length < roleSplit.length || c.lead.accountId !== commanderAccountId)) || roleComps.find((c) => c?.lead?.accountId);
 
     let pickedUser = null;
     let componentId = anyLeadComp?.id || roleComps[0]?.id || null;
@@ -762,17 +766,17 @@ export function resolveNativeJiraRoutingForPlan(
         crewMembers: [],
         openTicketCount: leadCount,
         activeTasks: leadCount,
-        availabilityLabel: leadCount === 0 ? '0 active tasks · Available' : `${leadCount} active task${leadCount === 1 ? '' : 's'}`
+        availabilityLabel: leadCount === 0 ? 'Available (0 open)' : `${leadCount} open`
       });
     }
   }
 
   // Pair additional named project teammates as Crew Members (round-robin from least-busy users)
-  if (recommendedCrew.length > 0 && sortedUsers.length > 1) {
-    const crewPool = sortedUsers.filter((u) => !usedAccountIds.has(u.accountId));
-    const roundRobinPool = crewPool.length > 0 ? crewPool : sortedUsers;
+  if (recommendedCrew.length > 0 && baseSortedUsers.length > 1) {
+    const crewPool = baseSortedUsers.filter((u) => !usedAccountIds.has(u.accountId));
+    const roundRobinPool = crewPool.length > 0 ? crewPool : baseSortedUsers;
     let cursor = 0;
-    const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor((sortedUsers.length - 1) / recommendedCrew.length) || 1));
+    const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor((baseSortedUsers.length - 1) / recommendedCrew.length) || 1));
 
     for (const member of recommendedCrew) {
       const pickedCrewmates = [];
@@ -793,7 +797,7 @@ export function resolveNativeJiraRoutingForPlan(
             emailAddress: candidate.emailAddress || '',
             openTicketCount: count,
             activeTasks: count,
-            availabilityLabel: count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`,
+            availabilityLabel: count === 0 ? 'Available (0 open)' : `${count} open`,
             role: 'Crew Member'
           });
         }

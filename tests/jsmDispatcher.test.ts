@@ -1188,7 +1188,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     const wlRes: any = await getAssignableUsersWithWorkload('PLAT', { accountId: 'u-busy' }, workloadClient);
     expect(wlRes.success).toBe(true);
     expect(wlRes.data.map((u: any) => u.accountId)).toEqual(['u-free-1', 'u-free-3', 'u-free-2', 'u-busy']);
-    expect(wlRes.data[0].availabilityLabel).toBe('0 active tasks · Available');
+    expect(wlRes.data[0].availabilityLabel).toBe('Available (0 open)');
 
     // Core 5: Plan Beta must NEVER attach Culvert Jetting Crew or Flood Barrier Crew
     const routing = resolveNativeJiraRoutingForPlan('plan-beta', 'PLAT', {
@@ -1293,9 +1293,12 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(createdPayloads[0].fields.components).toEqual([{ id: '10' }]);
     const parentText = JSON.stringify(createdPayloads[0].fields.description);
     expect(parentText).not.toContain('Culvert Jetting Crew — Emergency Corridor');
-    // Core 2: Named @mentions + workload + Watchers
+    // Core 2: Named @mentions + workload + Watchers + 3-tier Command Chain
     expect(parentText).toContain('"type":"mention"');
-    expect(parentText).toContain('0 active tasks · Available');
+    expect(parentText).toContain('Available (0 open)');
+    expect(parentText).toContain('Command Chain: Incident Commander (');
+    expect(parentText).toContain('Jira Coordinators (Lead + Support)');
+    expect(parentText).toContain('Field Unit Template (ICS)');
     expect(watcherCalls.length).toBeGreaterThanOrEqual(3);
     // Core 4: Linked work items
     expect(res.linkedWorkItems).toEqual(['PLAT-901', 'PLAT-902']);

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Settings, Sparkles } from 'lucide-react';
 import { invokeSafe } from '../../services/forgeBridge';
 
 interface SiteReadinessCardProps {
@@ -64,16 +64,15 @@ export const SiteReadinessCard: React.FC<SiteReadinessCardProps> = ({
         {loading ? (
           <RefreshCw className="h-3 w-3 animate-spin text-cyan-300" />
         ) : ready ? indicator(true) : indicator(false)}
+        <Settings className="h-3 w-3 text-storm-300 shrink-0" />
         <span className="truncate">
           {loading
             ? 'Checking readiness'
-            : ready
-              ? 'Site ready'
-              : error
-                ? 'Readiness unavailable'
-                : commanderReady
-                  ? 'Confluence setup needed'
-                  : 'Commander access needed'}
+            : ready || error
+              ? 'Governance Settings'
+              : commanderReady
+                ? 'Confluence setup needed'
+                : 'Commander access needed'}
         </span>
       </button>
     );

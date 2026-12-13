@@ -81,7 +81,7 @@ function adfTable(rows) {
 
 function formatWorkloadBadge(count) {
   if (typeof count !== 'number' || !Number.isFinite(count)) return 'Availability live';
-  return count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`;
+  return count === 0 ? 'Available (0 open)' : `${count} open`;
 }
 
 function buildCrewMentionNodes(member) {
@@ -393,8 +393,8 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
   const crewRows = [
     [
       adfCell([{ type: 'text', text: 'Component / ICS Task Force', marks: [{ type: 'strong' }] }], true),
-      adfCell([{ type: 'text', text: 'Task Force Lead', marks: [{ type: 'strong' }] }], true),
-      adfCell([{ type: 'text', text: 'Crew Size & Breakdown', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Jira Coordinators (Lead + Support)', marks: [{ type: 'strong' }] }], true),
+      adfCell([{ type: 'text', text: 'Field Unit Template (ICS)', marks: [{ type: 'strong' }] }], true),
       adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment', marks: [{ type: 'strong' }] }], true)
     ],
     ...(assignedCrew.length > 0
@@ -405,7 +405,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
             ? member.toolsToBring.join(', ')
             : effectiveEquipment.join(', ');
           const unitTitle = member.icsUnitName || member.specialtyName || member.specialty;
-          const roleLabel = member.componentName ? `${member.componentName} — ${unitTitle}` : unitTitle;
+          const roleLabel = member.componentName ? `${member.componentName}: ${unitTitle}` : unitTitle;
           const crewInfo = member.crewSize
             ? `${member.crewSize} personnel (${member.personnelBreakdown || 'ICS Task Force'})`
             : 'ICS Task Force';
@@ -441,6 +441,11 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
               ...(totalPersonnel > 0
                 ? [{ type: 'text', text: `Total Mobilized: ${totalPersonnel} responders across ${taskForceCount} ICS Task Forces (FEMA NIMS span-of-control: 1 Jira Assignee = 1 Task Force Leader)\n` }]
                 : []),
+              { type: 'text', text: 'Command Chain: Incident Commander (' },
+              ...(approver?.accountId
+                ? [{ type: 'mention', attrs: { id: approver.accountId, text: `@${approver.displayName || 'Incident Commander'}` } }]
+                : [{ type: 'text', text: approver?.displayName || 'Incident Commander' }]),
+              { type: 'text', text: `) -> ${taskForceCount} Task Force Leads -> Jira Support Coordinators & Field Units\n` },
               { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Account ID: ${approver?.accountId || 'Unavailable'} · Issued: ${issuedAt}` }
             ]
           }
@@ -515,7 +520,7 @@ export function buildSpecialistSubtaskAdf({
           {
             type: 'paragraph',
             content: [
-              { type: 'text', text: `ICS TASK FORCE FIELD BRIEFING — ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
+              { type: 'text', text: `ICS TASK FORCE FIELD BRIEFING: ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
               { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId} · Authorized by: ${decisionRecord?.humanApprover?.displayName || 'Incident Commander'} · Account ID: ${decisionRecord?.humanApprover?.accountId || 'Unavailable'}` }
             ]
           }
@@ -845,7 +850,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
 
       crewRecommendation = resolveNativeJiraRoutingForPlan(planId, projectKey, {
         components,
-        usersWithWorkload
+        usersWithWorkload,
+        commanderAccountId: decision?.humanApprover?.accountId || authenticatedCaller
       });
 
       if (!crewRecommendation?.recommendedCrew?.length) {

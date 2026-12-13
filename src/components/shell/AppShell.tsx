@@ -127,7 +127,7 @@ const CatchmentSwitcher: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className="flex max-w-[190px] items-center gap-2 px-2.5 py-1 rounded bg-onyx-950 border border-onyx-800 hover:border-onyx-700 text-[11px] font-sans text-storm-300 transition-all duration-200 ease-in-out truncate focus:outline-none focus:ring-2 focus:ring-safety-orange/30"
         aria-label={`Active district: ${activeOption.name}. Change district`}
-        title="Each municipal EOC configures its own district—Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid."
+        title="Each municipal EOC configures its own district. Boston Longwood is preloaded with real USGS/OSM terrain, with instant switching to another screening district or custom city grid."
       >
         <MapPin className="w-3.5 h-3.5 flex-shrink-0 text-storm-300" />
         <span className="text-storm-100 font-semibold truncate">
@@ -561,7 +561,12 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                 <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                   <IssuePanel
                     darkTheme
-                    latestDispatchedIssueKey={workOrders.find((w) => !isDemoWorkOrder(w) && w.jiraIntegration?.linkedIssueKey)?.jiraIntegration?.linkedIssueKey}
+                    latestDispatchedIssueKey={
+                      workOrders
+                        .filter((w) => !isDemoWorkOrder(w) && w.jiraIntegration?.linkedIssueKey)
+                        .slice()
+                        .sort((a, b) => Date.parse(b.jiraIntegration?.linkedAt || b.createdAt || '') - Date.parse(a.jiraIntegration?.linkedAt || a.createdAt || ''))[0]?.jiraIntegration?.linkedIssueKey
+                    }
                     onOpenFullApp={() => setActiveStage('interventions')}
                   />
                 </div>
