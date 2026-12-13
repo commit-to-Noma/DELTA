@@ -1,7 +1,6 @@
 <div align="center">
 
-<!-- TODO: Replace with Canva/Figma Hero Banner PNG when ready -->
-<img src="public/delta-logo.svg" alt="DELTA Logo" width="76" />
+<img src="docs/assets/delta-banner.jpg" alt="DELTA — Simulate. Decide. Dispatch. (2D Flood Physics in Jira · Runs on Atlassian)" width="100%" />
 
 # DELTA — Urban Flood Physics & Governed Jira Dispatch
 
