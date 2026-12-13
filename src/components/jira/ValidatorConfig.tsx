@@ -10,7 +10,7 @@ type ValidatorConfigValue = {
 
 const initialConfig: ValidatorConfigValue = {
   commanderRole: 'Incident Commanders',
-  allowAdminFallback: false,
+  allowAdminFallback: true,
   strictnessPolicy: 'standard',
   projectKey: ''
 };

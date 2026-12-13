@@ -39,6 +39,7 @@ import {
   validateCustomAction,
   type CustomAction
 } from './customSandbox';
+import { getCorridorKey, getImpassableCorridors, countImpassableCorridors } from './impassableCorridors';
 
 export interface AssetThresholdCrossing {
   assetId: string;
@@ -563,7 +564,7 @@ function* runSingleScenarioSteps(
   const hospitals = evaluateHospitalAccess(dataset, fullWaterDepth);
   const roads = evaluateRoadPassability(dataset, fullWaterDepth);
 
-  const impassableRoadCount = roads.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length;
+  const impassableRoadCount = countImpassableCorridors(roads);
   const atRiskHospitalCount = hospitals.filter((h) => h.status !== 'ACCESSIBLE').length;
 
   const roadThresholdCrossings: AssetThresholdCrossing[] = dataset.criticalRoads.map((road, idx) => ({
@@ -739,26 +740,18 @@ function computePlanDifferential(
   const peakDepthReductionM = Math.round((baseline.maxWaterDepthM - plan.maxWaterDepthM) * 1000) / 1000;
 
   // C. Road passability transitions (both improved and worsened)
-  const baselineRoadMap = new Map<string, RoadPassabilityImpact>();
-  for (const r of baseline.roads) {
-    baselineRoadMap.set(r.roadId, r);
-  }
-
-  const improvedRoadNames: string[] = [];
-  const worsenedRoadNames: string[] = [];
-
-  for (const pr of plan.roads) {
-    const br = baselineRoadMap.get(pr.roadId);
-    if (!br) continue;
-    const baseImpassable = br.status === 'CRITICAL_IMPASSABLE';
-    const planImpassable = pr.status === 'CRITICAL_IMPASSABLE';
-
-    if (baseImpassable && !planImpassable) {
-      improvedRoadNames.push(pr.name);
-    } else if (!baseImpassable && planImpassable) {
-      worsenedRoadNames.push(pr.name);
-    }
-  }
+  const baselineImpassable = new Map(
+    getImpassableCorridors(baseline.roads).map((road) => [getCorridorKey(road), road])
+  );
+  const planImpassable = new Map(
+    getImpassableCorridors(plan.roads).map((road) => [getCorridorKey(road), road])
+  );
+  const improvedRoadNames = [...baselineImpassable]
+    .filter(([key]) => !planImpassable.has(key))
+    .map(([, road]) => road.name || road.roadId || '');
+  const worsenedRoadNames = [...planImpassable]
+    .filter(([key]) => !baselineImpassable.has(key))
+    .map(([, road]) => road.name || road.roadId || '');
 
   const protectedRoadCount = improvedRoadNames.length;
   const netProtectedRoadCount = improvedRoadNames.length - worsenedRoadNames.length;

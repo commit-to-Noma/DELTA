@@ -33,6 +33,7 @@ import {
   verifyBriefingBinding
 } from '../src/simulation/briefingExporter';
 import { prepareWorkOrderFromDecision } from '../src/simulation/workOrderEngine';
+import { getCorridorKey, getImpassableCorridors, getUniqueRoadCorridors } from '../src/simulation/impassableCorridors';
 
 describe('Workstream 5: Tactical Decision Briefing & Operational Intelligence', () => {
   const dataset = loadBostonCatchment();
@@ -173,6 +174,51 @@ describe('Workstream 5: Tactical Decision Briefing & Operational Intelligence', 
     expect(emptyBriefing.crossScenarioRobustness.keyInsights[0]).toBe(
       'No cross-profile comparison results were supplied; robustness claims are unavailable.'
     );
+  });
+
+  it('keeps the active Stress Matrix row identical to Plan Comparison and counts unique corridors', () => {
+    const placeholderPlan = (planId: CrossProfilePlanSummary['planId']): CrossProfilePlanSummary => ({
+      planId,
+      avoidedStorageM3: 0,
+      peakDepthReductionM: 0,
+      netProtectedRoads: 0,
+      improvedHospitals: 0,
+      adverseCellCount: 0,
+      classification: 'MEASURABLE_BENEFIT'
+    });
+    const activeRow: CrossProfileMatrixEntry = {
+      profileId: evalResult.simulationMetadata.profileId,
+      profileName: 'Matching storm',
+      profileType: 'REGIONAL_NOAA_BENCHMARK',
+      durationHours: 6,
+      totalRainfallMm: 104.2,
+      rainfallIntensityMmPerHour: 20,
+      isRegionalBenchmark: true,
+      provenance: 'test',
+      baselineVolumeM3: 0,
+      baselineImpassableRoads: 0,
+      plans: {
+        'plan-alpha': placeholderPlan('plan-alpha'),
+        'plan-beta': placeholderPlan('plan-beta'),
+        'plan-gamma': placeholderPlan('plan-gamma')
+      }
+    };
+    const briefing = generateDecisionBriefing(evalResult, dataset, null, null, [activeRow]);
+    const alignedRow = briefing.crossScenarioRobustness.matrix[0];
+    for (const planId of ['plan-alpha', 'plan-beta', 'plan-gamma'] as const) {
+      expect(alignedRow.plans[planId].avoidedStorageM3)
+        .toBe(evalResult.differentials[planId].avoidedSurfaceVolumeM3);
+    }
+
+    const duplicatedSegments = [
+      { roadId: 'road-1', name: 'Brookline Avenue', status: 'CRITICAL_IMPASSABLE', maxDepthM: 0.31 },
+      { roadId: 'road-2', name: 'brookline avenue', status: 'CAUTION_MINOR_PONDING', maxDepthM: 0.24 },
+      { roadId: 'road-3', name: 'Longwood Avenue', status: 'DRY_PASSABLE', maxDepthM: 0.02 }
+    ];
+    const corridors = getUniqueRoadCorridors(duplicatedSegments);
+    expect(getImpassableCorridors(duplicatedSegments)).toHaveLength(1);
+    expect(getCorridorKey(corridors[0]!)).toBe('brookline avenue');
+    expect(corridors.find((road) => road.name === 'Brookline Avenue')?.status).toBe('CRITICAL_IMPASSABLE');
   });
 
   it('TEST-BRIEF-04: Accurate adverse deflection accounting in briefing (Plan Alpha)', () => {

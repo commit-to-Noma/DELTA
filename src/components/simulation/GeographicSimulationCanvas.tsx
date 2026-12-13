@@ -118,6 +118,7 @@ interface GeographicSimulationCanvasProps {
   onCellHover?: (info: CellHoverInfo | null) => void;
   onHoverFeature?: (feature: MapHoverFeature | null) => void;
   onCellClick?: (info: CellHoverInfo) => void;
+  clickAnywhere?: boolean;
   onSelectRoad?: (road: RoadSegment | null) => void;
   onSelectFacility?: (facility: CriticalFacility | null) => void;
   onSelectWorkOrder?: (wo: OperationalWorkOrder | null) => void;
@@ -145,6 +146,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   onCellHover,
   onHoverFeature,
   onCellClick,
+  clickAnywhere = false,
   onSelectRoad,
   onSelectFacility,
   onSelectWorkOrder,
@@ -1471,6 +1473,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     if (suppressClickRef.current) { suppressClickRef.current = false; return; }
     const { layout, x, y } = layoutFromEvent(e); const view = viewportRef.current; const cs = viewCellSize(layout, view);
     const g = screenToGrid(x, y, layout, view, nx, ny); if (!g) return;
+    if (clickAnywhere) { onSelectRoad?.(null); onSelectFacility?.(null); onCellClick?.(getCellInfo(g.row, g.col)); return; }
     for (const wo of stagedWorkOrders ?? []) { const spt = gridToScreen(wo.targetLocation.gridCell[0], wo.targetLocation.gridCell[1], layout, view); if (Math.hypot(x - spt.x, y - spt.y) <= Math.max(18, cs)) { onSelectWorkOrder?.(wo); onCellClick?.(getCellInfo(wo.targetLocation.gridCell[0], wo.targetLocation.gridCell[1])); return; } }
     for (const fac of dataset.criticalFacilities) { const spt = gridToScreen(fac.gridCell[0], fac.gridCell[1], layout, view); if (Math.hypot(x - spt.x, y - spt.y) <= Math.max(15, cs * 0.8)) { onSelectFacility?.(fac); onCellClick?.(getCellInfo(fac.gridCell[0], fac.gridCell[1])); return; } }
     for (const road of dataset.criticalRoads) for (let i = 0; i < road.gridCells.length - 1; i++) {

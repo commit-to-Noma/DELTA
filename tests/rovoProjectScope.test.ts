@@ -93,6 +93,7 @@ describe('Rovo project-scoped read authorization', () => {
     );
 
     expect(result.error.code).toBe('PROJECT_KEY_REQUIRED');
+    expect(result.error.message).toContain('for example, PLAT');
     expect(jiraCalls).toEqual([]);
     expect(storage.calls).toEqual([]);
   });

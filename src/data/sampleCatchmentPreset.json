@@ -1,5 +1,5 @@
 {
-  "name": "Cedar Creek Demonstration Grid",
+  "name": "Sample Demonstration Grid",
   "crs": "EPSG:32610",
   "nx": 8,
   "ny": 8,

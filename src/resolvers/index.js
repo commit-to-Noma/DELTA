@@ -694,7 +694,7 @@ function projectKeyRequired() {
     success: false,
     error: {
       code: 'PROJECT_KEY_REQUIRED',
-      message: 'A projectKey or Jira project/issue context is required for this action.'
+      message: 'Include a Jira project key (for example, PLAT) or issue key in the request, or run this action from a Jira project context.'
     }
   };
 }

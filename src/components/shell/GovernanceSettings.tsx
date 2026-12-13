@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Settings } from 'lucide-react';
 import { invokeSafe } from '../../services/forgeBridge';
 import { parseCustomCatchmentPreset } from '../../simulation/customSandbox';
@@ -64,9 +65,9 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
       setCatchmentMessage(error instanceof Error ? error.message : 'Could not read the selected catchment file.');
     }
   };
-  return <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-label="Governance settings">
+  return createPortal(<div className="fixed inset-0 z-[9999] flex justify-end" role="dialog" aria-label="Governance settings">
     <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-    <div className="relative w-full max-w-sm bg-onyx-900 border-l border-onyx-700 p-4 space-y-3 overflow-y-auto">
+    <div className="relative w-full max-w-sm bg-onyx-900 border-l border-onyx-700 p-4 space-y-3 overflow-y-auto max-h-screen">
       <div className="flex justify-between items-center"><span className="font-mono text-xs font-bold flex items-center gap-2"><Settings className="w-4 h-4 text-safety-orange" />GOVERNANCE SETTINGS</span><button type="button" onClick={onClose} aria-label="Close settings"><X className="w-4 h-4" /></button></div>
       <SiteReadinessCard onCreateSampleIncident={seed} />
       <p className="text-[11px] text-storm-300">Persisted in Forge KVS. Role name is recorded for governance; live authorization still verifies Jira project roles server-side.</p>
@@ -80,7 +81,7 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
           Active reference: {dataset.catchmentName}. The packaged default is Boston Longwood / Muddy River.
         </p>
         <button type="button" onClick={loadSampleCatchment} className="w-full rounded border border-onyx-700 bg-onyx-900 py-1.5 text-[10px] text-storm-200 hover:border-cyan-700">
-          Load Cedar Creek sample preset
+          Load sample catchment preset
         </button>
         <label className="block text-[10px] text-storm-300">
           Import a custom catchment JSON file
@@ -94,5 +95,5 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
       </section>
       <button type="button" onClick={save} className="w-full bg-safety-orange text-white rounded py-2 text-xs font-bold">Save settings</button>
       {msg && <div className="text-[11px] text-cyan-200 bg-onyx-950 rounded p-2" role="status">{msg}</div>}
-    </div></div>;
+    </div></div>, document.body);
 };

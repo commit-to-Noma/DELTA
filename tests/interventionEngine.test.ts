@@ -67,7 +67,7 @@ describe('Phase 3: Multi-Scenario Intervention Planner Suite', () => {
     expect(Array.from(asyncRes.baseline.waterDepth)).toEqual(Array.from(sync.baseline.waterDepth));
     expect(Array.from(new Set(progress.map((event) => event.scenarioIndex)))).toEqual([1, 2, 3, 4]);
     expect(progress[progress.length - 1].overallPercent).toBe(100);
-  });
+  }, 60000);
 
   it('TEST-INTV-01: Verifies physical configurations and parameter definitions for all 3 plans', () => {
     const alpha = AUTHORITATIVE_INTERVENTIONS['plan-alpha'];

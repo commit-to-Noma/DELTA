@@ -315,7 +315,7 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
               <span className="text-safety-orange font-semibold">{coords.elevation.toFixed(1)}m</span>
             </span>
             <span className="text-onyx-700">|</span>
-            <span className="text-storm-300">SOLVER GRID: 25.2m × 34.0m (64×64)</span>
+            <span className="text-storm-300">SOLVER GRID: 25.2 m × 34.0 m (64×64)</span>
           </div>
         </div>
       )}

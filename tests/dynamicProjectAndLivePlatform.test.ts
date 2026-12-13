@@ -7,6 +7,7 @@ import { validateTransition } from '../src/resolvers/workflowValidator.js';
 import { queryTeamworkGraph } from '../src/resolvers/teamworkGraph.js';
 import { publishAuditToConfluence } from '../src/resolvers/confluenceAudit.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, getSiteReadiness } from '../src/resolvers/governanceSettings.js';
+import { computeCanonicalScenarioHash } from '../src/resolvers/simulationValidation.js';
 import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
 
 function roleClient(
@@ -33,9 +34,17 @@ function roleClient(
 const userActor = (accountId: string) => ({ type: 'atlassian-user-role-actor', actorUser: { accountId } });
 
 describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
+  const ADMIN_SCENARIO = computeCanonicalScenarioHash({
+    stormId: '50-year',
+    stormDepthMm: 104.2,
+    durationHours: 6,
+    cellSpacingXM: 25.2,
+    cellSpacingYM: 34
+  });
+
   beforeEach(async () => {
     __resetInMemoryStore();
-    await seedSimulationSnapshots('hash-1', 'hash-2', 'hash-3');
+    await seedSimulationSnapshots(ADMIN_SCENARIO.scenarioHash, 'hash-2', 'hash-3');
   });
 
   it('Admin fallback authorizes only when no Incident Commanders role exists', async () => {
@@ -81,7 +90,9 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
     const client = roleClient({ Administrators: 2 }, { 2: [] }, [], true, permissionCalls);
     const saved: any = await recordDecision({
       decisionId: 'DEC-ADMIN-PERM-1',
-      scenarioHash: 'hash-1',
+      scenarioHash: ADMIN_SCENARIO.scenarioHash,
+      scenarioHashVersion: ADMIN_SCENARIO.scenarioHashVersion,
+      canonicalScenario: ADMIN_SCENARIO.canonicalScenario,
       status: 'APPROVED',
       linkedIssueKey: 'DEMO-55',
       chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' },
@@ -136,7 +147,12 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
 
   it('recordDecision binds to trusted Forge project DEMO, not a hard-coded key', async () => {
     const res: any = await recordDecision({
-      decisionId: 'DEC-DEMO-1', scenarioHash: 'hash-1', status: 'APPROVED', linkedIssueKey: 'DEMO-12',
+      decisionId: 'DEC-DEMO-1',
+      scenarioHash: ADMIN_SCENARIO.scenarioHash,
+      scenarioHashVersion: ADMIN_SCENARIO.scenarioHashVersion,
+      canonicalScenario: ADMIN_SCENARIO.canonicalScenario,
+      status: 'APPROVED',
+      linkedIssueKey: 'DEMO-12',
       chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' }, engineeringRationale: 'Approved based on deterministic solver output.',
       humanApprover: { accountId: 'qm:commander-demo', displayName: 'Cmdr Demo' }
     }, null, { accountId: 'qm:commander-demo', context: { extension: { project: { key: 'DEMO', id: '10099' } } } });
@@ -196,14 +212,37 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
       async requestConfluence(url: string, opts: any = {}) {
         if (url.includes('/spaces')) return { results: [{ key: 'FRESH', name: 'Fresh Demo Space' }] };
         captured.push(opts.body);
-        return { id: '999', _links: { webui: '/wiki/spaces/FRESH/pages/999' } };
+        return { id: '999', _links: { base: 'https://example.atlassian.net', webui: '/wiki/spaces/FRESH/pages/999' } };
       }
     };
     const noKey: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-2' }, { customConfluenceClient: client });
-    expect(noKey.success).toBe(true); expect(noKey.spaceKey).toBe('FRESH'); expect(noKey.spaceDiscovered).toBe(true); expect(noKey.pageUrl).toContain('/999');
+    expect(noKey.success).toBe(true); expect(noKey.spaceKey).toBe('FRESH'); expect(noKey.spaceDiscovered).toBe(true); expect(noKey.pageUrl).toBe('https://example.atlassian.net/wiki/spaces/FRESH/pages/999');
     expect(captured[0].space.key).toBe('FRESH');
     const unknownKey: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-2', spaceKey: 'DELTA' }, { customConfluenceClient: client });
     expect(unknownKey.spaceKey).toBe('FRESH'); expect(unknownKey.spaceDiscovered).toBe(true);
+  });
+
+  it('builds an absolute Confluence URL from the Forge site context when API links omit a base', async () => {
+    await recordDecision({
+      decisionId: 'DEC-CONF-CONTEXT',
+      scenarioHash: 'hash-3',
+      status: 'APPROVED',
+      linkedIssueKey: 'DEMO-22',
+      chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' },
+      engineeringRationale: 'Approved based on the stored simulation.',
+      humanApprover: { accountId: 'qm:commander-demo', displayName: 'Cmdr Demo' }
+    }, null, { accountId: 'qm:commander-demo' });
+    const result: any = await publishAuditToConfluence(
+      { decisionId: 'DEC-CONF-CONTEXT' },
+      {
+        context: { siteUrl: 'https://one-atlas-xttm.atlassian.net' },
+        customConfluenceClient: {
+          async listSpaces() { return [{ key: 'OPS', name: 'Operations' }]; },
+          async createPage() { return { id: '1000', _links: { webui: '/spaces/OPS/pages/1000' } }; }
+        }
+      }
+    );
+    expect(result.pageUrl).toBe('https://one-atlas-xttm.atlassian.net/wiki/spaces/OPS/pages/1000');
   });
 
   it('manifest declares required scopes and excludes superseded broad configuration scopes', () => {

@@ -165,7 +165,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
               ...(totalPersonnel > 0
                 ? [{ type: 'text', text: `Total Mobilized: ${totalPersonnel} responders across ${taskForceCount} ICS Task Forces (FEMA NIMS span-of-control: 1 Jira Assignee = 1 Task Force Leader)\n` }]
                 : []),
-              { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Issued: ${issuedAt}` }
+              { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Account ID: ${approver?.accountId || 'Unavailable'} · Issued: ${issuedAt}` }
             ]
           }
         ]
@@ -241,7 +241,7 @@ export function buildSpecialistSubtaskAdf({
             type: 'paragraph',
             content: [
               { type: 'text', text: `ICS TASK FORCE FIELD BRIEFING — ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
-              { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId}` }
+              { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId} · Authorized by: ${decisionRecord?.humanApprover?.displayName || 'Incident Commander'} · Account ID: ${decisionRecord?.humanApprover?.accountId || 'Unavailable'}` }
             ]
           }
         ]
@@ -825,6 +825,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
           }
 
           if (createdSubtask?.key) {
+            // Every operational ticket resolves directly to the immutable decision record.
+            await client.set(`issue-decision:${createdSubtask.key}`, decision.decisionId);
             specialistSubtasks.push({
               issueKey: createdSubtask.key,
               issueId: createdSubtask.id,

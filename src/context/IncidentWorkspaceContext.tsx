@@ -202,6 +202,7 @@ export interface IncidentWorkspaceContextValue {
   sandboxRainfallScale: number;
   setSandboxRainfallScale: (v: number) => void;
   sandboxResult: CustomSandboxResult | null;
+  sandboxError: string | null;
   isComputingSandbox: boolean;
   resetGoldenJourney: () => void;
 }
@@ -219,8 +220,8 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
       const preset: any = catchmentPreset;
       return {
         datasetVersion: '1.0.0',
-        catchmentId: 'cedar-creek-demo',
-        catchmentName: 'Cedar Creek Demonstration Grid',
+        catchmentId: 'sample-grid',
+        catchmentName: 'Sample Demonstration Grid',
         description: 'Screening Preset - Simplified 8x8 catchment for demonstration purposes',
         creationDate: new Date().toISOString(),
         license: {
@@ -299,7 +300,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const [activeDisruptionIds, setActiveDisruptionIdsState] = useState<string[]>([
     'disruption-brookline-culvert'
   ]);
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('plan-gamma');
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>('plan-beta');
 
   // 3. Strictly Keyed Solver Caches (prevents stale cross-scenario reads)
   const evaluationCacheRef = useRef<Map<string, CachedEvaluationEntry>>(new Map());
@@ -342,6 +343,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   const [customActions, setCustomActions] = useState<CustomAction[]>([]);
   const [sandboxRainfallScale, setSandboxRainfallScale] = useState<number>(1);
   const [sandboxResult, setSandboxResult] = useState<CustomSandboxResult | null>(null);
+  const [sandboxError, setSandboxError] = useState<string | null>(null);
   const [isComputingSandbox, setIsComputingSandbox] = useState<boolean>(false);
   const sandboxKeyRef = useRef<string>('');
 
@@ -428,14 +430,25 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
       : null;
 
   useEffect(() => {
-    if (activeStage !== 'simulation' || customActions.length === 0) { if (customActions.length === 0) setSandboxResult(null); return; }
+    if (activeStage !== 'simulation' || customActions.length === 0) { if (customActions.length === 0) { setSandboxResult(null); setSandboxError(null); } return; }
     const key = `${scenarioConfigKey}::${sandboxRainfallScale}::${customActions.map(a => `${a.type}:${a.row}:${a.col}:${a.strength}`).join('|')}`;
     if (sandboxKeyRef.current === key && sandboxResult) return;
-    sandboxKeyRef.current = key; setIsComputingSandbox(true);
+    sandboxKeyRef.current = key; setIsComputingSandbox(true); setSandboxError(null);
     let cancelled = false;
-    executeCustomSandboxAsync(dataset, activeProfile, activeDisruptionIds, customActions, sandboxRainfallScale)
-      .then(r => { if (!cancelled) setSandboxResult(r); }).catch(() => { if (!cancelled) setSandboxResult(null); }).finally(() => { if (!cancelled) setIsComputingSandbox(false); });
-    return () => { cancelled = true; };
+    void (async () => {
+      try {
+        const result = await executeCustomSandboxAsync(dataset, activeProfile, activeDisruptionIds, customActions, sandboxRainfallScale);
+        if (!cancelled) setSandboxResult(result);
+      } catch (error) {
+        if (!cancelled) {
+          setSandboxResult(null);
+          setSandboxError(error instanceof Error ? error.message : String(error));
+        }
+      } finally {
+        if (!cancelled) setIsComputingSandbox(false);
+      }
+    })();
+    return () => { cancelled = true; setIsComputingSandbox(false); };
   }, [activeStage, customActions, sandboxRainfallScale, scenarioConfigKey, dataset, activeProfile, activeDisruptionIds, sandboxResult]);
 
   // Deterministic solver execution for active profile + disruptions
@@ -732,7 +745,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     selectedWorkOrderId,
     setSelectedWorkOrderId,
     customActions, addCustomAction, removeCustomAction, undoCustomAction, clearCustomActions,
-    sandboxRainfallScale, setSandboxRainfallScale, sandboxResult, isComputingSandbox, resetGoldenJourney
+    sandboxRainfallScale, setSandboxRainfallScale, sandboxResult, sandboxError, isComputingSandbox, resetGoldenJourney
   };
 
   return (

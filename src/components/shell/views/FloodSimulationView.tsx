@@ -37,7 +37,8 @@ import {
   stepHydraulics,
   SimulationState
 } from '../../../simulation/hydraulicSolver';
-import { AUTHORITATIVE_DISRUPTIONS } from '../../../simulation/disruptionEngine';
+import { AUTHORITATIVE_DISRUPTIONS, evaluateRoadPassability } from '../../../simulation/disruptionEngine';
+import { countImpassableCorridors } from '../../../simulation/impassableCorridors';
 import {
   AUTHORITATIVE_STRESS_PROFILES,
   getRainfallRateAtElapsed,
@@ -85,7 +86,7 @@ export const FloodSimulationView: React.FC = () => {
     selectedFacilityId,
     setSelectedFacilityId,
     customActions, addCustomAction, removeCustomAction, undoCustomAction, clearCustomActions,
-    sandboxRainfallScale, setSandboxRainfallScale, sandboxResult, isComputingSandbox, resetGoldenJourney
+    sandboxRainfallScale, setSandboxRainfallScale, sandboxResult, sandboxError, isComputingSandbox, resetGoldenJourney
   } = useIncidentWorkspace();
   const [sandboxEnabled, setSandboxEnabled] = useState(false);
   const [showAllSandboxActions, setShowAllSandboxActions] = useState(false);
@@ -130,7 +131,7 @@ export const FloodSimulationView: React.FC = () => {
     try {
       if (file.size > 2 * 1024 * 1024) throw new Error('Invalid catchment preset: file exceeds the 2 MB import limit.');
       const preset = parseCustomCatchmentPreset(JSON.parse(await file.text()));
-      setActiveCatchmentId('cedar-creek-demo');
+      setActiveCatchmentId('sample-grid');
       setCustomPreset(preset);
       setCustomPresetResult(null);
       setCustomPresetError(null);
@@ -149,7 +150,7 @@ export const FloodSimulationView: React.FC = () => {
 
   const loadSamplePreset = () => {
     try {
-      setActiveCatchmentId('cedar-creek-demo');
+      setActiveCatchmentId('sample-grid');
       setCustomPreset(parseCustomCatchmentPreset(sampleCatchmentPreset));
       setCustomPresetResult(null);
       setCustomPresetError(null);
@@ -265,7 +266,7 @@ export const FloodSimulationView: React.FC = () => {
 
   // Render decoupling: solver advances in refs; canvas polls liveDepthRef, HUD state updates ~6 Hz.
   const liveDepthRef = useRef<Float64Array>(simState.waterDepth);
-  const hudRef = useRef({ elapsed: 0, peak: 0, rate: 0, storage: 0, rain: 0, drainage: 0, relError: 0 });
+  const hudRef = useRef({ elapsed: 0, peak: 0, rate: 0, storage: 0, rain: 0, drainage: 0, infiltration: 0, outflow: 0, initialStorage: 0, relError: 0 });
   const [hud, setHud] = useState(hudRef.current);
   const lastHudAtRef = useRef(0);
   const hoverAtRef = useRef(0);
@@ -273,7 +274,7 @@ export const FloodSimulationView: React.FC = () => {
   const syncHud = useCallback((state: SimulationState, force = false) => {
     const now = performance.now(); if (!force && now - lastHudAtRef.current < 160) return; lastHudAtRef.current = now;
     let peak = 0; for (let i = 0; i < state.waterDepth.length; i++) if (state.waterDepth[i] > peak) peak = state.waterDepth[i];
-    hudRef.current = { elapsed: state.totalTimeSeconds, peak, rate: getRainfallRateAtElapsed(activeProfile, state.totalTimeSeconds), storage: state.accounting.currentStorageM3, rain: state.accounting.cumulativeRainfallM3, drainage: state.accounting.cumulativeDrainageM3, relError: state.accounting.relativeError };
+    hudRef.current = { elapsed: state.totalTimeSeconds, peak, rate: getRainfallRateAtElapsed(activeProfile, state.totalTimeSeconds), storage: state.accounting.currentStorageM3, rain: state.accounting.cumulativeRainfallM3, drainage: state.accounting.cumulativeDrainageM3, infiltration: state.accounting.cumulativeInfiltrationM3, outflow: state.accounting.cumulativeBoundaryOutflowM3, initialStorage: state.accounting.initialStorageM3, relError: state.accounting.relativeError };
     setHud(hudRef.current);
   }, [activeProfile]);
   const handleHoverThrottled = useCallback((info: CellHoverInfo | null) => {
@@ -345,12 +346,15 @@ export const FloodSimulationView: React.FC = () => {
   };
 
   const handleSaveSnapshot = async () => {
+    if (stageMode === 'live-playback') syncHud(simStateRef.current, true);
     setSaveTelemetryStatus('Saving...');
     try {
       const activeDepth =
         stageMode === 'disruption-analysis' && disruptionComparison
           ? disruptionComparison.disrupted.waterDepth
-          : simStateRef.current.waterDepth;
+          : stageMode === 'live-playback'
+            ? simStateRef.current.waterDepth
+            : simState.waterDepth;
       let peak = 0;
       for (let i = 0; i < activeDepth.length; i++) {
         if (activeDepth[i] > peak) peak = activeDepth[i];
@@ -373,6 +377,7 @@ export const FloodSimulationView: React.FC = () => {
           stageMode === 'disruption-analysis' ? activeProfile.durationSeconds : simStateRef.current.totalTimeSeconds,
         peakDepthM: Math.round(peak * 1000) / 1000,
         atRiskFacilities,
+        impassableRoadsCount: countImpassableCorridors(evaluateRoadPassability(dataset, activeDepth)),
         currentStorageM3: stageMode === 'disruption-analysis' && disruptionComparison
           ? disruptionComparison.disrupted.currentStorageM3
           : Math.round(simStateRef.current.accounting.currentStorageM3),
@@ -618,6 +623,7 @@ export const FloodSimulationView: React.FC = () => {
               waterDepthRef={stageMode === 'live-playback' ? liveDepthRef : undefined}
               onCellHover={handleHoverThrottled}
               onHoverFeature={setHoveredFeature}
+              clickAnywhere={sandboxEnabled}
               onCellClick={(info) => {
                 setClickedCell(info);
                 setSelectedCell({ row: info.row, col: info.col });
@@ -1021,7 +1027,16 @@ export const FloodSimulationView: React.FC = () => {
                     {Math.round(hud.drainage).toLocaleString()} m³
                   </span>
                 </div>
+                <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
+                  <span className="text-[9px] text-storm-300 uppercase block">Boundary Outflow</span>
+                  <span className="text-cyan-300 font-bold">{Math.round(hud.outflow).toLocaleString()} m³</span>
+                </div>
+                <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
+                  <span className="text-[9px] text-storm-300 uppercase block">Infiltration</span>
+                  <span className="text-storm-200 font-bold">{Math.round(hud.infiltration).toLocaleString()} m³</span>
+                </div>
               </div>
+              <p className="text-[9px] text-storm-300">Water balance: Initial Storage + Rainfall = Surface Storage + Inlets Drained + Boundary Outflow + Infiltration (error {(hud.relError * 100).toFixed(2)}%).</p>
             </div>
           ) : null}
 
@@ -1094,7 +1109,7 @@ export const FloodSimulationView: React.FC = () => {
                   %
                 </div>
                 <p>
-                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the anisotropic 25.2m × 34.0m EPSG:26986 grid.
+                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the anisotropic 25.2 m × 34.0 m grid (64×64, EPSG:26986).
                 </p>
                 <p>
                   CULVERT-01-BROOKLINE is represented as an unrouted road-deck point sink on cell [17, 26] (12.5 m³/s heuristic); results are screening outputs, not field-verified conveyance curves.

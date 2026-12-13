@@ -549,7 +549,13 @@ export async function getDecisionForIssue(issueKey, storageOverride = null) {
     };
   }
 
-  return await getDecision(decisionId, client);
+  const result = await getDecision(decisionId, client);
+  if (result.success && result.data) {
+    // The issue pointer is authoritative for this ticket; project the binding without
+    // rewriting the immutable decision's primary linkedIssueKey (which may be its parent).
+    return { ...result, data: { ...result.data, linkedIssueKey: issueKey } };
+  }
+  return result;
 }
 
 /**

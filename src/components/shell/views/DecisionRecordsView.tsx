@@ -114,8 +114,9 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
             : r.differentialMetrics?.maxDepthReductionM !== undefined
             ? formatPeakDepthDeltaCm(r.differentialMetrics.maxDepthReductionM)
             : undefined;
-          const corridors = r.differentialMetrics?.protectedRoadNames && r.differentialMetrics.protectedRoadNames.length > 0
-            ? r.differentialMetrics.protectedRoadNames.join(', ')
+          const uniqueCorridors = [...new Set(r.differentialMetrics?.protectedRoadNames || [])];
+          const corridors = uniqueCorridors.length > 0
+            ? uniqueCorridors.join(', ')
             : undefined;
 
           return {

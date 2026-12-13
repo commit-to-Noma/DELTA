@@ -36,13 +36,29 @@ import {
 import { recordDecision, getDecision, getDecisionForIssue, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
 import { validateTransition } from '../src/resolvers/workflowValidator.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG } from '../src/resolvers/governanceSettings.js';
+import { computeCanonicalScenarioHash } from '../src/resolvers/simulationValidation.js';
 import { SOURCED_ROAD_FEATURE_1377084984 } from '../src/data/interventionSites.js';
 import { seedSimulationSnapshots, seedSimulationSnapshotsIn } from './helpers/seedSimulationSnapshot';
 
 describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (Mocked)', () => {
+  const BETA_SCENARIO = computeCanonicalScenarioHash({
+    stormId: '50-year',
+    stormDepthMm: 104.2,
+    durationHours: 6,
+    cellSpacingXM: 25.2,
+    cellSpacingYM: 34
+  });
+  const ALPHA_SCENARIO = computeCanonicalScenarioHash({
+    stormId: '100-year',
+    stormDepthMm: 122,
+    durationHours: 6,
+    cellSpacingXM: 25.2,
+    cellSpacingYM: 34
+  });
+
   beforeEach(async () => {
     __resetInMemoryStore();
-    await seedSimulationSnapshots('hash-abc12345', 'hash-def67890');
+    await seedSimulationSnapshots(BETA_SCENARIO.scenarioHash, ALPHA_SCENARIO.scenarioHash);
   });
 
   const COMMANDER_AUTH = {
@@ -51,7 +67,9 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
 
   const SAMPLE_APPROVED_DECISION_BETA = {
     decisionId: 'DEC-2026-0050',
-    scenarioHash: 'hash-abc12345',
+    scenarioHash: BETA_SCENARIO.scenarioHash,
+    scenarioHashVersion: BETA_SCENARIO.scenarioHashVersion,
+    canonicalScenario: BETA_SCENARIO.canonicalScenario,
     baselineStorm: 'NOAA Atlas 14 100-Year 6-Hour Event (122.0 mm total depth)',
     chosenPlan: {
       planId: 'plan-beta',
@@ -76,7 +94,9 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
 
   const SAMPLE_APPROVED_DECISION_ALPHA = {
     decisionId: 'DEC-2026-0051',
-    scenarioHash: 'hash-def67890',
+    scenarioHash: ALPHA_SCENARIO.scenarioHash,
+    scenarioHashVersion: ALPHA_SCENARIO.scenarioHashVersion,
+    canonicalScenario: ALPHA_SCENARIO.canonicalScenario,
     baselineStorm: 'NOAA Atlas 14 100-Year 6-Hour Event',
     chosenPlan: {
       planId: 'plan-alpha',
@@ -201,6 +221,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(jsonStr).toContain('Modelled Staging Point: Francis Street');
     expect(jsonStr).toContain('Staging Provenance:');
     expect(jsonStr).toContain('Does not constitute a surveyed physical barrier foundation');
+    expect(jsonStr).toContain('Account ID: qm:user-chief-martinez');
     expect(jsonStr).not.toContain('233,400');
     expect(jsonStr).not.toContain('894,200');
   });
@@ -208,26 +229,50 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
   // -------------------------------------------------------------
   // Part B: Human-Triggered Live Dispatch (Forge/Jira only)
   // -------------------------------------------------------------
-  it('TEST-LIVE-01: [Mocked] Direct createDispatchTicket succeeds only when Jira returns a real created key and browse URL', async () => {
+  it('TEST-LIVE-01: [Mocked] Administrator approval -> dispatch -> validator passes; unlinked PLAT ticket stays blocked', async () => {
+    const verifiedAdminPolicy = {
+      async verifyAuthorization() {
+        return {
+          isAuthorized: true,
+          role: 'Administrators',
+          policy: 'Jira Project Role: Incident Commander',
+          authorizedVia: 'administrators-fallback',
+          fallback: true
+        };
+      }
+    };
+    const decisionId = 'DEC-PLAT-33516';
     await recordDecision({
       ...SAMPLE_APPROVED_DECISION_BETA,
+      decisionId,
       linkedIssueKey: undefined,
-      projectKey: 'EMERG'
-    }, null, COMMANDER_AUTH);
+      projectKey: 'PLAT',
+      humanApprover: { displayName: 'Verified Platform Administrator' }
+    }, null, { ...COMMANDER_AUTH, customAuthPolicy: verifiedAdminPolicy });
     const jiraClient = {
       async searchJira() { return []; },
-      async requestJira() { return { id: '10001', key: 'EMERG-501', self: 'https://example.atlassian.net/rest/api/3/issue/10001' }; }
+      async requestJira() { return { id: '10001', key: 'PLAT-33516', self: 'https://example.atlassian.net/rest/api/3/issue/10001' }; }
     };
-    const result: any = await createDispatchTicket({ decisionId: 'DEC-2026-0050' }, { ...AUTH_OPTIONS, customJiraClient: jiraClient });
+    const result: any = await createDispatchTicket({ decisionId }, {
+      ...AUTH_OPTIONS,
+      customAuthPolicy: verifiedAdminPolicy,
+      customJiraClient: jiraClient
+    });
     expect(result.success).toBe(true);
-    expect(result.issueKey).toBe('EMERG-501');
-    expect(result.issueUrl).toBe('https://example.atlassian.net/browse/EMERG-501');
+    expect(result.issueKey).toBe('PLAT-33516');
+    expect(result.issueUrl).toBe('https://example.atlassian.net/browse/PLAT-33516');
     const linkedDecision = await getDecisionForIssue(result.issueKey);
-    expect(linkedDecision.data.decisionId).toBe(SAMPLE_APPROVED_DECISION_BETA.decisionId);
+    expect(linkedDecision.data.decisionId).toBe(decisionId);
     expect(linkedDecision.data.linkedIssueKey).toBe(result.issueKey);
+    expect(linkedDecision.data.humanApprover).toMatchObject({
+      displayName: 'Verified Platform Administrator',
+      role: 'Administrators',
+      authorizedVia: 'administrators-fallback',
+      fallback: true
+    });
 
     const unlinkedIssue = await validateTransition({
-      issue: { key: 'EMERG-502' },
+      issue: { key: 'PLAT-33510' },
       configuration: DEFAULT_WORKFLOW_VALIDATOR_CONFIG
     });
     expect(unlinkedIssue.result).toBe(false);
@@ -238,6 +283,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       configuration: DEFAULT_WORKFLOW_VALIDATOR_CONFIG
     });
     expect(linkedIssue.result).toBe(true);
+    expect(linkedIssue.errorMessage).toBeUndefined();
   });
 
   it('TEST-LIVE-02: [Mocked] Bridge and Rovo dispatch fail outside Forge instead of fabricating a ticket', async () => {

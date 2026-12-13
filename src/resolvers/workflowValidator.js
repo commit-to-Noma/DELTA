@@ -9,7 +9,7 @@
  */
 
 import { getDecisionForIssue } from './decisionStorage.js';
-import { projectKeyFromIssueKey, resolveTrustedProject } from './projectContext.js';
+import { normalizeProjectKey, projectKeyFromIssueKey, resolveTrustedProject } from './projectContext.js';
 import { parseWorkflowValidatorConfig } from './governanceSettings.js';
 import { verifyCanonicalScenarioHash } from './simulationValidation.js';
 
@@ -25,6 +25,8 @@ export const GATE_ERROR_MESSAGES = {
     `DELTA Gate Blocked: Decision Record for ${issueKey} was approved by role '${role || 'unknown'}', which is not permitted by this workflow validator configuration.`,
   PROJECT_MISMATCH: (issueKey, decisionProject, trustedProject) =>
     `DELTA Gate Blocked: Decision Record for ${issueKey} is bound to project '${decisionProject || trustedProject}', which does not match the trusted Forge project '${trustedProject || decisionProject}' for this issue.`,
+  PROJECT_BINDING_MISSING: (issueKey) =>
+    `DELTA Gate Blocked: Decision Record for ${issueKey} is not bound to a Jira project.`,
   PROJECT_SCOPE_UNRESOLVED: (issueKey, targetProject) =>
     `DELTA Gate Blocked: Could not resolve the Jira project for ${issueKey}; this validator is scoped to project '${targetProject}'.`,
   SCENARIO_HASH_MISMATCH: (issueKey) =>
@@ -84,15 +86,19 @@ export async function validateTransition(event, storageOverride = null, context 
   if (trusted.projectKey && issueProject && trusted.projectKey !== issueProject) {
     return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, issueProject, trusted.projectKey) };
   }
-  if (decision.projectKey && issueProject && decision.projectKey !== issueProject) {
-    return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, decision.projectKey, issueProject) };
+  const decisionProject = normalizeProjectKey(decision.projectKey) || projectKeyFromIssueKey(decision.linkedIssueKey);
+  if (!decisionProject) {
+    return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_BINDING_MISSING(issueKey) };
+  }
+  if (issueProject && decisionProject !== issueProject) {
+    return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, decisionProject, issueProject) };
   }
   if (decision.linkedIssueKey && decision.linkedIssueKey !== issueKey) {
     return { result: false, errorMessage: GATE_ERROR_MESSAGES.PROJECT_MISMATCH(issueKey, projectKeyFromIssueKey(decision.linkedIssueKey), issueProject) };
   }
 
   // Enforce SHA-256 canonical scenario integrity when canonicalScenario is present
-  if (decision.canonicalScenario && !verifyCanonicalScenarioHash(decision)) {
+  if (!verifyCanonicalScenarioHash(decision)) {
     return {
       result: false,
       errorMessage: GATE_ERROR_MESSAGES.SCENARIO_HASH_MISMATCH(issueKey)
@@ -123,8 +129,11 @@ export async function validateTransition(event, storageOverride = null, context 
   const verifiedAdminPermissionFallback = configuration.allowAdminFallback &&
     decision.humanApprover.authorizedVia === 'administer-projects-fallback' &&
     decision.humanApprover.fallback === true;
-  const matchesAdminFallback = configuration.allowAdminFallback &&
-    (/^administrators?$/i.test(approverRole) || verifiedAdminPermissionFallback);
+  const verifiedAdministratorRoleFallback = configuration.allowAdminFallback &&
+    /^administrators?$/i.test(approverRole) &&
+    decision.humanApprover.fallback === true &&
+    ['administrators-fallback', 'administer-projects-fallback'].includes(decision.humanApprover.authorizedVia);
+  const matchesAdminFallback = verifiedAdminPermissionFallback || verifiedAdministratorRoleFallback;
   if (!matchesConfiguredRole && !matchesAdminFallback) {
     return {
       result: false,

@@ -19,6 +19,7 @@ import {
   SimulationState,
   HydraulicGridConfig
 } from './hydraulicSolver';
+import { countImpassableCorridors } from './impassableCorridors';
 
 export interface DisruptionScenario {
   id: string;
@@ -437,7 +438,7 @@ export function executeDisruptionRecalculation(
       currentStorageM3: Math.round(baselineState.accounting.currentStorageM3),
       maxWaterDepthM: Math.round(baselineMaxDepth * 1000) / 1000,
       chokePointDepthM: Math.round(baselineChokeDepth * 1000) / 1000,
-      impassableRoadCount: baselineRoadImpacts.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length,
+      impassableRoadCount: countImpassableCorridors(baselineRoadImpacts),
       atRiskHospitalCount: baselineHospitals.filter((h) => h.status !== 'ACCESSIBLE').length,
       hospitals: baselineHospitals
     },
@@ -446,7 +447,7 @@ export function executeDisruptionRecalculation(
       currentStorageM3: Math.round(disruptedState.accounting.currentStorageM3),
       maxWaterDepthM: Math.round(disruptedMaxDepth * 1000) / 1000,
       chokePointDepthM: Math.round(disruptedChokeDepth * 1000) / 1000,
-      impassableRoadCount: disruptedRoadImpacts.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length,
+      impassableRoadCount: countImpassableCorridors(disruptedRoadImpacts),
       atRiskHospitalCount: disruptedHospitals.filter((h) => h.status !== 'ACCESSIBLE').length,
       hospitals: disruptedHospitals
     },
@@ -784,7 +785,7 @@ export function* executeSpatialDisruptionComparisonSteps(
       cumulativeDrainageM3: Math.round(nominalState.accounting.cumulativeDrainageM3),
       currentStorageM3: Math.round(nominalState.accounting.currentStorageM3),
       maxWaterDepthM: Math.round(nominalMaxDepth * 1000) / 1000,
-      impassableRoadCount: nominalRoads.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length,
+      impassableRoadCount: countImpassableCorridors(nominalRoads),
       cautionRoadCount: nominalRoads.filter((r) => r.status === 'CAUTION_MINOR_PONDING').length,
       atRiskHospitalCount: nominalHospitals.filter((h) => h.status !== 'ACCESSIBLE').length,
       roads: nominalRoads,
@@ -796,7 +797,7 @@ export function* executeSpatialDisruptionComparisonSteps(
       cumulativeDrainageM3: Math.round(disruptedState.accounting.cumulativeDrainageM3),
       currentStorageM3: Math.round(disruptedState.accounting.currentStorageM3),
       maxWaterDepthM: Math.round(disruptedMaxDepth * 1000) / 1000,
-      impassableRoadCount: disruptedRoads.filter((r) => r.status === 'CRITICAL_IMPASSABLE').length,
+      impassableRoadCount: countImpassableCorridors(disruptedRoads),
       cautionRoadCount: disruptedRoads.filter((r) => r.status === 'CAUTION_MINOR_PONDING').length,
       atRiskHospitalCount: disruptedHospitals.filter((h) => h.status !== 'ACCESSIBLE').length,
       roads: disruptedRoads,

@@ -716,7 +716,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
           <span className={`font-bold ${darkTheme ? 'text-storm-200' : 'text-gray-700'}`}>
             SCIENTIFIC SCREENING NOTICE:
           </span>{' '}
-          2D diffusive-wave screening model (25.2 m × 34.0 m EPSG:26986 cells). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
+          2D diffusive-wave screening model (25.2 m × 34.0 m cells, 64×64 grid, EPSG:26986). Planning-level decision support for municipal coordination, not an official hydrodynamic floodway determination or live automated emergency dispatch.
         </div>
       </div>
     </div>

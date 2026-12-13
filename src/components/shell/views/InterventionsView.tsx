@@ -561,7 +561,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           const def = pid === 'plan-custom' && customPlanDef ? customPlanDef : AUTHORITATIVE_INTERVENTIONS[pid === 'plan-custom' ? 'plan-beta' : pid];
           const diff = pid === 'plan-custom' ? customPlanDiff : evaluationResult?.differentials[pid];
           const isSelected = selectedPlanId === pid;
-          const isRecommended = effectiveRanking.recommendedPlanId === pid;
+          const isRecommended = !isComputingEvaluation && !!evaluationResult && evaluationResult.ranking.recommendedPlanId === pid;
 
           return (
             <button
@@ -668,7 +668,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       {confluenceNotice && (
         <div className="bg-cyan-950/40 border border-cyan-700/60 rounded px-3.5 py-2 text-xs font-mono text-cyan-200">
           {confluenceNotice}{' '}
-          {confluencePageUrl && <a href={confluencePageUrl} target="_blank" rel="noreferrer" className="underline font-bold text-cyan-300">Open audit page</a>}
+          {confluencePageUrl && <button type="button" onClick={async () => { const { router } = await import('@forge/bridge'); await router.open(confluencePageUrl); }} className="underline font-bold text-cyan-300">Open audit page</button>}
         </div>
       )}
 

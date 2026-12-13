@@ -9,8 +9,13 @@
 let forgeInvokeFn: ((functionKey: string, payload?: any) => Promise<any>) | null = null;
 let bridgeAttempted = false;
 
+function isLocalPreview(): boolean {
+  if (typeof window === 'undefined') return false;
+  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname);
+}
+
 export async function invokeSafe(functionKey: string, payload?: any): Promise<any> {
-  const isRunningInIframe = typeof window !== 'undefined' && window.parent !== window;
+  const isRunningInIframe = typeof window !== 'undefined' && window.parent !== window && !isLocalPreview();
 
   if (!bridgeAttempted && isRunningInIframe) {
     bridgeAttempted = true;
@@ -171,7 +176,7 @@ export async function invokeSafe(functionKey: string, payload?: any): Promise<an
  * live Forge Custom UI iframes and standalone preview.
  */
 export async function getContextSafe(): Promise<any> {
-  const isRunningInIframe = typeof window !== 'undefined' && window.parent !== window;
+  const isRunningInIframe = typeof window !== 'undefined' && window.parent !== window && !isLocalPreview();
   if (isRunningInIframe) {
     try {
       const bridge = await import('@forge/bridge');

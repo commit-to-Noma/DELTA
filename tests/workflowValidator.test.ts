@@ -11,16 +11,27 @@ import { validateTransition, handler, GATE_ERROR_MESSAGES } from '../src/resolve
 import { recordDecision, __resetInMemoryStore } from '../src/resolvers/decisionStorage.js';
 import { DEFAULT_WORKFLOW_VALIDATOR_CONFIG, parseWorkflowValidatorConfig, validateWorkflowValidatorConfig } from '../src/resolvers/governanceSettings.js';
 import { seedSimulationSnapshots } from './helpers/seedSimulationSnapshot';
+import { computeCanonicalScenarioHash } from '../src/resolvers/simulationValidation.js';
 
 describe('Jira Workflow Validator Gate Suite', () => {
+  const VALID_SCENARIO = computeCanonicalScenarioHash({
+    stormId: '50-year',
+    stormDepthMm: 104.2,
+    durationHours: 6,
+    cellSpacingXM: 25.2,
+    cellSpacingYM: 34
+  });
+
   beforeEach(async () => {
     __resetInMemoryStore();
-    await seedSimulationSnapshots(SAMPLE_APPROVED_DECISION.scenarioHash);
+    await seedSimulationSnapshots(VALID_SCENARIO.scenarioHash);
   });
 
   const SAMPLE_APPROVED_DECISION = {
     decisionId: 'DEC-2026-0088',
-    scenarioHash: 'hash-887766',
+    scenarioHash: VALID_SCENARIO.scenarioHash,
+    scenarioHashVersion: VALID_SCENARIO.scenarioHashVersion,
+    canonicalScenario: VALID_SCENARIO.canonicalScenario,
     baselineStorm: 'NOAA Atlas 14 100-Year Event',
     chosenPlan: {
       planId: 'plan-beta',
@@ -106,6 +117,10 @@ describe('Jira Workflow Validator Gate Suite', () => {
         ['decision:DEC-ANON', {
           decisionId: 'DEC-ANON',
           status: 'APPROVED',
+          scenarioHash: VALID_SCENARIO.scenarioHash,
+          scenarioHashVersion: VALID_SCENARIO.scenarioHashVersion,
+          canonicalScenario: VALID_SCENARIO.canonicalScenario,
+          projectKey: 'EMERG',
           humanApprover: {} // missing displayName and role
         }]
       ]),
@@ -176,6 +191,11 @@ describe('Jira Workflow Validator Gate Suite', () => {
     })).toThrow('valid Jira project key');
   });
 
+  it('enables administrator fallback by default when no custom role policy is supplied', () => {
+    expect(DEFAULT_WORKFLOW_VALIDATOR_CONFIG.allowAdminFallback).toBe(true);
+    expect(validateWorkflowValidatorConfig({}).allowAdminFallback).toBe(true);
+  });
+
   it('bypasses a shared-workflow transition outside its configured project without reading KVS', async () => {
     const storage = {
       async get() { throw new Error('KVS should not be read for a non-target project'); }
@@ -198,14 +218,23 @@ describe('Jira Workflow Validator Gate Suite', () => {
     expect(result.errorMessage).toBe(GATE_ERROR_MESSAGES.PROJECT_SCOPE_UNRESOLVED('not-an-issue-key', 'TD'));
   });
 
-  it.each(['Administrator', 'Administrators'])('accepts the %s admin fallback when enabled', async (role) => {
+  it.each(['Administrator', 'Administrators'])('accepts a verified %s fallback when enabled', async (role) => {
     const storage = {
       store: new Map([
         ['issue-decision:TD-10', 'DEC-ADMIN'],
         ['decision:DEC-ADMIN', {
           decisionId: 'DEC-ADMIN',
           status: 'APPROVED',
-          humanApprover: { displayName: 'Project Admin', role }
+          projectKey: 'TD',
+          scenarioHash: VALID_SCENARIO.scenarioHash,
+          scenarioHashVersion: VALID_SCENARIO.scenarioHashVersion,
+          canonicalScenario: VALID_SCENARIO.canonicalScenario,
+          humanApprover: {
+            displayName: 'Project Admin',
+            role,
+            authorizedVia: 'administrators-fallback',
+            fallback: true
+          }
         }]
       ]),
       async get(key: string) { return this.store.get(key); },
@@ -217,6 +246,32 @@ describe('Jira Workflow Validator Gate Suite', () => {
       configuration: { ...WORKFLOW_CONFIGURATION, allowAdminFallback: true }
     }, storage);
     expect(result.result).toBe(true);
+  });
+
+  it('does not trust an Administrator label without verified fallback provenance', async () => {
+    const storage = {
+      async get(key: string) {
+        if (key === 'issue-decision:TD-10') return 'DEC-UNVERIFIED-ADMIN';
+        if (key === 'decision:DEC-UNVERIFIED-ADMIN') {
+          return {
+            decisionId: 'DEC-UNVERIFIED-ADMIN',
+            status: 'APPROVED',
+            projectKey: 'TD',
+            scenarioHash: VALID_SCENARIO.scenarioHash,
+            scenarioHashVersion: VALID_SCENARIO.scenarioHashVersion,
+            canonicalScenario: VALID_SCENARIO.canonicalScenario,
+            humanApprover: { displayName: 'Project Admin', role: 'Administrators' }
+          };
+        }
+        return null;
+      }
+    };
+    const result = await validateTransition({
+      issue: { key: 'TD-10' },
+      configuration: { ...WORKFLOW_CONFIGURATION, allowAdminFallback: true }
+    }, storage);
+    expect(result.result).toBe(false);
+    expect(result.errorMessage).toContain('not permitted');
   });
 
   it('TEST-VAL-06: Forge handler entrypoint catches unexpected exceptions safely', async () => {

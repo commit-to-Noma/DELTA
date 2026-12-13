@@ -22,6 +22,7 @@ import {
   EffectivenessClassification
 } from './interventionEngine';
 import { OperationalWorkOrder } from './workOrderEngine';
+import { getUniqueRoadCorridors, getImpassableCorridors } from './impassableCorridors';
 
 export interface HospitalBriefingItem {
   name: string;
@@ -329,15 +330,12 @@ export function generateDecisionBriefing(
   const inundatedAreaM2 = inundatedCellCount * cellAreaM2;
 
   // 2. Road status breakdown
-  const impassableRoads: string[] = [];
-  const cautionRoads: string[] = [];
-  let passableCount = 0;
-
-  for (const road of evaluationResult.baseline.roads) {
-    if (road.status === 'CRITICAL_IMPASSABLE') impassableRoads.push(road.name);
-    else if (road.status === 'CAUTION_MINOR_PONDING') cautionRoads.push(road.name);
-    else passableCount++;
-  }
+  const corridorStatuses = getUniqueRoadCorridors(evaluationResult.baseline.roads);
+  const impassableRoads = getImpassableCorridors(corridorStatuses).map((road) => road.name || road.roadId || '');
+  const cautionRoads = corridorStatuses
+    .filter((road) => road.status === 'CAUTION_MINOR_PONDING')
+    .map((road) => road.name || road.roadId || '');
+  const passableCount = corridorStatuses.filter((road) => road.status === 'DRY_PASSABLE').length;
 
   // 3. Hospital exposure details
   const hospitalItems: HospitalBriefingItem[] = evaluationResult.baseline.hospitals.map((h) => {
@@ -434,7 +432,35 @@ export function generateDecisionBriefing(
 
   // 6. Cross-Scenario Matrix (compute or retrieve cached for exact disruption configuration)
   const activeDisruptionIds = meta.activeDisruptionIds ?? ['disruption-brookline-culvert'];
-  const matrix = crossProfileMatrix ?? getOrComputeCrossProfileMatrix(dataset, 20.0, 240.0, activeDisruptionIds);
+  const computedMatrix = crossProfileMatrix ?? getOrComputeCrossProfileMatrix(dataset, 20.0, 240.0, activeDisruptionIds);
+  // Use the same active solver result for the matching storm row and Plan Comparison.
+  const activeProfileId = meta.profileId;
+  const activeRowIndex = computedMatrix.findIndex((row) => row.profileId === activeProfileId);
+  const matrix = activeRowIndex < 0 ? computedMatrix : computedMatrix.map((row, index) => {
+    if (index !== activeRowIndex) return row;
+    const summary = (planId: 'plan-alpha' | 'plan-beta' | 'plan-gamma'): CrossProfilePlanSummary => {
+      const diff = evaluationResult.differentials[planId];
+      return {
+        planId,
+        avoidedStorageM3: diff.avoidedSurfaceVolumeM3,
+        peakDepthReductionM: diff.peakDepthReductionM,
+        netProtectedRoads: diff.roadTransitions.netProtectedRoadCount,
+        improvedHospitals: diff.improvedHospitalCount,
+        adverseCellCount: diff.spatialDeflection.adverseCellCount,
+        classification: diff.classification
+      };
+    };
+    return {
+      ...row,
+      profileName: meta.profileLabel,
+      durationHours: meta.simulatedDurationSeconds / 3600,
+      totalRainfallMm: meta.totalRainfallMm,
+      rainfallIntensityMmPerHour: meta.rainfallIntensityMmPerHour,
+      baselineVolumeM3: evaluationResult.baseline.totalWaterVolumeM3,
+      baselineImpassableRoads: evaluationResult.baseline.impassableRoadCount,
+      plans: { 'plan-alpha': summary('plan-alpha'), 'plan-beta': summary('plan-beta'), 'plan-gamma': summary('plan-gamma') }
+    };
+  });
   const benchmarkCount = matrix.filter((profile) => profile.isRegionalBenchmark).length;
   const syntheticProfileCount = matrix.length - benchmarkCount;
   const planGammaTopRankCount = matrix.filter((profile) => {
@@ -510,7 +536,7 @@ export function generateDecisionBriefing(
       provenance: meta.provenance,
       disclosures: meta.disclosures,
       gridResolutionM: dx,
-      domainDimensionM: `${nx * dx}m x ${ny * dy}m solver extent (${nx * ny} cells; ${dx}m × ${dy}m spacing)`,
+      domainDimensionM: `${nx}×${ny} grid, ${dx} m × ${dy} m cells (${nx * dx} m × ${ny * dy} m solver extent)`,
       cellCount: nx * ny,
       disruptionId: meta.disruptionId,
       culvertStatus:

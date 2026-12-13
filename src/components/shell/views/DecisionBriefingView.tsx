@@ -632,7 +632,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                     {briefing.crossScenarioRobustness.matrix.map((row) => (
                       <tr key={row.profileId}>
                         <td className="py-2.5 px-3 text-white font-semibold">
-                          {row.profileName.split('(')[0].trim()}
+                          {row.profileName.split('(')[0].trim()} · {row.totalRainfallMm} mm ({row.rainfallIntensityMmPerHour} mm/h)
                         </td>
                         <td className="py-2.5 px-3 text-storm-300">
                           {row.isRegionalBenchmark ? 'NOAA Benchmark' : 'Synthetic Stress'}

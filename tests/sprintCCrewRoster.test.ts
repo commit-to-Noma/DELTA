@@ -208,6 +208,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       // Should recommend MOBILE_PUMP specialist with lowest workload
       const pumpSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'MOBILE_PUMP');
       expect(pumpSpecialist?.user.accountId).toBe('user2'); // Bob has lowest workload (1)
+      expect(result.data?.recommendedCrew?.some(c => c.specialty === 'HYDRO_JETTING')).toBe(false);
     });
 
     it('should recommend appropriate crew for Plan Gamma (Culvert Jetting)', () => {
