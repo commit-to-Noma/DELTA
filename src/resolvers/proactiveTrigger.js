@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import { getStorageClient } from './decisionStorage.js';
 import { projectKeyFromIssueKey } from './projectContext.js';
+import { DEFAULT_STALENESS_THRESHOLD_MS } from './simulationValidation.js';
 
 const FLOOD_TERMS = ['flood', 'drainage', 'culvert', 'stormwater', 'pump', 'sewer surcharge', 'muddy river', 'brookline'];
 export function isFloodIncidentText(text = '') { const t = String(text).toLowerCase(); return FLOOD_TERMS.some(term => t.includes(term)); }
@@ -29,7 +30,7 @@ export async function handleIssueCreatedTrigger(event, options = {}) {
       const projectKey = projectKeyFromIssueKey(issueKey);
       status = await mod.getSimulationStatus(
         options.storageOverride || null,
-        undefined,
+        DEFAULT_STALENESS_THRESHOLD_MS,
         projectKey,
         projectKey ? 'trusted' : 'unknown'
       );

@@ -257,6 +257,9 @@ resources:
     path: dist
 
 permissions:
+  content:
+    styles:
+      - unsafe-inline
   scopes:
     - read:jira-work
     - write:jira-work

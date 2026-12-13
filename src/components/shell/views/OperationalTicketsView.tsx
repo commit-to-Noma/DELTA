@@ -18,7 +18,8 @@ import {
   saveStoredWorkOrder, 
   linkWorkOrderToIssue 
 } from '../../../simulation/workOrderEngine';
-import { invokeSafe } from '../../../services/forgeBridge';
+import { getContextSafe, invokeSafe } from '../../../services/forgeBridge';
+import { absoluteJiraIssueUrl } from '../../../services/atlassianNavigation';
 import { useIncidentWorkspace } from '../../../context/IncidentWorkspaceContext';
 import { StageIntro } from '../../common/StageIntro';
 import { Accordion } from '../../common/Accordion';
@@ -60,10 +61,13 @@ export const OperationalTicketsView: React.FC = () => {
 
   const openJiraIssue = async (issueKey: string, fallbackUrl?: string) => {
     try {
+      const context = await getContextSafe();
+      const absoluteUrl = absoluteJiraIssueUrl(context?.siteUrl || context?.extension?.siteUrl, issueKey, fallbackUrl);
+      if (!absoluteUrl) throw new Error('The Jira site URL is unavailable; open this issue from its Atlassian site.');
       const { router } = await import('@forge/bridge');
-      router.open(`/browse/${issueKey}`);
-    } catch {
-      window.open(fallbackUrl || `${window.location.origin}/browse/${issueKey}`, '_blank');
+      await router.open(absoluteUrl);
+    } catch (error) {
+      setActionNotice(error instanceof Error ? error.message : 'Could not open the Jira issue.');
     }
   };
   

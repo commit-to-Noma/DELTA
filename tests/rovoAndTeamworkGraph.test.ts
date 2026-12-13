@@ -44,7 +44,11 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
       currentStorageM3: 41433,
       maxWaterDepthM: 0.384,
       impassableRoadCount: 6,
-      atRiskHospitalCount: 2
+      atRiskHospitalCount: 2,
+      hospitals: [{ name: 'Riverside Medical Center' }]
+    },
+    simulationMetadata: {
+      activeDisruptionLabels: ['Riverside Canal Culvert Blockage']
     },
     differentials: {
       'plan-alpha': {
@@ -140,7 +144,11 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(gamma).toBeDefined();
     expect(gamma!.recommended).toBe(true);
     expect(gamma!.avoidedVolumeM3).toBe(11420);
-    expect(gamma!.tradeOffSummary).toContain('12.5 m³/s');
+    expect(gamma!.name).toContain('Riverside Canal Culvert Blockage');
+    expect(gamma!.tradeOffSummary).toContain('Riverside Canal Culvert Blockage');
+    expect(gamma!.tradeOffSummary).not.toContain('CULVERT-01-BROOKLINE');
+    expect(explanation.planBreakdown.find(p => p.planId === 'plan-alpha')!.tradeOffSummary)
+      .toContain('Riverside Medical Center');
     expect(gamma!.tradeOffSummary).toContain('6 road corridors moved below');
     expect(gamma!.tradeOffSummary).not.toContain('protecting all critical hospital corridors');
     expect(explanation.executiveSummary).not.toContain('eliminating ambulance access');

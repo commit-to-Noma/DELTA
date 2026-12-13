@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 // @ts-ignore JS resolvers
-import { validateCustomAction, applyCustomActions, parseCustomCatchmentPreset, executeCustomSandboxAsync } from '../src/simulation/customSandbox';
+import {
+  buildCustomCatchmentDataset,
+  validateCustomAction,
+  applyCustomActions,
+  parseCustomCatchmentJson,
+  parseCustomCatchmentPreset,
+  executeCustomSandboxAsync
+} from '../src/simulation/customSandbox';
 // @ts-ignore
 import { isFloodIncidentText, buildProactiveComment, handleIssueCreatedTrigger } from '../src/resolvers/proactiveTrigger.js';
 // @ts-ignore
@@ -57,6 +64,43 @@ describe('Upgrade 1: custom sandbox validation', () => {
     });
     expect(preset.elevationMatrix).toEqual([[3, 2]]);
     expect(preset.dx * preset.dy).toBe(40);
+  });
+
+  it('imports valid custom catchment JSON, including grid-bound assets, into an active dataset shape', () => {
+    const preset = parseCustomCatchmentJson(JSON.stringify({
+      name: 'Riverside Test Grid',
+      crs: 'EPSG:32610',
+      nx: 2,
+      ny: 2,
+      dx: 10,
+      dy: 20,
+      elevationMatrix: [[4, 3], [2, 1]],
+      assets: {
+        facilities: [{ id: 'HOSP-1', name: 'Riverside Hospital', gridCell: [0, 0], accessArteries: ['Main Road'] }],
+        roads: [{ id: 'ROAD-1', name: 'Main Road', gridCells: [[0, 0], [1, 1]] }],
+        drainageInlets: [{ id: 'DRAIN-1', name: 'North Drain', gridCell: [0, 1], capacityM3PerSec: 0.4 }]
+      }
+    }));
+    const dataset = buildCustomCatchmentDataset(preset);
+
+    expect(dataset.catchmentName).toBe('Riverside Test Grid');
+    expect(dataset.elevationMatrix).toEqual([[4, 3], [2, 1]]);
+    expect(dataset.criticalFacilities[0]?.name).toBe('Riverside Hospital');
+    expect(dataset.criticalRoads[0]?.gridCells).toEqual([[0, 0], [1, 1]]);
+    expect(dataset.modelledDrainageInlets[0]?.gridIndex).toBe(1);
+  });
+
+  it('shows a clear validation error for malformed JSON or assets outside the grid', () => {
+    expect(() => parseCustomCatchmentJson('{')).toThrow(/not valid JSON/);
+    expect(() => parseCustomCatchmentJson(JSON.stringify({
+      crs: 'EPSG:32610',
+      nx: 1,
+      ny: 1,
+      dx: 10,
+      dy: 10,
+      elevationMatrix: [[1]],
+      assets: { facilities: [{ id: 'HOSP-1', name: 'Out of bounds', gridCell: [1, 0] }] }
+    }))).toThrow(/gridCell must be a \[row, col\] cell inside the grid/);
   });
 
   it.each([

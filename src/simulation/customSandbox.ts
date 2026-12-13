@@ -4,7 +4,13 @@
  * block (elevation up, infiltration off). All are screening representations,
  * labelled as such in the UI — never presented as surveyed engineering.
  */
-import { BostonCatchmentDataset, createHydraulicConfigFromCatchment } from '../data/catchmentLoader';
+import {
+  BostonCatchmentDataset,
+  CriticalFacility,
+  ModelledDrainageInlet,
+  RoadSegment,
+  createHydraulicConfigFromCatchment
+} from '../data/catchmentLoader';
 import { createHydraulicState, stepHydraulics, HydraulicGridConfig, SimulationState } from './hydraulicSolver';
 import { AUTHORITATIVE_DISRUPTIONS } from './disruptionEngine';
 import type { RainfallScheduleInput } from './disruptionEngine';
@@ -28,6 +34,17 @@ export interface CustomCatchmentPreset {
   dx: number;
   dy: number;
   elevationMatrix: number[][];
+  assets: {
+    facilities: Array<{ id: string; name: string; gridCell: [number, number]; accessArteries: string[] }>;
+    roads: Array<{ id: string; name: string; gridCells: [number, number][] }>;
+    drainageInlets: Array<{
+      id: string;
+      name: string;
+      gridCell: [number, number];
+      capacityM3PerSec: number;
+      blockageRatio: number;
+    }>;
+  };
 }
 
 export const CUSTOM_ACTION_LIMITS: Record<CustomActionType, { min: number; max: number; unit: string; label: string }> = {
@@ -44,6 +61,100 @@ function isObject(value: unknown): value is JsonObject {
 
 function invalidPreset(message: string): never {
   throw new Error(`Invalid catchment preset: ${message}`);
+}
+
+function parseAssetCell(value: unknown, nx: number, ny: number, label: string): [number, number] {
+  if (
+    !Array.isArray(value) ||
+    value.length !== 2 ||
+    !Number.isInteger(value[0]) ||
+    !Number.isInteger(value[1]) ||
+    Number(value[0]) < 0 ||
+    Number(value[0]) >= ny ||
+    Number(value[1]) < 0 ||
+    Number(value[1]) >= nx
+  ) {
+    return invalidPreset(`${label} must be a [row, col] cell inside the grid.`);
+  }
+  return [Number(value[0]), Number(value[1])];
+}
+
+function parseAssets(value: unknown, nx: number, ny: number): CustomCatchmentPreset['assets'] {
+  if (value === undefined || value === null) {
+    return { facilities: [], roads: [], drainageInlets: [] };
+  }
+  if (!isObject(value)) return invalidPreset('assets must be an object containing facilities, roads, and drainageInlets arrays.');
+
+  const parseList = (key: string): JsonObject[] => {
+    const list = value[key];
+    if (list === undefined) return [];
+    if (!Array.isArray(list) || !list.every(isObject)) {
+      return invalidPreset(`assets.${key} must be an array of objects.`);
+    }
+    return list;
+  };
+  const requiredText = (item: JsonObject, key: string, label: string): string => {
+    const text = item[key];
+    if (typeof text !== 'string' || !text.trim() || text.length > 160) {
+      return invalidPreset(`${label}.${key} must be a non-empty string (max 160 characters).`);
+    }
+    return text.trim();
+  };
+  const uniqueIds = new Set<string>();
+  const addId = (item: JsonObject, label: string): string => {
+    const id = requiredText(item, 'id', label);
+    if (uniqueIds.has(id)) return invalidPreset(`asset id '${id}' must be unique.`);
+    uniqueIds.add(id);
+    return id;
+  };
+
+  const facilities = parseList('facilities').map((item, index) => {
+    const label = `assets.facilities[${index}]`;
+    const id = addId(item, label);
+    const accessArteries = item.accessArteries === undefined ? [] : item.accessArteries;
+    if (!Array.isArray(accessArteries) || !accessArteries.every((name) => typeof name === 'string')) {
+      return invalidPreset(`${label}.accessArteries must be an array of strings.`);
+    }
+    return {
+      id,
+      name: requiredText(item, 'name', label),
+      gridCell: parseAssetCell(item.gridCell, nx, ny, `${label}.gridCell`),
+      accessArteries: [...accessArteries] as string[]
+    };
+  });
+  const roads = parseList('roads').map((item, index) => {
+    const label = `assets.roads[${index}]`;
+    const cells = item.gridCells;
+    if (!Array.isArray(cells) || cells.length === 0) {
+      return invalidPreset(`${label}.gridCells must contain at least one [row, col] cell.`);
+    }
+    return {
+      id: addId(item, label),
+      name: requiredText(item, 'name', label),
+      gridCells: cells.map((cell, cellIndex) =>
+        parseAssetCell(cell, nx, ny, `${label}.gridCells[${cellIndex}]`)
+      )
+    };
+  });
+  const drainageInlets = parseList('drainageInlets').map((item, index) => {
+    const label = `assets.drainageInlets[${index}]`;
+    const capacity = item.capacityM3PerSec === undefined ? 0.1 : item.capacityM3PerSec;
+    const blockage = item.blockageRatio === undefined ? 0 : item.blockageRatio;
+    if (typeof capacity !== 'number' || !Number.isFinite(capacity) || capacity <= 0) {
+      return invalidPreset(`${label}.capacityM3PerSec must be a positive finite number.`);
+    }
+    if (typeof blockage !== 'number' || !Number.isFinite(blockage) || blockage < 0 || blockage > 1) {
+      return invalidPreset(`${label}.blockageRatio must be between 0 and 1.`);
+    }
+    return {
+      id: addId(item, label),
+      name: requiredText(item, 'name', label),
+      gridCell: parseAssetCell(item.gridCell, nx, ny, `${label}.gridCell`),
+      capacityM3PerSec: capacity,
+      blockageRatio: blockage
+    };
+  });
+  return { facilities, roads, drainageInlets };
 }
 
 export function parseCustomCatchmentPreset(input: unknown): CustomCatchmentPreset {
@@ -134,6 +245,7 @@ export function parseCustomCatchmentPreset(input: unknown): CustomCatchmentPrese
   const name = typeof nameValue === 'string' && nameValue.trim()
     ? nameValue.trim().slice(0, 120)
     : 'Custom catchment';
+  const assets = parseAssets(properties.assets, Number(nx), Number(ny));
   const fingerprintSource = JSON.stringify({ crs, dx, dy, elevationMatrix });
   let fingerprint = 2166136261;
   for (let index = 0; index < fingerprintSource.length; index++) {
@@ -148,7 +260,131 @@ export function parseCustomCatchmentPreset(input: unknown): CustomCatchmentPrese
     ny: Number(ny),
     dx,
     dy,
-    elevationMatrix
+    elevationMatrix,
+    assets
+  };
+}
+
+export function parseCustomCatchmentJson(json: string): CustomCatchmentPreset {
+  let input: unknown;
+  try {
+    input = JSON.parse(json);
+  } catch {
+    return invalidPreset('file is not valid JSON.');
+  }
+  return parseCustomCatchmentPreset(input);
+}
+
+export function buildCustomCatchmentDataset(preset: CustomCatchmentPreset): BostonCatchmentDataset {
+  const { nx, ny, dx, dy } = preset;
+  const elevations = preset.elevationMatrix.flat();
+  const gridCell = (cell: [number, number]) => cell[0] * nx + cell[1];
+  const facilities: CriticalFacility[] = preset.assets.facilities.map((facility) => ({
+    facilityId: facility.id,
+    name: facility.name,
+    osmId: 0,
+    osmType: 'node',
+    category: 'Imported critical facility',
+    operator: '',
+    emergency: true,
+    location: { lat: 0, lon: 0, projectedX: 0, projectedY: 0 },
+    gridCell: facility.gridCell,
+    accessArteries: facility.accessArteries,
+    isMeasuredLocation: false
+  }));
+  const roads: RoadSegment[] = preset.assets.roads.map((road) => {
+    const roadElevations = road.gridCells.map(([row, col]) => preset.elevationMatrix[row][col]);
+    return {
+      roadId: road.id,
+      osmId: 0,
+      name: road.name,
+      highwayType: 'imported',
+      coordinates: [],
+      projectedCoordinates: [],
+      gridCells: road.gridCells,
+      elevationProfileM: roadElevations,
+      averageElevationM: roadElevations.reduce((sum, elevation) => sum + elevation, 0) / roadElevations.length,
+      criticalForHospitalAccess: false,
+      isSourcedFeature: false
+    };
+  });
+  const drainageInlets: ModelledDrainageInlet[] = preset.assets.drainageInlets.map((inlet) => ({
+    inletId: inlet.id,
+    name: inlet.name,
+    location: { lat: 0, lon: 0, projectedX: 0, projectedY: 0 },
+    gridCell: inlet.gridCell,
+    gridIndex: gridCell(inlet.gridCell),
+    designCapacityM3PerSec: inlet.capacityM3PerSec,
+    defaultBlockageRatio: inlet.blockageRatio,
+    isModelledAssumption: true,
+    modellingRationale: 'Imported planning asset; location and capacity require field verification.'
+  }));
+
+  return {
+    datasetVersion: '1.0.0',
+    catchmentId: preset.id,
+    catchmentName: preset.name,
+    description: 'Imported screening catchment; terrain and assets require local validation.',
+    creationDate: new Date().toISOString(),
+    license: {
+      topography: 'User supplied',
+      infrastructure: 'User supplied',
+      syntheticAssumptions: 'Screening only'
+    },
+    attribution: {
+      topography: 'User supplied',
+      infrastructure: 'User supplied',
+      meteorology: 'Authoritative DELTA storm profiles'
+    },
+    metadata: {
+      grid: {
+        nx,
+        ny,
+        dx,
+        dy,
+        cellAreaM2: dx * dy,
+        totalAreaKm2: (nx * dx * ny * dy) / 1_000_000,
+        orientation: 'Row-major (NORTH->SOUTH, WEST->EAST)'
+      },
+      spatialReference: {
+        authoritativeProjectedCRS: preset.crs,
+        alternativeProjectedCRS: '',
+        geographicCRS: 'EPSG:4326',
+        verticalDatum: 'User supplied',
+        projectionType: 'User supplied projected coordinate system',
+        projectedBounds: {
+          xmin: 0,
+          xmax: nx * dx,
+          ymin: 0,
+          ymax: ny * dy,
+          widthM: nx * dx,
+          heightM: ny * dy
+        }
+      },
+      derivedGeographicCorners: {
+        northWest: { lat: 0, lon: 0 },
+        northEast: { lat: 0, lon: 0 },
+        southWest: { lat: 0, lon: 0 },
+        southEast: { lat: 0, lon: 0 }
+      },
+      geographicBoundingEnvelope: { south: 0, north: 0, west: 0, east: 0 },
+      elevationStatistics: {
+        minElevationM: Math.min(...elevations),
+        maxElevationM: Math.max(...elevations),
+        meanElevationM: elevations.reduce((sum, elevation) => sum + elevation, 0) / elevations.length,
+        sourceResolutionM: Math.min(dx, dy),
+        resamplingMethod: 'Not resampled'
+      }
+    },
+    elevationMatrix: preset.elevationMatrix,
+    criticalFacilities: facilities,
+    criticalRoads: roads,
+    modelledDrainageInlets: drainageInlets,
+    rainfallProfiles: {
+      source: 'Authoritative DELTA storm profiles',
+      isEvidenceBasedHydrograph: false,
+      stormEvents: []
+    }
   };
 }
 

@@ -1,10 +1,20 @@
 # DELTA — Deterministic Flood Decision & Dispatch for Jira
 
-**DELTA owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, dispatch, playbooks, and workflow governance.**
+**DELTA brings deterministic 2D flood physics directly into Jira—so Incident Commanders can test which pump, barrier, or culvert clearance saves hospital access in seconds, prove the math, and enforce human-signed approval gates before any field crew is dispatched.**
 
 DELTA is a Jira Forge app (`Runs on Atlassian` eligible, zero external solver egress) for modeling urban flood scenarios, comparing mitigation plans on an equal footing, recording human-approved decisions, and delegating approved field execution to Jira. Its three-step workflow is **1. Simulate → 2. Decide → 3. Dispatch**.
 
-> **Scientific & Operational Scope:** DELTA is a screening and decision-support system, not a live flood forecast, field survey, engineering certification, or automated emergency-dispatch system. The standard simulation flow uses benchmark and synthetic rainfall profiles and does not ingest live weather, radar, rain-gauge, or field-sensor feeds. A human Incident Commander retains sole authority to approve plans and authorize real-world action.
+### Verifiable Proof
+
+| Proof Dimension | Verified Result | How to Verify |
+| --- | --- | --- |
+| **Static & Type Safety** | `0` errors across frontend + Forge resolvers | `npm run lint` |
+| **Step 1 ↔ Step 2 Physics Parity** | 36 test files (`370` tests), 32-combo parity sweep (`0` mismatches) + `0.00%` itemized water-balance conservation error | `npx vitest run` |
+| **Rovo & `rovo:mcp` Schema Parity** | All 8 `GET` tools match `manifest.yml`, `mcp/tools.json`, and `SKILL.md` | `npm run verify:mcp` |
+| **Live Governance Gate** | `jira:workflowValidator` blocks unlinked transitions (`DELTA Gate Blocked`) and passes only with a project-bound KVS approval | `tests/workflowValidator.test.ts` + Jira `Done` transition |
+| **Forge Platform Compliance** | `Runs on Atlassian` eligible, zero external egress, zero `forge lint` errors | `npm run build && forge lint` |
+
+> **Operational Realism & Scientific Scope:** DELTA is a rapid 2D diffusive-wave screening layer—not a replacement for HEC-RAS, a live flood forecast, field survey, or engineering certification. Standard runs use benchmark and synthetic rainfall profiles (no live radar or sensor feeds), and FEMA NIMS/ICS Task Force headcounts & BWSC/PWD/BPD equipment lists are reference-based pre-staging templates requiring Incident Commander verification. A human Incident Commander retains sole authority to approve plans and authorize real-world action.
 
 ---
 

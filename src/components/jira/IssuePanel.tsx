@@ -13,6 +13,7 @@ import {
   Ticket
 } from 'lucide-react';
 import { invokeSafe, getContextSafe } from '../../services/forgeBridge';
+import { absoluteJiraIssueUrl } from '../../services/atlassianNavigation';
 import { 
   OperationalWorkOrder, 
   prepareWorkOrderFromDecision, 
@@ -76,13 +77,15 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
   latestDispatchedIssueKey
 }) => {
   const [issueKey, setIssueKey] = useState<string>(initialIssueKey || '');
+  const [jiraSiteUrl, setJiraSiteUrl] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<any>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
 
-  const fetchSnapshot = async (isMounted?: () => boolean) => {
+  const fetchSnapshot = async (targetIssueKey?: string, isMounted?: () => boolean) => {
     setSnapshotError(null);
     try {
-      const result: any = await invokeSafe('getSimulationSnapshotForPanel');
+      const payload = targetIssueKey ? { issueKey: targetIssueKey } : {};
+      const result: any = await invokeSafe('getSimulationSnapshotForPanel', payload);
       if (isMounted && !isMounted()) return;
       if (!result?.success) throw new Error(result?.error?.message || 'Could not load the saved simulation snapshot.');
       setSnapshot(result);
@@ -94,9 +97,22 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
 
   useEffect(() => {
     let active = true;
-    fetchSnapshot(() => active);
+    void (async () => {
+      try {
+        const ctx = await getContextSafe();
+        if (!active) return;
+        const targetIssueKey = initialIssueKey || ctx?.extension?.issue?.key || '';
+        setJiraSiteUrl(ctx?.siteUrl || ctx?.extension?.siteUrl || null);
+        if (targetIssueKey) setIssueKey(targetIssueKey);
+        await fetchSnapshot(targetIssueKey || undefined, () => active);
+      } catch (error) {
+        if (active) {
+          setSnapshotError(error instanceof Error ? error.message : String(error));
+        }
+      }
+    })();
     return () => { active = false; };
-  }, []);
+  }, [initialIssueKey]);
   const [linkedDecision, setLinkedDecision] = useState<LinkedDecision | null>(null);
   const [linkedWorkOrder, setLinkedWorkOrder] = useState<OperationalWorkOrder | null>(null);
   const [availableDecisions, setAvailableDecisions] = useState<LinkedDecision[]>([]);
@@ -105,24 +121,6 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
   const [isLinking, setIsLinking] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // 1. Resolve active issueKey from Forge context or prop
-  useEffect(() => {
-    async function resolveContext() {
-      if (!initialIssueKey) {
-        try {
-          const ctx = await getContextSafe();
-          const key = ctx?.extension?.issue?.key;
-          if (key) {
-            setIssueKey(key);
-          }
-        } catch (e) {
-          console.warn('[DELTA] IssuePanel context resolution notice:', e);
-        }
-      }
-    }
-    resolveContext();
-  }, [initialIssueKey]);
 
   // 2. Fetch linked decision and operational work order for this issue
   const fetchLinkedDecision = async (targetKey: string) => {
@@ -173,10 +171,11 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
     try {
       const res: any = await invokeSafe('listDecisions');
       if (res && res.success && Array.isArray(res.data)) {
-        const approved = res.data.filter((d: any) => d.status === 'APPROVED');
-        setAvailableDecisions(approved);
-        if (approved.length > 0 && !selectedDecisionId) {
-          setSelectedDecisionId(approved[0].decisionId);
+        const visibleRecords = res.data.filter((d: any) => d.status === 'APPROVED' || d.status === 'DISPATCHED');
+        setAvailableDecisions(visibleRecords);
+        const linkable = visibleRecords.find((d: any) => d.status === 'APPROVED');
+        if (linkable && !visibleRecords.some((d: any) => d.status === 'APPROVED' && d.decisionId === selectedDecisionId)) {
+          setSelectedDecisionId(linkable.decisionId);
         }
       }
     } catch (e) {
@@ -192,7 +191,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
 
   // 4. Authorized link action
   const handleLinkDecision = async () => {
-    if (!selectedDecisionId) return;
+    if (!availableDecisions.some((decision) => decision.decisionId === selectedDecisionId && decision.status === 'APPROVED')) return;
     setIsLinking(true);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -272,7 +271,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
           <button
             onClick={() => {
               fetchLinkedDecision(issueKey);
-              fetchSnapshot();
+              fetchSnapshot(issueKey || undefined);
             }}
             disabled={isLoading}
             className={`px-2.5 py-1 rounded border flex items-center gap-1 transition-colors text-[11px] ${darkTheme ? 'bg-onyx-900 hover:bg-onyx-800 text-storm-200 border-onyx-700' : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'}`}
@@ -287,10 +286,16 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
               type="button"
               onClick={async () => {
                 try {
+                  const context = await getContextSafe();
+                  const url = absoluteJiraIssueUrl(
+                    jiraSiteUrl || context?.siteUrl || context?.extension?.siteUrl,
+                    latestDispatchedIssueKey
+                  );
+                  if (!url) throw new Error('The Jira site URL is unavailable; open this issue from its Atlassian site.');
                   const { router } = await import('@forge/bridge');
-                  router.open(`/browse/${latestDispatchedIssueKey}`);
-                } catch {
-                  window.open(`${window.location.origin}/browse/${latestDispatchedIssueKey}`, '_blank');
+                  await router.open(url);
+                } catch (error) {
+                  setErrorMessage(error instanceof Error ? error.message : 'Could not open the Jira issue.');
                 }
               }}
               className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition-colors text-[11px] font-bold"
@@ -652,7 +657,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
             </div>
           </div>
           <div className="flex flex-wrap gap-2" data-testid="unlinked-ctas">
-            {availableDecisions.length > 0 && selectedDecisionId && (
+            {availableDecisions.some((decision) => decision.status === 'APPROVED') && selectedDecisionId && (
               <button type="button" onClick={handleLinkDecision} disabled={isLinking} className="px-3 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-[11px]">
                 {isLinking ? 'Linking…' : 'Link Decision'}
               </button>
@@ -667,24 +672,25 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
           {availableDecisions.length > 0 ? (
             <div className="pt-2 border-t border-gray-200 space-y-2.5">
               <div className="text-[11px] font-bold text-gray-800">
-                LINK AN AUTHORIZED DECISION RECORD:
+                DECISION RECORDS IN THIS PROJECT:
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={selectedDecisionId}
                   onChange={(e) => setSelectedDecisionId(e.target.value)}
+                  aria-label="Select an approved decision record to link"
                   className="bg-white border border-gray-300 rounded px-2.5 py-1.5 text-xs text-gray-900 flex-1 focus:outline-none focus:border-orange-500"
                 >
                   {availableDecisions.map((d) => (
-                    <option key={d.decisionId} value={d.decisionId}>
-                      {d.decisionId} — {d.chosenPlan.name} ({d.humanApprover?.displayName || 'Commander'})
+                    <option key={d.decisionId} value={d.decisionId} disabled={d.status !== 'APPROVED'}>
+                      {d.decisionId} — {d.chosenPlan.name} ({d.humanApprover?.displayName || 'Commander'}) · {d.status}
                     </option>
                   ))}
                 </select>
 
                 <button
                   onClick={handleLinkDecision}
-                  disabled={isLinking || !selectedDecisionId}
+                  disabled={isLinking || !availableDecisions.some((decision) => decision.decisionId === selectedDecisionId && decision.status === 'APPROVED')}
                   className="px-3.5 py-1.5 rounded bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
                 >
                   <LinkIcon className={`w-3.5 h-3.5 ${isLinking ? 'animate-spin' : ''}`} />
@@ -692,7 +698,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                 </button>
               </div>
               <div className="text-[10px] text-gray-500 font-sans">
-                * Requires Incident Commander authority. Binds issue-decision relationship in Forge KVS.
+                * Only approved records can be linked; dispatched records remain visible for traceability. Linking requires Incident Commander authority.
               </div>
             </div>
           ) : (

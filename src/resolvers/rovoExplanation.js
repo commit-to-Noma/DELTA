@@ -41,6 +41,29 @@ export function buildRovoEngineeringExplanation(evalData) {
   const betaAvoided = metricM3(betaDiff?.avoidedSurfaceVolumeM3);
   const alphaAvoided = metricM3(alphaDiff?.avoidedSurfaceVolumeM3);
   const stormContext = evalData.stormLabel || 'the reported storm scenario';
+  const evaluatedFacilities = Array.isArray(evalData.baseline?.hospitals) ? evalData.baseline.hospitals : [];
+  const activeFacilityNames = Array.isArray(evalData.simulationMetadata?.activeFacilityNames)
+    ? evalData.simulationMetadata.activeFacilityNames
+    : [];
+  const activeDisruptionLabels = Array.isArray(evalData.simulationMetadata?.activeDisruptionLabels)
+    ? evalData.simulationMetadata.activeDisruptionLabels
+    : [];
+  const activeDisruptions = Array.isArray(evalData.activeDisruptions) ? evalData.activeDisruptions : [];
+  const activeFacilityName =
+    evaluatedFacilities.find((hospital) => typeof hospital?.name === 'string')?.name ||
+    activeFacilityNames.find((name) => typeof name === 'string') ||
+    'the active catchment facilities';
+  const alphaCorridorName =
+    alphaDiff?.protectedRoadNames?.find((name) => typeof name === 'string') ||
+    (Array.isArray(evalData.baseline?.roads)
+      ? evalData.baseline.roads.find((road) => typeof road?.name === 'string')?.name
+      : null) ||
+    'the modeled access corridor';
+  const gammaAssetName =
+    activeDisruptionLabels.find((label) => typeof label === 'string' && /culvert|drainage/i.test(label)) ||
+    activeDisruptions.find((asset) => typeof asset?.targetName === 'string')?.targetName ||
+    gammaDiff?.targetInfrastructureName ||
+    'the modeled drainage asset';
 
   // Determine which plan is recommended based on evalData
   // First check comparison, then fall back to ranking
@@ -58,8 +81,8 @@ export function buildRovoEngineeringExplanation(evalData) {
   const planBreakdown = [
     {
       planId: 'plan-alpha',
-      name: 'Plan Alpha (Rapid Sandbag Barrier along Francis St)',
-      tradeOffSummary: `Plan Alpha places a rapid sandbag barrier along Francis St. The evaluation reports ${formatM3(alphaAvoided)} of avoided storage and ${roadScreeningSummary(alphaDiff)}; field access is not verified.`,
+      name: `Plan Alpha (Rapid Sandbag Barrier near ${alphaCorridorName})`,
+      tradeOffSummary: `Plan Alpha places a rapid sandbag barrier along ${alphaCorridorName}. The evaluation reports ${formatM3(alphaAvoided)} of avoided storage and ${roadScreeningSummary(alphaDiff)}; access to ${activeFacilityName} is not field verified.`,
       avoidedVolumeM3: alphaAvoided,
       protectedRoads: roadScreeningCount(alphaDiff),
       recommended: recommendedPlanId === 'plan-alpha'
@@ -74,8 +97,8 @@ export function buildRovoEngineeringExplanation(evalData) {
     },
     {
       planId: 'plan-gamma',
-      name: 'Plan Gamma (Emergency Culvert Hydro-Jetting)',
-      tradeOffSummary: `Plan Gamma is designed to restore nominal 12.5 m³/s outflow at CULVERT-01-BROOKLINE. The evaluation reports ${formatM3(gammaAvoided)} of avoided storage and ${roadScreeningSummary(gammaDiff)}; hospital or field-route access is not established.`,
+      name: `Plan Gamma (Emergency Hydro-Jetting at ${gammaAssetName})`,
+      tradeOffSummary: `Plan Gamma models clearing ${gammaAssetName}. The evaluation reports ${formatM3(gammaAvoided)} of avoided storage and ${roadScreeningSummary(gammaDiff)}; hospital or field-route access is not established.`,
       avoidedVolumeM3: gammaAvoided,
       protectedRoads: roadScreeningCount(gammaDiff),
       recommended: recommendedPlanId === 'plan-gamma'

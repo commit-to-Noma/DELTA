@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { DeltaLogo } from '../common/DeltaLogo';
 import {
   MapPin,
@@ -29,6 +29,7 @@ import { IssuePanel } from '../jira/IssuePanel';
 const GovernanceSettings = lazy(() => import('./GovernanceSettings').then(module => ({ default: module.GovernanceSettings })));
 import { SiteReadinessCard } from './SiteReadinessCard';
 import { isDemoWorkOrder } from '../../simulation/phase2Ux';
+import { parseCustomCatchmentJson } from '../../simulation/customSandbox';
 
 export type ShellTab = WorkspaceStage;
 
@@ -49,8 +50,16 @@ const PRIMARY_STAGES: {
 ];
 
 const CatchmentSwitcher: React.FC = () => {
-  const { activeCatchmentId, setActiveCatchmentId, setActiveStage } = useIncidentWorkspace();
+  const {
+    activeCatchmentId,
+    dataset,
+    setActiveCatchmentId,
+    setActiveStage,
+    loadCustomCatchmentPreset
+  } = useIncidentWorkspace();
   const [isOpen, setIsOpen] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const catchmentOptions = [
     {
@@ -67,15 +76,52 @@ const CatchmentSwitcher: React.FC = () => {
     }
   ];
 
-  const activeOption = catchmentOptions.find(option => option.id === activeCatchmentId) || catchmentOptions[0];
+  const activeOption = activeCatchmentId === 'custom-catchment'
+    ? {
+        id: activeCatchmentId,
+        shortName: dataset.catchmentName,
+        name: dataset.catchmentName,
+        description: 'Imported screening catchment'
+      }
+    : catchmentOptions.find(option => option.id === activeCatchmentId) || catchmentOptions[0];
 
   const handleSelect = (id: string) => {
+    setImportError(null);
     setActiveCatchmentId(id);
     setIsOpen(false);
   };
 
+  const handleCustomCatchmentFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const target = event.currentTarget;
+    const file = target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 2 * 1024 * 1024) {
+        throw new Error('Invalid catchment preset: file exceeds the 2 MB import limit.');
+      }
+      const preset = parseCustomCatchmentJson(await file.text());
+      loadCustomCatchmentPreset(preset);
+      setActiveStage('simulation');
+      setImportError(null);
+      setIsOpen(false);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Unable to read the catchment preset.');
+      setIsOpen(true);
+    } finally {
+      target.value = '';
+    }
+  };
+
   return (
     <div className="relative">
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleCustomCatchmentFile}
+        className="hidden"
+        aria-label="Import custom catchment JSON"
+      />
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -118,12 +164,9 @@ const CatchmentSwitcher: React.FC = () => {
                   type="button"
                   className="w-full text-left px-3 py-2.5 text-sm text-storm-300 hover:bg-onyx-850 hover:text-storm-100 transition-colors duration-150 ease-in-out flex items-center gap-2"
                   onClick={() => {
-                    setIsOpen(false);
-                    (window as any).__deltaOpenCatchmentImport = true;
                     setActiveStage('simulation');
-                    window.setTimeout(() => {
-                      window.dispatchEvent(new CustomEvent('delta:open-custom-catchment-import'));
-                    }, 80);
+                    setImportError(null);
+                    importInputRef.current?.click();
                   }}
                 >
                   <MapPin className="w-4 h-4 flex-shrink-0" />
@@ -131,6 +174,11 @@ const CatchmentSwitcher: React.FC = () => {
                 </button>
               </div>
             </div>
+            {importError && (
+              <div role="alert" className="mx-2 mb-2 rounded border border-red-800 bg-red-950/60 p-2 text-[11px] text-red-200">
+                {importError}
+              </div>
+            )}
           </div>
         </>
       )}
@@ -152,7 +200,13 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [overviewOpen, setOverviewOpen] = useState<boolean>(false);
   const [step2Tab, setStep2Tab] = useState<'comparison' | 'audit'>('comparison');
+  const mainRef = useRef<HTMLElement>(null);
   const realWorkOrderCount = workOrders.filter((workOrder) => !isDemoWorkOrder(workOrder)).length;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [activeStage]);
 
   const openBriefingDetails = () => {
     setStep2Tab('audit');
@@ -393,7 +447,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
         )}
 
         {/* Main Workspace Canvas Container */}
-        <main className="flex-1 overflow-y-auto bg-onyx-950 flex flex-col">
+        <main ref={mainRef} className="flex-1 overflow-y-auto bg-onyx-950 flex flex-col">
           {/* Current stage label only — navigation lives solely in the sidebar (deduped) */}
           <div className="px-4 py-2 border-b border-onyx-850 bg-onyx-900/50 flex items-center justify-between gap-2 text-[11px] font-sans flex-shrink-0 backdrop-blur-sm">
             <span className="uppercase text-storm-200 font-bold tracking-wider">{currentStageInfo.label}</span>
@@ -428,13 +482,13 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
             </details>
 
             {activeStage === 'simulation' && (
-              <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
+              <div className="w-full rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                 <FloodSimulationView />
               </div>
             )}
 
             {activeStage === 'interventions' && (
-              <div className="space-y-3">
+              <div className="w-full rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
                 <div className="inline-flex bg-onyx-900 border border-onyx-800 rounded-lg p-1 gap-1" role="tablist" aria-label="Step 2 decision views">
                   <button
                     type="button"
@@ -464,7 +518,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                   </button>
                 </div>
 
-                <div className="rounded-xl border border-onyx-800 bg-onyx-900/80 p-4 sm:p-5 backdrop-blur-sm shadow-lg transition-all duration-300">
+                <div className="mt-4 w-full">
                   {step2Tab === 'comparison' ? (
                     <InterventionsView onNavigateToDecisions={openBriefingDetails} />
                   ) : (

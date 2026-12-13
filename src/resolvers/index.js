@@ -649,7 +649,33 @@ resolver.define('saveGovernanceSettings', async (req) => {
 resolver.define('getSiteReadiness', async (req) => await getSiteReadiness({ context: req?.context }));
 resolver.define('createSampleFloodIncident', async (req) => await createSampleFloodIncident(req?.payload || req, { context: req?.context }));
 resolver.define('getSimulationSnapshotForPanel', async (req) => {
-  const { projectKey, trustLevel } = resolveTrustedCustomUiScope(req);
+  const contextProjectKey = resolveTrustedProject(req?.context).projectKey;
+  const contextIssueKey = req?.context?.extension?.issue?.key;
+  const requestedIssueKey = req?.payload?.issueKey;
+  const issueKey = contextIssueKey || requestedIssueKey;
+  const issueProjectKey = projectKeyFromIssueKey(issueKey);
+  const scopeMismatch = assertProjectBinding({
+    trustedProjectKey: contextProjectKey,
+    candidateIssueKey: requestedIssueKey
+  });
+  if (scopeMismatch) {
+    return { success: false, error: { code: 'INVALID_PROJECT_SCOPE', message: scopeMismatch } };
+  }
+
+  const projectKey = contextProjectKey || issueProjectKey;
+  if (!contextProjectKey && projectKey) {
+    const access = await verifyProjectReadAccess(projectKey);
+    if (!access.allowed) {
+      return {
+        success: false,
+        error: {
+          code: 'PROJECT_READ_FORBIDDEN',
+          message: `Caller does not have Jira read access to project '${projectKey}'.`
+        }
+      };
+    }
+  }
+  const trustLevel = projectKey ? 'trusted' : 'unknown';
   const s = await getSimulationStatus(null, DEFAULT_STALENESS_THRESHOLD_MS, projectKey, trustLevel);
   const e = await evaluateInterventions(null, projectKey, trustLevel);
   return { success: true, simulation: s, evaluation: e };

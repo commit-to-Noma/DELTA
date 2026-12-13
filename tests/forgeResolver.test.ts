@@ -387,7 +387,7 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     expect(saveEvalRes.data.projectKey).toBe('PLAT');
 
     const panelRes = await handler({
-      call: { functionKey: 'getSimulationSnapshotForPanel', payload: {} },
+      call: { functionKey: 'getSimulationSnapshotForPanel', payload: { issueKey: 'PLAT-33511' } },
       context: platIssueContext
     }, platIssueContext);
     expect(panelRes.success).toBe(true);
@@ -395,6 +395,13 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     expect(panelRes.simulation.data.projectKey).toBe('PLAT');
     expect(panelRes.evaluation.status).toBe('COMPLETED_EVALUATION');
     expect(panelRes.evaluation.data.projectKey).toBe('PLAT');
+
+    const mismatchedPanelRes = await handler({
+      call: { functionKey: 'getSimulationSnapshotForPanel', payload: { issueKey: 'OTHER-1' } },
+      context: platIssueContext
+    }, platIssueContext);
+    expect(mismatchedPanelRes.success).toBe(false);
+    expect(mismatchedPanelRes.error.code).toBe('INVALID_PROJECT_SCOPE');
 
     const statusRes = await handler({
       call: { functionKey: 'getSimulationStatus', payload: {} },

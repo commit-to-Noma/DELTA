@@ -43,7 +43,14 @@ import {
   SpatialDisruptionComparisonResult
 } from '../simulation/disruptionEngine';
 import { computeScenarioHash } from '../simulation/decisionBriefingEngine';
-import { CustomAction, CustomSandboxResult, executeCustomSandboxAsync, validateCustomAction } from '../simulation/customSandbox';
+import {
+  buildCustomCatchmentDataset,
+  CustomAction,
+  CustomCatchmentPreset,
+  CustomSandboxResult,
+  executeCustomSandboxAsync,
+  validateCustomAction
+} from '../simulation/customSandbox';
 import {
   getStoredWorkOrders,
   OperationalWorkOrder
@@ -75,9 +82,14 @@ export interface CachedDisruptionEntry {
 /**
  * Deterministic key identifying the exact rainfall + disruption input configuration.
  */
-export function buildScenarioConfigKey(profileId: string, activeDisruptionIds: string[]): string {
+export function buildScenarioConfigKey(
+  profileId: string,
+  activeDisruptionIds: string[],
+  catchmentId?: string
+): string {
   const sorted = Array.from(new Set(activeDisruptionIds)).sort();
-  return `${profileId}::${sorted.join(',') || 'NOMINAL'}`;
+  const scenarioKey = `${profileId}::${sorted.join(',') || 'NOMINAL'}`;
+  return catchmentId ? `${catchmentId}::${scenarioKey}` : scenarioKey;
 }
 
 /**
@@ -138,6 +150,7 @@ export interface IncidentWorkspaceContextValue {
   dataset: BostonCatchmentDataset;
   activeCatchmentId: string;
   setActiveCatchmentId: (id: string) => void;
+  loadCustomCatchmentPreset: (preset: CustomCatchmentPreset) => void;
 
   // Navigation stage
   activeStage: WorkspaceStage;
@@ -211,10 +224,16 @@ const IncidentWorkspaceContext = createContext<IncidentWorkspaceContextValue | n
 
 export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeCatchmentId, setActiveCatchmentIdState] = useState<string>('boston-longwood');
+  const [customCatchmentPreset, setCustomCatchmentPreset] = useState<CustomCatchmentPreset | null>(null);
   
   const dataset = useMemo(() => {
     if (activeCatchmentId === 'boston-longwood') {
       return loadBostonCatchment();
+    } else if (activeCatchmentId === 'custom-catchment') {
+      if (!customCatchmentPreset) {
+        throw new Error('Custom catchment was selected without a validated preset.');
+      }
+      return buildCustomCatchmentDataset(customCatchmentPreset);
     } else {
       // Convert the sample catchment preset to a BostonCatchmentDataset format
       const preset: any = catchmentPreset;
@@ -290,7 +309,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
         }
       } as BostonCatchmentDataset;
     }
-  }, [activeCatchmentId]);
+  }, [activeCatchmentId, customCatchmentPreset]);
 
   // 1. Operational Journey Stage
   const [activeStage, setActiveStage] = useState<WorkspaceStage>('simulation');
@@ -356,6 +375,14 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     }
   }, []);
 
+  const loadCustomCatchmentPreset = useCallback((preset: CustomCatchmentPreset) => {
+    setCustomCatchmentPreset(preset);
+    setActiveCatchmentIdState('custom-catchment');
+    setActiveDisruptionIdsState([]);
+    setCustomActions([]);
+    setSandboxResult(null);
+  }, []);
+
   // Reset solver caches when catchment changes
   useEffect(() => {
     // Clear all caches when catchment changes
@@ -401,8 +428,8 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   );
 
   const scenarioConfigKey = useMemo(
-    () => buildScenarioConfigKey(activeProfileId, activeDisruptionIds),
-    [activeProfileId, activeDisruptionIds]
+    () => buildScenarioConfigKey(activeProfileId, activeDisruptionIds, dataset.catchmentId),
+    [activeProfileId, activeDisruptionIds, dataset.catchmentId]
   );
 
   // Strict freshness guard: never expose an evaluation that does not match scenarioConfigKey
@@ -454,7 +481,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
   // Deterministic solver execution for active profile + disruptions
   const runEvaluationForActiveConfig = useCallback(
     (forceRecompute = false) => {
-      const targetKey = buildScenarioConfigKey(activeProfileId, activeDisruptionIds);
+      const targetKey = buildScenarioConfigKey(activeProfileId, activeDisruptionIds, dataset.catchmentId);
 
       if (!forceRecompute) {
         const cached = evaluationCacheRef.current.get(targetKey);
@@ -551,7 +578,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
 
   // Compute spatial disruption comparison (Nominal vs Disrupted) strictly under active profile + disruptions
   const ensureDisruptionComparison = useCallback(() => {
-    const targetKey = buildScenarioConfigKey(activeProfileId, activeDisruptionIds);
+    const targetKey = buildScenarioConfigKey(activeProfileId, activeDisruptionIds, dataset.catchmentId);
     const cached = disruptionCacheRef.current.get(targetKey);
     if (cached) {
       setCurrentDisruptionEntry(cached);
@@ -702,6 +729,7 @@ export const IncidentWorkspaceProvider: React.FC<{ children: React.ReactNode }> 
     dataset,
     activeCatchmentId,
     setActiveCatchmentId,
+    loadCustomCatchmentPreset,
     activeStage,
     setActiveStage,
     activeProfileId,
