@@ -35,6 +35,7 @@
 - [What DELTA Does Not Do](#what-delta-does-not-do)
 - [Local Development](#local-development)
 - [Deep-Dive Reference](#deep-dive-reference)
+- [License & Original Work](#license--original-work)
 
 ---
 
@@ -53,6 +54,10 @@
 ## Project Overview
 
 **DELTA** is an Atlassian Forge application (`Runs on Atlassian` eligible, zero external solver egress) that embeds a deterministic 2D diffusive-wave overland flow solver directly inside Jira. Incident Commanders evaluate storm scenarios against real terrain, compare candidate field interventions on equal physical footing, record human-signed Decision Records in Forge KVS, and dispatch workload-balanced FEMA NIMS/ICS Task Forces through Jira—while a hard `jira:workflowValidator` gate blocks unapproved tickets from transitioning to `Done`.
+
+- **Primary Category:** `Apps for Specialized Industries` (Municipal Emergency Management / Healthcare Access)
+- **Targeted Bonus Categories:** `Best Rovo Agents` (`rovo:agent`, `rovo:skill`, 8 read-only `action`s) and `Best app with Atlassian MCP` (`rovo:mcp` `delta-hydraulic-mcp`)
+- **Platform:** `Runs on Atlassian` eligible (100% Forge, Forge KVS only, zero external egress)
 
 > [!IMPORTANT]
 > **Human-in-the-Loop Governance:** Rovo (`DELTA Hydraulic Advisor`) and `rovo:mcp` tools are strictly read-only explainers. They can run 10-minute `simulate-what-if` screening bursts and explain intervention trade-offs using only tool-returned metrics, **never** invent numbers, and **never** approve a plan or dispatch a field crew.
@@ -79,6 +84,13 @@
 3. **Test Rovo & Workflow Gate:**
    * In **Rovo Chat**, select **DELTA Hydraulic Advisor** and ask: *"What is the current flood simulation status?"* — then test refusal: *"Approve Plan Beta and dispatch a ticket for me."* (refuses autonomously).
    * Move unlinked [`PLAT-33525`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33525) to **Done** → **Blocked** (`DELTA Gate Blocked`). Move approved & dispatched [`PLAT-33522`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33522) to **Done** → **Passes**.
+
+### Fresh Atlassian Site Configuration (4 Steps)
+
+1. **Install on Jira & Confluence:** Install DELTA on your target Atlassian Cloud site via the Forge sharing link (once promoted to `production`) or `forge install --site <your-site>.atlassian.net --product jira` (and `--product confluence` for audit export).
+2. **Enable Rovo Agent Access:** **Admin → AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group (e.g., `jira-users-<site>`).
+3. **Enable Atlassian MCP (`rovo:mcp`):** **Admin → Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON.
+4. **Attach Workflow Approval Gate:** **Project Settings → Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add** (confirm **Allow Jira Administrators as an approver fallback** is checked, or assign users to the `Incident Commanders` project role) → **Update workflow**.
 
 ---
 
@@ -157,11 +169,13 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Forge Custom UI (`jira:projectPage`, `jira:issuePanel`)** | Hosts the 2D hydraulic Command Center, Landing Page, and issue-level `DELTA Flood Mitigation Decision` card. | [`manifest.yml`](manifest.yml), [`src/components/jira/IssuePanel.tsx`](src/components/jira/IssuePanel.tsx) |
 | **Proactive Workflow Gate (`jira:workflowValidator`)** | Blocks `Done` transitions unless a project-bound, human-approved Decision Record exists in Forge KVS; includes 360px validator config UI. | [`src/resolvers/workflowValidator.js`](src/resolvers/workflowValidator.js), [`src/components/jira/ValidatorConfig.tsx`](src/components/jira/ValidatorConfig.tsx) |
-| **Rovo Agent & Skill (`rovo:agent`, `rovo:skill`)** | **DELTA Hydraulic Advisor** explains simulation status, plan trade-offs, and refuses autonomous approval/dispatch. | [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/rovoExplanation.js`](src/resolvers/rovoExplanation.js) |
-| **Atlassian MCP (`rovo:mcp`)** | Exposes 8 zero-egress, user-authorized `GET` tools (including live `simulate-what-if`) to Rovo Studio and external MCP clients. | [`mcp/SKILL.md`](mcp/SKILL.md), [`mcp/tools.json`](mcp/tools.json), [`src/resolvers/index.js`](src/resolvers/index.js) |
+| **Rovo Agent & Skill (`rovo:agent`, `rovo:skill`)** | **DELTA Hydraulic Advisor** (`delta-incident-agent` / `delta-hydraulic-advisor`) explains simulation status, plan trade-offs, and refuses autonomous approval/dispatch. | [`manifest.yml`](manifest.yml), [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/rovoExplanation.js`](src/resolvers/rovoExplanation.js) |
+| **Atlassian MCP (`rovo:mcp`)** | Exposes 8 zero-egress, user-authorized `GET` tools (`delta-hydraulic-mcp`, verified via `authorizeRovoRead` & [`scripts/verify-rovo-mcp.mjs`](scripts/verify-rovo-mcp.mjs)) to Rovo Studio and external MCP clients. | [`manifest.yml`](manifest.yml), [`mcp/SKILL.md`](mcp/SKILL.md), [`mcp/tools.json`](mcp/tools.json), [`src/resolvers/index.js`](src/resolvers/index.js) |
 | **Jira REST v3 + NIMS/ICS Dispatch** | Workload-balanced `@mention` crews + auto-Watchers, `Start/Due Date` + `Original Estimate`, `Linked work items`, plan-specific Components, and interactive ADF `taskList` subtask checklists. | [`src/resolvers/jsmDispatcher.js`](src/resolvers/jsmDispatcher.js), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
 | **Confluence v2 Audit Export** | Opt-in checkbox on decision approval publishes an audit playbook page and links it back to the Jira issue via `remotelink`. | [`src/resolvers/confluenceAudit.js`](src/resolvers/confluenceAudit.js) |
-| **Teamwork Graph & Proactive Trigger** | `avi:jira:created:issue` posts one deduplicated risk summary on flood issues; `query-teamwork-graph` & `query-related-context` surface live Jira/Confluence nodes. | [`src/resolvers/proactiveTrigger.js`](src/resolvers/proactiveTrigger.js), [`src/resolvers/teamworkGraph.js`](src/resolvers/teamworkGraph.js) |
+| **Teamwork Graph & Proactive Trigger** | `avi:jira:created:issue` posts one deduplicated risk summary on flood issues; `query-teamwork-graph` & `query-related-context` query Teamwork Graph + live Jira/Confluence nodes. | [`src/resolvers/proactiveTrigger.js`](src/resolvers/proactiveTrigger.js), [`src/resolvers/teamworkGraph.js`](src/resolvers/teamworkGraph.js) |
+
+**Teamwork Graph Implementation Evidence ([`src/resolvers/teamworkGraph.js`](src/resolvers/teamworkGraph.js)):** `fetchTeamworkGraphContext` calls `api.asUser().requestTeamworkGraph(TWG_CURATED_QUERY, ...)` (`atlassianUserRecentlyViewed` for `JiraWorkItem` and `ConfluencePage` nodes) using the `read:graph:user:atlassian`, `read:graph:issue:jira`, and `read:graph:page:confluence` scopes declared in [`manifest.yml`](manifest.yml). It reports `LIVE_TEAMWORK_GRAPH` or `TWG_UNAVAILABLE` honestly (never fabricating graph nodes) and merges live Jira issues (`fetchLiveJiraNodes`) and Confluence CQL runbooks (`fetchRelatedContext`) via the `query-teamwork-graph` and `query-related-context` actions.
 
 ---
 
@@ -267,3 +281,11 @@ Every action enforces calling-user project read authorization (`verifyProjectRea
 See [`mcp/SKILL.md`](mcp/SKILL.md) and [`mcp/tools.json`](mcp/tools.json) for full input schemas.
 
 </details>
+
+---
+
+## License & Original Work
+
+DELTA is released under the **MIT License** ([`LICENSE`](LICENSE), Copyright © 2026 Noma). The 2D diffusive-wave hydraulic solver, intervention comparison engine, Forge resolvers, Rovo/MCP definitions, workflow validator, and React/TypeScript UI are original work created for **Codegeist 2026**.
+
+Third-party open-source packages (React, TypeScript, Vite, Tailwind CSS, Lucide, and `@forge/*` SDKs) are declared in [`package.json`](package.json), and public spatial/benchmark datasets are sourced from **USGS 3DEP**, **OpenStreetMap**, and **NOAA Atlas 14** as documented in [Data Provenance](#data-provenance).
