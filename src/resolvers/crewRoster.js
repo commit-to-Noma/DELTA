@@ -396,20 +396,32 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
  * @param {object|null} authContext - Auth context
  * @returns {Promise<object>} Result object with success flag and data or error
  */
-export async function getAssignableUsersWithWorkload(projectKey, authContext = null) {
+export async function getAssignableUsersWithWorkload(projectKey, authContext = null, customJiraClient = null) {
   try {
-    if (!authContext || !authContext.accountId) {
+    if (!customJiraClient && (!authContext || !authContext.accountId)) {
       return {
         success: false,
         error: 'Failed to fetch assignable users'
       };
     }
 
+    const requestJira = async (path, init) => {
+      if (typeof customJiraClient?.requestJira === 'function') {
+        const res = await customJiraClient.requestJira(path, init);
+        return { ok: true, json: async () => res };
+      }
+      if (path.startsWith('/rest/api/3/user/assignable/search')) {
+        return await api.asUser().requestJira(route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=50`);
+      }
+      if (path === '/rest/api/3/myself') {
+        return await api.asUser().requestJira(route`/rest/api/3/myself`);
+      }
+      return await api.asUser().requestJira(route`/rest/api/3/search/jql`, init);
+    };
+
     let users = [];
     try {
-      const usersResponse = await api.asUser().requestJira(
-        route`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=25`
-      );
+      const usersResponse = await requestJira(`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=50`);
       const rawUsers = await usersResponse.json();
       if (Array.isArray(rawUsers)) {
         const seenIds = new Set();
@@ -428,7 +440,7 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
 
     if (users.length === 0) {
       try {
-        const myselfResponse = await api.asUser().requestJira(route`/rest/api/3/myself`);
+        const myselfResponse = await requestJira('/rest/api/3/myself');
         const myself = await myselfResponse.json();
         if (myself?.accountId) {
           users = [{
@@ -448,58 +460,58 @@ export async function getAssignableUsersWithWorkload(projectKey, authContext = n
         error: 'Failed to fetch assignable users'
       };
     }
-    
-    // Fetch open issue counts across all assignable users in a single JQL call
+
+    // Fetch open issue counts across the project in a single JQL call
     // (/rest/api/3/search/jql does not return `total`, so we count issues per assignee in JS).
     const openCountByAccountId = new Map();
     let workloadFailed = false;
-    const quotedAccountIds = users
-      .map((u) => u?.accountId)
-      .filter(Boolean)
-      .map((id) => `"${String(id).replace(/"/g, '\\"')}"`)
-      .join(', ');
+    try {
+      const searchResponse = await requestJira('/rest/api/3/search/jql', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          jql: `project = "${projectKey}" AND statusCategory != Done AND assignee is not EMPTY`,
+          fields: ['assignee'],
+          maxResults: 100
+        })
+      });
 
-    if (quotedAccountIds) {
-      try {
-        const searchResponse = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            jql: `project = "${projectKey}" AND assignee in (${quotedAccountIds}) AND statusCategory != Done`,
-            fields: ['assignee'],
-            maxResults: 100
-          })
-        });
-
-        const searchResult = await searchResponse.json();
-        const issues = Array.isArray(searchResult?.issues) ? searchResult.issues : [];
-        for (const issue of issues) {
-          const assigneeId = issue?.fields?.assignee?.accountId;
-          if (assigneeId) {
-            openCountByAccountId.set(assigneeId, (openCountByAccountId.get(assigneeId) || 0) + 1);
-          }
+      const searchResult = await searchResponse.json();
+      const issues = Array.isArray(searchResult?.issues) ? searchResult.issues : [];
+      for (const issue of issues) {
+        const assigneeId = issue?.fields?.assignee?.accountId;
+        if (assigneeId) {
+          openCountByAccountId.set(assigneeId, (openCountByAccountId.get(assigneeId) || 0) + 1);
         }
-      } catch (error) {
-        workloadFailed = true;
-        console.warn('[DELTA] Failed to fetch project workload via JQL:', error);
       }
+    } catch (error) {
+      workloadFailed = true;
+      console.warn('[DELTA] Failed to fetch project workload via JQL:', error);
     }
 
-    const usersWithWorkload = users.map((user) => (
-      workloadFailed
-        ? {
+    const usersWithWorkload = users
+      .map((user) => {
+        if (workloadFailed) {
+          return {
             ...user,
             openTicketCount: null,
+            activeTasks: null,
+            availabilityLabel: 'Workload unavailable',
             workloadStatus: 'UNAVAILABLE'
-          }
-        : {
-            ...user,
-            openTicketCount: openCountByAccountId.get(user.accountId) || 0
-          }
-    ));
-    
+          };
+        }
+        const count = openCountByAccountId.get(user.accountId) || 0;
+        return {
+          ...user,
+          openTicketCount: count,
+          activeTasks: count,
+          availabilityLabel: count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`
+        };
+      })
+      .sort((a, b) => (a.openTicketCount ?? Number.MAX_SAFE_INTEGER) - (b.openTicketCount ?? Number.MAX_SAFE_INTEGER));
+
     return {
       success: true,
       data: usersWithWorkload
@@ -638,7 +650,7 @@ export function getRoleSplitForPlan(planId) {
     agency: 'Boston PWD / BPD Operations',
     crewSize: 6,
     personnelBreakdown: '1 Task Force Leader + 3 PWD Traffic/Corridor Crew + 2 BPD Operations Traffic Officers',
-    componentKeywords: ['safety', 'traffic', 'ems', 'bpd', 'flood barrier', 'mobile pump', 'culvert'],
+    componentKeywords: ['safety', 'traffic', 'ems', 'bpd', 'corridor', 'site safety'],
     roleBrief: 'Coordinate BPD road closures, hose crossovers, and emergency vehicle hospital corridor access',
     tools: [
       'BPD Road-Closure Barricades & Detour Signage',
@@ -734,6 +746,7 @@ export function resolveNativeJiraRoutingForPlan(
     }
 
     if (pickedUser) {
+      const leadCount = workloadById.get(pickedUser.accountId)?.openTicketCount ?? 0;
       recommendedCrew.push({
         specialty: role.specialty,
         specialtyName: role.specialtyName,
@@ -746,8 +759,46 @@ export function resolveNativeJiraRoutingForPlan(
         roleBrief: role.roleBrief,
         toolsToBring: role.tools,
         user: pickedUser,
-        openTicketCount: workloadById.get(pickedUser.accountId)?.openTicketCount ?? 0
+        crewMembers: [],
+        openTicketCount: leadCount,
+        activeTasks: leadCount,
+        availabilityLabel: leadCount === 0 ? '0 active tasks · Available' : `${leadCount} active task${leadCount === 1 ? '' : 's'}`
       });
+    }
+  }
+
+  // Pair additional named project teammates as Crew Members (round-robin from least-busy users)
+  if (recommendedCrew.length > 0 && sortedUsers.length > 1) {
+    const crewPool = sortedUsers.filter((u) => !usedAccountIds.has(u.accountId));
+    const roundRobinPool = crewPool.length > 0 ? crewPool : sortedUsers;
+    let cursor = 0;
+    const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor((sortedUsers.length - 1) / recommendedCrew.length) || 1));
+
+    for (const member of recommendedCrew) {
+      const pickedCrewmates = [];
+      let attempts = 0;
+      while (pickedCrewmates.length < maxCrewmatesPerForce && attempts < roundRobinPool.length) {
+        const candidate = roundRobinPool[cursor % roundRobinPool.length];
+        cursor += 1;
+        attempts += 1;
+        if (
+          candidate?.accountId &&
+          candidate.accountId !== member.user?.accountId &&
+          !pickedCrewmates.some((c) => c.accountId === candidate.accountId)
+        ) {
+          const count = candidate.openTicketCount ?? 0;
+          pickedCrewmates.push({
+            accountId: candidate.accountId,
+            displayName: candidate.displayName || candidate.accountId,
+            emailAddress: candidate.emailAddress || '',
+            openTicketCount: count,
+            activeTasks: count,
+            availabilityLabel: count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`,
+            role: 'Crew Member'
+          });
+        }
+      }
+      member.crewMembers = pickedCrewmates;
     }
   }
 

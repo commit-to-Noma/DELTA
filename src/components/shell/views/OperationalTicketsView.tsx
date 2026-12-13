@@ -42,6 +42,9 @@ export const OperationalTicketsView: React.FC = () => {
   const [dispatchedLinks, setDispatchedLinks] = useState<Record<string, {
     issueKey: string;
     issueUrl?: string;
+    watchersAddedCount?: number;
+    linkedWorkItems?: string[];
+    schedule?: { startDate?: string; dueDate?: string; originalEstimate?: string };
     specialistSubtasks?: Array<{
       issueKey: string;
       issueUrl?: string;
@@ -82,18 +85,25 @@ export const OperationalTicketsView: React.FC = () => {
       if (res?.success && res.issueKey) {
         const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];
         const subtaskWarnings = Array.isArray(res.subtaskWarnings) ? res.subtaskWarnings : [];
+        const linkedWorkItems = Array.isArray(res.linkedWorkItems) ? res.linkedWorkItems : [];
+        const watchersAddedCount = typeof res.watchersAddedCount === 'number' ? res.watchersAddedCount : 0;
         const subCount = specialistSubtasks.length;
         const subSuffix = subCount > 0 ? ` + ${subCount} specialist subtask${subCount === 1 ? '' : 's'}` : '';
+        const watchSuffix = watchersAddedCount > 0 ? ` · ${watchersAddedCount} watchers` : '';
+        const linkSuffix = linkedWorkItems.length > 0 ? ` · ${linkedWorkItems.length} linked` : '';
         setDispatchedLinks(prev => ({
           ...prev,
           [wo.workOrderId]: {
             issueKey: res.issueKey,
             issueUrl: res.issueUrl || res.self,
+            watchersAddedCount,
+            linkedWorkItems,
+            schedule: res.schedule,
             specialistSubtasks,
             subtaskWarnings
           }
         }));
-        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}` } }));
+        setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'success', message: `Created ${res.issueKey}${subSuffix}${watchSuffix}${linkSuffix}` } }));
         setActionNotice(`Live Jira issue ${res.issueKey}${subSuffix} created for ${wo.workOrderId}.`);
         const optimisticLinkedWo: OperationalWorkOrder = {
           ...wo,
@@ -322,7 +332,7 @@ export const OperationalTicketsView: React.FC = () => {
             const corridorBpdUnit = {
               role: 'Emergency Corridor & BPD Traffic Control Unit (Boston PWD / BPD)',
               crewSize: 6,
-              keywords: ['safety', 'traffic', 'ems', 'bpd', 'flood barrier', 'mobile pump', 'culvert'],
+              keywords: ['safety', 'traffic', 'ems', 'bpd', 'corridor', 'site safety'],
               tools: ['BPD Road-Closure Barricades & Detour Signage', 'Traffic Hose Ramps & Cable Crossovers', 'Hospital Ambulance Corridor Clearance & Depth Gauge Kit']
             };
 
@@ -344,16 +354,29 @@ export const OperationalTicketsView: React.FC = () => {
             const resolvedRows = roleSplit.map((r) => {
               const comp = jiraComponents.find((c) => r.keywords.some((kw) => String(c?.name || '').toLowerCase().includes(kw)));
               const lead = comp?.lead?.accountId ? comp.lead : null;
+              let leadId: string | null = null;
               let assigneeText = 'Auto-routed via Jira Component Lead';
               if (lead && !usedAccs.has(lead.accountId)) {
                 usedAccs.add(lead.accountId);
-                assigneeText = `${comp.name} → @${lead.displayName}`;
+                leadId = lead.accountId;
+                const leadWl = sortedUsers.find((u) => u.accountId === lead.accountId);
+                const wlText = leadWl ? (leadWl.openTicketCount === 0 ? '0 active tasks · Available' : `${leadWl.openTicketCount} active`) : 'Component Lead';
+                assigneeText = `${comp.name} → @${lead.displayName} (${wlText})`;
               } else if (sortedUsers.length > 0) {
                 const pick = sortedUsers.find((u) => !usedAccs.has(u.accountId)) || sortedUsers[0];
                 usedAccs.add(pick.accountId);
-                assigneeText = `${comp ? `${comp.name} → ` : ''}@${pick.displayName} (${pick.openTicketCount ?? 0} open)`;
+                leadId = pick.accountId;
+                const wlText = (pick.openTicketCount ?? 0) === 0 ? '0 active tasks · Available' : `${pick.openTicketCount} active`;
+                assigneeText = `${comp ? `${comp.name} → ` : ''}@${pick.displayName} (${wlText})`;
               } else if (comp) {
                 assigneeText = `${comp.name} (Component Lead)`;
+              }
+              const crewMate = sortedUsers.find((u) => u.accountId !== leadId && !usedAccs.has(u.accountId))
+                || sortedUsers.find((u) => u.accountId !== leadId);
+              if (crewMate) {
+                usedAccs.add(crewMate.accountId);
+                const mateWl = (crewMate.openTicketCount ?? 0) === 0 ? '0 active · Available' : `${crewMate.openTicketCount} active`;
+                assigneeText += ` + @${crewMate.displayName} (${mateWl})`;
               }
               return { ...r, assigneeText };
             });
@@ -429,7 +452,7 @@ export const OperationalTicketsView: React.FC = () => {
                     <div className="px-3 py-1.5 bg-onyx-900 border-b border-onyx-800 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-400">
                       <span className="flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5" />
-                        Jira Dispatch Split ({roleSplit.length} Task Forces · Priority: Highest · Due: Today)
+                        Jira Dispatch Split ({roleSplit.length} Task Forces · Start/Due: Today · Est: {wo.planId === 'plan-alpha' ? '4h' : wo.planId === 'plan-gamma' ? '5h' : '6h'} · Watchers &amp; Linked Issues)
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-700/70 text-emerald-300 font-bold" data-testid="total-mobilized-badge">
                         Total Mobilized: {totalResponders} responders · {roleSplit.length} Task Forces

@@ -79,6 +79,284 @@ function adfTable(rows) {
   };
 }
 
+function formatWorkloadBadge(count) {
+  if (typeof count !== 'number' || !Number.isFinite(count)) return 'Availability live';
+  return count === 0 ? '0 active tasks · Available' : `${count} active task${count === 1 ? '' : 's'}`;
+}
+
+function buildCrewMentionNodes(member) {
+  const displayName = member?.user?.displayName || member?.user?.accountId || 'Task Force Leader';
+  const accountId = member?.user?.accountId || '';
+  const leadWorkload = formatWorkloadBadge(member?.openTicketCount ?? member?.activeTasks);
+  const nodes = [
+    ...(accountId
+      ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
+      : [{ type: 'text', text: displayName }]),
+    { type: 'text', text: ` (Lead · ${leadWorkload})` }
+  ];
+  const crewmates = Array.isArray(member?.crewMembers) ? member.crewMembers : [];
+  for (const mate of crewmates) {
+    const mateName = mate?.displayName || mate?.accountId || 'Crew Member';
+    const mateWorkload = formatWorkloadBadge(mate?.openTicketCount ?? mate?.activeTasks);
+    nodes.push({ type: 'text', text: '\n' });
+    if (mate?.accountId) {
+      nodes.push({ type: 'mention', attrs: { id: mate.accountId, text: `@${mateName}` } });
+    } else {
+      nodes.push({ type: 'text', text: mateName });
+    }
+    nodes.push({ type: 'text', text: ` (${mate?.role || 'Crew Member'} · ${mateWorkload})` });
+  }
+  return nodes;
+}
+
+function buildSubtaskChecklistItems(member, resolvedLocation) {
+  const specialty = String(member?.specialty || '').toUpperCase();
+  const site = resolvedLocation?.name || 'target site';
+  if (specialty === 'MOBILE_PUMP') {
+    return [
+      `Verify ingress corridor to ${site} is clear & safe for trailer-mounted pump`,
+      `Stage FEMA NIMS Type 1-2 diesel pump & lay-flat discharge hose at ${resolvedLocation?.gridCellFormatted || 'target coordinates'}`,
+      'Start dewatering operation, confirm zero downstream diversion, & report to Incident Commander'
+    ];
+  }
+  if (specialty === 'FLOOD_BARRIER') {
+    return [
+      `Verify hospital ingress perimeter & utility clearance at ${site}`,
+      `Deploy modular flood barriers & sandbag seal kit at ${resolvedLocation?.gridCellFormatted || 'target alignment'}`,
+      'Confirm barrier integrity & ambulance lane clearance; report to Incident Commander'
+    ];
+  }
+  if (specialty === 'HYDRO_JETTING') {
+    return [
+      `Verify confined-space gas monitoring & traffic safety perimeter at ${site}`,
+      `Clear culvert blockage with BWSC Vactor & hydro-jetting unit at ${resolvedLocation?.gridCellFormatted || 'culvert intake'}`,
+      'Confirm restored culvert inflow & report clearance to Incident Commander'
+    ];
+  }
+  return [
+    `Verify ingress corridor clear at ${site} & establish BPD/PWD traffic barricades`,
+    'Deploy hose ramps, cable crossovers, & hospital ambulance corridor signage',
+    'Confirm emergency vehicle passability & report status to Incident Commander'
+  ];
+}
+
+function buildSubtaskTaskListAdf(member, resolvedLocation, seed = 'subtask') {
+  const items = buildSubtaskChecklistItems(member, resolvedLocation);
+  return {
+    type: 'taskList',
+    attrs: { localId: `delta-checklist-${seed}` },
+    content: items.map((text, idx) => ({
+      type: 'taskItem',
+      attrs: { localId: `delta-task-${seed}-${idx + 1}`, state: 'TODO' },
+      content: [{ type: 'text', text }]
+    }))
+  };
+}
+
+function defaultShiftEstimateForPlan(planId) {
+  const id = String(planId || '').toLowerCase();
+  if (id.includes('alpha') || id.includes('barrier') || id.includes('sandbag')) return '4h';
+  if (id.includes('gamma') || id.includes('jetting') || id.includes('culvert')) return '5h';
+  return '6h';
+}
+
+async function resolveOptionalScreenFields(projectKey, issueTypeName, planId, dispatchOrder, { customJiraClient, hasForgeRuntime }) {
+  const today = dispatchOrder?.duedate || new Date().toISOString().slice(0, 10);
+  const startDate = dispatchOrder?.startDate || today;
+  const originalEstimate = dispatchOrder?.originalEstimate || defaultShiftEstimateForPlan(planId);
+  let startDateFieldKey = dispatchOrder?.startDateFieldKey || null;
+  let supportsTimeTracking = true;
+
+  try {
+    let metaData = null;
+    if (customJiraClient?.requestJira) {
+      metaData = await customJiraClient.requestJira(
+        `/rest/api/3/issue/createmeta?projectKeys=${encodeURIComponent(projectKey)}&issuetypeNames=${encodeURIComponent(issueTypeName)}&expand=projects.issuetypes.fields`,
+        { method: 'GET' }
+      );
+    } else if (hasForgeRuntime) {
+      const resp = await api.asApp().requestJira(
+        route`/rest/api/3/issue/createmeta?projectKeys=${projectKey}&issuetypeNames=${issueTypeName}&expand=projects.issuetypes.fields`
+      );
+      if (resp.ok) metaData = await resp.json();
+    }
+    const fields = metaData?.projects?.[0]?.issuetypes?.[0]?.fields;
+    if (fields && typeof fields === 'object') {
+      const startEntry = Object.entries(fields).find(([key, f]) =>
+        key === 'customfield_10015' || /^start\s*date$/i.test(String(f?.name || ''))
+      );
+      if (startEntry) startDateFieldKey = startEntry[0];
+      supportsTimeTracking = Boolean(fields.timetracking);
+    }
+  } catch (metaErr) {
+    console.warn('[DELTA] Create-meta lookup skipped; using graceful screen defaults:', metaErr?.message || metaErr);
+  }
+
+  return {
+    today,
+    startDate,
+    startDateFieldKey,
+    originalEstimate,
+    supportsTimeTracking
+  };
+}
+
+function collectCrewAccountIds(recommendedCrew = []) {
+  const ids = new Set();
+  for (const member of recommendedCrew) {
+    if (member?.user?.accountId) ids.add(member.user.accountId);
+    if (Array.isArray(member?.crewMembers)) {
+      for (const mate of member.crewMembers) {
+        if (mate?.accountId) ids.add(mate.accountId);
+      }
+    }
+  }
+  return Array.from(ids);
+}
+
+async function addWatchersSafely(issueKey, accountIds, { customJiraClient, hasForgeRuntime }) {
+  let added = 0;
+  for (const accountId of accountIds) {
+    if (!accountId) continue;
+    try {
+      if (customJiraClient?.requestJira) {
+        await customJiraClient.requestJira(`/rest/api/3/issue/${issueKey}/watchers`, {
+          method: 'POST',
+          body: JSON.stringify(accountId)
+        });
+        added += 1;
+      } else if (hasForgeRuntime) {
+        const resp = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/watchers`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify(accountId)
+        });
+        if (resp.ok) added += 1;
+      }
+    } catch (watchErr) {
+      console.warn(`[DELTA] Watcher add skipped for ${issueKey}/${accountId}:`, watchErr?.message || watchErr);
+    }
+  }
+  return added;
+}
+
+async function linkRelatedOpenIssuesSafely(projectKey, createdIssueKey, excludeKeys, { customJiraClient, hasForgeRuntime }) {
+  const linkedKeys = [];
+  const jql = `project = "${projectKey}" AND statusCategory != Done AND (summary ~ "flood" OR summary ~ "drainage" OR summary ~ "culvert" OR labels = "delta-flood") ORDER BY updated DESC`;
+  try {
+    let issues = [];
+    if (customJiraClient?.searchJira) {
+      issues = await customJiraClient.searchJira(jql);
+    } else if (customJiraClient?.requestJira) {
+      const res = await customJiraClient.requestJira('/rest/api/3/search/jql', {
+        method: 'POST',
+        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status'] })
+      });
+      issues = Array.isArray(res?.issues) ? res.issues : [];
+    } else if (hasForgeRuntime) {
+      const resp = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status'] })
+      });
+      if (resp.ok) {
+        const parsed = await resp.json();
+        issues = Array.isArray(parsed?.issues) ? parsed.issues : [];
+      }
+    }
+
+    const excluded = new Set([createdIssueKey, ...excludeKeys]);
+    const targets = issues
+      .map((i) => i?.key)
+      .filter((k) => k && !excluded.has(k))
+      .slice(0, 3);
+
+    for (const targetKey of targets) {
+      try {
+        const linkBody = {
+          type: { name: 'Relates' },
+          inwardIssue: { key: createdIssueKey },
+          outwardIssue: { key: targetKey }
+        };
+        if (customJiraClient?.requestJira) {
+          await customJiraClient.requestJira('/rest/api/3/issueLink', { method: 'POST', body: linkBody });
+          linkedKeys.push(targetKey);
+        } else if (hasForgeRuntime) {
+          const linkResp = await api.asApp().requestJira(route`/rest/api/3/issueLink`, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(linkBody)
+          });
+          if (linkResp.ok) linkedKeys.push(targetKey);
+        }
+      } catch (linkErr) {
+        console.warn(`[DELTA] IssueLink skipped for ${createdIssueKey} -> ${targetKey}:`, linkErr?.message || linkErr);
+      }
+    }
+  } catch (searchErr) {
+    console.warn('[DELTA] Related open issue search skipped:', searchErr?.message || searchErr);
+  }
+  return linkedKeys;
+}
+
+async function postIssueWithOptionalFieldFallback(issuePayload, optionalKeys, { customJiraClient, hasForgeRuntime }) {
+  const sendPost = async (payload) => {
+    if (!customJiraClient) {
+      if (!hasForgeRuntime) {
+        const err = new Error('Live dispatch requires a Forge runtime with Jira access. No Jira issue was created outside Forge.');
+        err.code = 'DISPATCH_UNAVAILABLE_OUTSIDE_FORGE';
+        throw err;
+      }
+      const response = await api.asApp().requestJira(route`/rest/api/3/issue`, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        const status = response.status;
+        const errText = await response.text();
+        const err = new Error(`Jira API call failed with HTTP ${status}: ${errText}`);
+        err.status = status;
+        err.isClientError = status >= 400 && status < 500;
+        err.isAmbiguous = status >= 500;
+        throw err;
+      }
+      const created = await response.json();
+      return { key: created.key, id: created.id, self: created.self };
+    }
+    const result = await customJiraClient.requestJira('/rest/api/3/issue', {
+      method: 'POST',
+      body: payload
+    });
+    if (!result?.key) {
+      const err = new Error('Jira did not return a created issue key. Dispatch cannot be confirmed.');
+      err.code = 'JIRA_API_FAILURE';
+      throw err;
+    }
+    return { key: result.key, id: result.id, self: result.self };
+  };
+
+  try {
+    return await sendPost(issuePayload);
+  } catch (err) {
+    const isFieldReject = err?.status === 400 || /cannot be set|not on the appropriate screen|timetracking|customfield_/i.test(err?.message || '');
+    if (!isFieldReject || !optionalKeys.length) throw err;
+    const strippedFields = { ...issuePayload.fields };
+    let strippedAny = false;
+    for (const key of optionalKeys) {
+      if (key in strippedFields) {
+        delete strippedFields[key];
+        strippedAny = true;
+      }
+    }
+    if (!strippedAny) throw err;
+    return await sendPost({ ...issuePayload, fields: strippedFields });
+  }
+}
+
 /**
  * Builds an Atlassian Document Format (ADF) document for Jira issue description
  * using native ADF panels and structured tables.
@@ -131,9 +409,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
           const crewInfo = member.crewSize
             ? `${member.crewSize} personnel (${member.personnelBreakdown || 'ICS Task Force'})`
             : 'ICS Task Force';
-          const assigneeNodes = accountId
-            ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
-            : [{ type: 'text', text: displayName }];
+          const assigneeNodes = buildCrewMentionNodes(member);
           return [
             adfCell([{ type: 'text', text: roleLabel }]),
             adfCell(assigneeNodes),
@@ -215,13 +491,12 @@ export function buildSpecialistSubtaskAdf({
   const timingSummary = deploymentWindow || 'Immediate deployment upon Incident Commander approval';
   const dueDateStr = duedate || (issuedAt ? String(issuedAt).slice(0, 10) : new Date().toISOString().slice(0, 10));
 
-  const assigneeNodes = accountId
-    ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
-    : [{ type: 'text', text: displayName, marks: [{ type: 'strong' }] }];
+  const assigneeNodes = buildCrewMentionNodes(member);
+  const checklistSeed = String(member?.specialty || operationId || 'subtask').toLowerCase().replace(/[^a-z0-9-]/g, '-');
 
   const detailRows = [
     [adfCell([{ type: 'text', text: 'Item', marks: [{ type: 'strong' }] }], true), adfCell([{ type: 'text', text: 'Details', marks: [{ type: 'strong' }] }], true)],
-    [adfCell([{ type: 'text', text: 'Task Force Leader & ICS Unit' }]), adfCell([...assigneeNodes, { type: 'text', text: ` — ${specialtyLabel}` }])],
+    [adfCell([{ type: 'text', text: 'Task Force & Crew Roster' }]), adfCell([...assigneeNodes, { type: 'text', text: `\nUnit: ${specialtyLabel}` }])],
     [adfCell([{ type: 'text', text: 'Crew Size & Breakdown' }]), adfCell([{ type: 'text', text: crewBreakdown }])],
     [adfCell([{ type: 'text', text: 'What Your Task Force Is Doing' }]), adfCell([{ type: 'text', text: roleBrief }])],
     [adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
@@ -246,7 +521,13 @@ export function buildSpecialistSubtaskAdf({
           }
         ]
       },
-      adfTable(detailRows)
+      adfTable(detailRows),
+      {
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [{ type: 'text', text: 'Field Execution Checklist' }]
+      },
+      buildSubtaskTaskListAdf(member, resolvedLocation, checklistSeed)
     ]
   };
 }
@@ -599,7 +880,13 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
   const summary = dispatchOrder.summary ||
     `FIELD DISPATCH: ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} [${decision.decisionId}]`;
 
-  const dueDateToday = dispatchOrder.duedate || new Date().toISOString().slice(0, 10);
+  const hasForgeRuntime = typeof globalThis !== 'undefined' &&
+    (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
+  const screenFields = await resolveOptionalScreenFields(projectKey, issueTypeName, planId, dispatchOrder, {
+    customJiraClient,
+    hasForgeRuntime
+  });
+  const dueDateToday = screenFields.today;
   const effectivePriority = dispatchOrder.priority || 'Highest';
 
   const adfDescription = buildDispatchAdfDescription(
@@ -610,6 +897,9 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     crewRecommendation
   );
 
+  const optionalParentKeys = ['duedate', 'timetracking'];
+  if (screenFields.startDateFieldKey) optionalParentKeys.push(screenFields.startDateFieldKey);
+
   const issuePayload = {
     fields: {
       project: { key: projectKey },
@@ -617,6 +907,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
       issuetype: { name: issueTypeName },
       priority: { name: effectivePriority },
       duedate: dueDateToday,
+      ...(screenFields.startDateFieldKey ? { [screenFields.startDateFieldKey]: screenFields.startDate } : {}),
+      ...(screenFields.supportsTimeTracking ? { timetracking: { originalEstimate: screenFields.originalEstimate } } : {}),
       ...(matchedComponents.length > 0 ? { components: matchedComponents.map((c) => ({ id: c.id })) } : {}),
       ...(leadSpecialist?.user?.accountId ? { assignee: { accountId: leadSpecialist.user.accountId } } : {}),
       labels: ['delta-dispatch', operationId],
@@ -627,47 +919,11 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
   let createdIssue;
 
   try {
-    // 9. Invoke Jira REST API v3
-    if (!customJiraClient) {
-      const hasForgeRuntime = typeof globalThis !== 'undefined' &&
-        (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
-
-      if (hasForgeRuntime) {
-        const response = await api.asApp().requestJira(route`/rest/api/3/issue`, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(issuePayload)
-        });
-
-        if (!response.ok) {
-          const status = response.status;
-          const errText = await response.text();
-          const err = new Error(`Jira API call failed with HTTP ${status}: ${errText}`);
-          err.status = status;
-          err.isClientError = status >= 400 && status < 500;
-          err.isAmbiguous = status >= 500;
-          throw err;
-        }
-
-        const created = await response.json();
-        createdIssue = { key: created.key, id: created.id, self: created.self };
-      } else {
-        const err = new Error('Live dispatch requires a Forge runtime with Jira access. No Jira issue was created outside Forge.');
-        err.code = 'DISPATCH_UNAVAILABLE_OUTSIDE_FORGE';
-        throw err;
-      }
-    } else {
-      // Injected mock client for unit testing
-      const result = await customJiraClient.requestJira('/rest/api/3/issue', {
-        method: 'POST',
-        body: issuePayload
-      });
-      if (!result?.key) { const err = new Error('Jira did not return a created issue key. Dispatch cannot be confirmed.'); err.code = 'JIRA_API_FAILURE'; throw err; }
-      createdIssue = { key: result.key, id: result.id, self: result.self };
-    }
+    // 9. Invoke Jira REST API v3 with graceful optional-screen-field fallback
+    createdIssue = await postIssueWithOptionalFieldFallback(issuePayload, optionalParentKeys, {
+      customJiraClient,
+      hasForgeRuntime
+    });
   } catch (jiraErr) {
     // Distinguish deterministic client rejections from ambiguous transport/gateway failures
     const isDeterministicClientError = jiraErr.status >= 400 && jiraErr.status < 500;
@@ -726,6 +982,16 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
   const dispatchedAt = new Date().toISOString();
   const specialistSubtasks = [];
   const subtaskWarnings = [];
+  let watchersAddedCount = 0;
+
+  // 9a-bis. Auto-add all assigned crewmates (leads + crewMembers) as Jira Watchers on parent ticket
+  if (assignedCrew?.recommendedCrew?.length > 0) {
+    watchersAddedCount += await addWatchersSafely(
+      createdIssue.key,
+      collectCrewAccountIds(assignedCrew.recommendedCrew),
+      { customJiraClient, hasForgeRuntime }
+    );
+  }
 
   // 9a. Attach Confluence Emergency SOP / Audit link onto the Jira ticket if present
   const confluenceUrl = dispatchOrder.confluenceUrl || decision?.confluencePageUrl || decision?.confluenceAuditUrl || null;
@@ -766,6 +1032,12 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     } else {
       const deploymentWindow = dispatchOrder.deploymentWindow || dispatchOrder.timeToCriticalInundation || 'Immediate deployment upon Incident Commander approval';
       const priority = effectivePriority;
+      const subtaskScreenFields = await resolveOptionalScreenFields(projectKey, subtaskTypeName, planId, dispatchOrder, {
+        customJiraClient,
+        hasForgeRuntime
+      });
+      const optionalSubtaskKeys = ['duedate', 'timetracking'];
+      if (subtaskScreenFields.startDateFieldKey) optionalSubtaskKeys.push(subtaskScreenFields.startDateFieldKey);
 
       for (const member of assignedCrew.recommendedCrew) {
         const displayName = member?.user?.displayName || member?.user?.accountId || 'Assigned Specialist';
@@ -783,6 +1055,8 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
             summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
             priority: { name: priority },
             duedate: dueDateToday,
+            ...(subtaskScreenFields.startDateFieldKey ? { [subtaskScreenFields.startDateFieldKey]: subtaskScreenFields.startDate } : {}),
+            ...(subtaskScreenFields.supportsTimeTracking ? { timetracking: { originalEstimate: subtaskScreenFields.originalEstimate } } : {}),
             ...(memberComponents.length > 0 ? { components: memberComponents } : {}),
             ...(member?.user?.accountId ? { assignee: { accountId: member.user.accountId } } : {}),
             labels: ['delta-specialist-task', `parent-${operationId}`, specialtySlug],
@@ -801,38 +1075,26 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
         };
 
         try {
-          let createdSubtask = null;
-          if (!customJiraClient) {
-            const hasForgeRuntime = typeof globalThis !== 'undefined' &&
-              (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function');
-            if (hasForgeRuntime) {
-              const subResp = await api.asApp().requestJira(route`/rest/api/3/issue`, {
-                method: 'POST',
-                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-                body: JSON.stringify(subtaskPayload)
-              });
-              if (!subResp.ok) {
-                const subErrText = await subResp.text();
-                throw new Error(`HTTP ${subResp.status}: ${subErrText}`);
-              }
-              createdSubtask = await subResp.json();
-            }
-          } else {
-            createdSubtask = await customJiraClient.requestJira('/rest/api/3/issue', {
-              method: 'POST',
-              body: subtaskPayload
-            });
-          }
+          const createdSubtask = await postIssueWithOptionalFieldFallback(subtaskPayload, optionalSubtaskKeys, {
+            customJiraClient,
+            hasForgeRuntime
+          });
 
           if (createdSubtask?.key) {
             // Every operational ticket resolves directly to the immutable decision record.
             await client.set(`issue-decision:${createdSubtask.key}`, decision.decisionId);
+            watchersAddedCount += await addWatchersSafely(
+              createdSubtask.key,
+              collectCrewAccountIds([member]),
+              { customJiraClient, hasForgeRuntime }
+            );
             specialistSubtasks.push({
               issueKey: createdSubtask.key,
               issueId: createdSubtask.id,
               issueUrl: buildIssueBrowseUrl(createdSubtask),
               accountId: member?.user?.accountId || null,
               displayName,
+              crewMembers: Array.isArray(member?.crewMembers) ? member.crewMembers : [],
               specialty: member?.specialty || null,
               specialtyName: member?.specialtyName || member?.specialty || 'Specialist',
               agency: member?.agency || null,
@@ -848,6 +1110,14 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     }
   }
 
+  // 9c. Link up to 3 open related flood/drainage issues in Jira ("Linked work items")
+  const linkedWorkItems = await linkRelatedOpenIssuesSafely(
+    projectKey,
+    createdIssue.key,
+    specialistSubtasks.map((s) => s.issueKey).filter(Boolean),
+    { customJiraClient, hasForgeRuntime }
+  );
+
   // 10. Persist Completed Dispatch Record into KVS
   const completedRecord = {
     status: 'DISPATCHED',
@@ -862,7 +1132,14 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     coordinates: resolvedLocation,
     ...(assignedCrew ? { assignedCrew } : {}),
     ...(specialistSubtasks.length > 0 ? { specialistSubtasks } : {}),
-    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {})
+    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {}),
+    ...(linkedWorkItems.length > 0 ? { linkedWorkItems } : {}),
+    watchersAddedCount,
+    schedule: {
+      startDate: screenFields.startDate,
+      dueDate: dueDateToday,
+      originalEstimate: screenFields.originalEstimate
+    }
   };
 
   try {
@@ -903,6 +1180,13 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     coordinates: resolvedLocation,
     ...(assignedCrew ? { assignedCrew } : {}),
     ...(specialistSubtasks.length > 0 ? { specialistSubtasks } : {}),
-    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {})
+    ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {}),
+    ...(linkedWorkItems.length > 0 ? { linkedWorkItems } : {}),
+    watchersAddedCount,
+    schedule: {
+      startDate: screenFields.startDate,
+      dueDate: dueDateToday,
+      originalEstimate: screenFields.originalEstimate
+    }
   };
 }

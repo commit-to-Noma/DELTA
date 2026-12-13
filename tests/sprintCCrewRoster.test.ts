@@ -270,10 +270,10 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       expect(result.success).toBe(true);
       expect(result.data).toHaveLength(2);
-      expect(result.data[0].accountId).toBe('user1');
-      expect(result.data[0].openTicketCount).toBe(2);
-      expect(result.data[1].accountId).toBe('user2');
-      expect(result.data[1].openTicketCount).toBe(1);
+      expect(result.data[0].accountId).toBe('user2');
+      expect(result.data[0].openTicketCount).toBe(1);
+      expect(result.data[1].accountId).toBe('user1');
+      expect(result.data[1].openTicketCount).toBe(2);
     });
 
     it('should filter out bot/app accounts and deduplicate accountIds', async () => {

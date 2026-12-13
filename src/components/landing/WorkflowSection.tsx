@@ -26,7 +26,7 @@ export const WorkflowSection: React.FC = () => {
       title: 'DISPATCH',
       actor: 'Jira Components, Subtasks & Confluence',
       badge: 'CLOSED LOOP',
-      desc: 'Dispatch FEMA NIMS/ICS Task Forces (18–20+ responders across BWSC, PWD & BPD with FEMA Type 1–2 pumps, barriers & Vactor trucks) via Jira Components, Subtasks & Confluence.',
+      desc: 'Dispatch workload-balanced FEMA NIMS/ICS Task Forces (named @mention crews, auto-watchers, Start/Due Date & 4–6h Estimate, Linked work items, plan-specific Components, and interactive ADF subtask checklists) via Jira & Confluence.',
       icon: SendHorizontal,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/30',
     },

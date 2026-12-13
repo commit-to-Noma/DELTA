@@ -1160,5 +1160,151 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(postedRemoteLinks).toHaveLength(1);
     expect(postedRemoteLinks[0].object.url).toBe('https://one-atlas-xttm.atlassian.net/wiki/spaces/EO/pages/12345');
   });
+
+  it('TEST-CORE6-01: Live JQL workload sorting, @mention crews + watchers, Start/Due/Estimate + fallback, Linked work items, Plan Beta component isolation, and ADF taskList', async () => {
+    const { getAssignableUsersWithWorkload, resolveNativeJiraRoutingForPlan } = await import('../src/resolvers/crewRoster.js');
+    const workloadClient = {
+      async requestJira(path: string) {
+        if (path.startsWith('/rest/api/3/user/assignable/search?project=PLAT&maxResults=50')) {
+          return [
+            { accountId: 'u-busy', displayName: 'Busy Lead', accountType: 'atlassian' },
+            { accountId: 'u-free-1', displayName: 'Free Teammate 1', accountType: 'atlassian' },
+            { accountId: 'u-free-2', displayName: 'Free Teammate 2', accountType: 'atlassian' },
+            { accountId: 'u-free-3', displayName: 'Free Teammate 3', accountType: 'atlassian' }
+          ];
+        }
+        if (path === '/rest/api/3/search/jql') {
+          return {
+            issues: [
+              { fields: { assignee: { accountId: 'u-busy' } } },
+              { fields: { assignee: { accountId: 'u-busy' } } },
+              { fields: { assignee: { accountId: 'u-free-2' } } }
+            ]
+          };
+        }
+        return {};
+      }
+    };
+    const wlRes: any = await getAssignableUsersWithWorkload('PLAT', { accountId: 'u-busy' }, workloadClient);
+    expect(wlRes.success).toBe(true);
+    expect(wlRes.data.map((u: any) => u.accountId)).toEqual(['u-free-1', 'u-free-3', 'u-free-2', 'u-busy']);
+    expect(wlRes.data[0].availabilityLabel).toBe('0 active tasks · Available');
+
+    // Core 5: Plan Beta must NEVER attach Culvert Jetting Crew or Flood Barrier Crew
+    const routing = resolveNativeJiraRoutingForPlan('plan-beta', 'PLAT', {
+      components: [
+        { id: '10', name: 'Mobile Pump Crew', lead: { accountId: 'u-busy', displayName: 'Busy Lead' } },
+        { id: '20', name: 'Flood Barrier Crew', lead: { accountId: 'u-free-2', displayName: 'Free Teammate 2' } },
+        { id: '30', name: 'Culvert Jetting Crew', lead: { accountId: 'u-free-3', displayName: 'Free Teammate 3' } }
+      ],
+      usersWithWorkload: wlRes.data
+    });
+    expect(routing.matchedComponents.map((c: any) => c.name)).toEqual(['Mobile Pump Crew']);
+    expect(routing.recommendedCrew[0].crewMembers.length).toBeGreaterThanOrEqual(1);
+    expect(routing.recommendedCrew[1].componentName).toBeNull();
+
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+    await seedSimulationSnapshotsIn(storage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
+    await recordDecision({
+      ...SAMPLE_APPROVED_DECISION_BETA,
+      decisionId: 'DEC-CORE6-01',
+      projectKey: 'PLAT',
+      linkedIssueKey: undefined,
+      humanApprover: { displayName: 'Cmdr. Vance' }
+    }, storage, { accountId: 'qm:commander-vance', context: { extension: { project: { key: 'PLAT' } } } });
+
+    const createdPayloads: any[] = [];
+    const watcherCalls: string[] = [];
+    const issueLinks: any[] = [];
+    let rejectedOptionalOnce = false;
+    let seq = 100;
+
+    const jiraClient = {
+      async searchJira(jql: string) {
+        if (jql.includes('statusCategory != Done')) {
+          return [{ key: 'PLAT-901' }, { key: 'PLAT-902' }];
+        }
+        return [];
+      },
+      async requestJira(path: string, opts?: any) {
+        if (path.startsWith('/rest/api/3/project/PLAT/components')) {
+          return [
+            { id: '10', name: 'Mobile Pump Crew', lead: { accountId: 'u-busy', displayName: 'Busy Lead' } },
+            { id: '30', name: 'Culvert Jetting Crew', lead: { accountId: 'u-free-3', displayName: 'Free Teammate 3' } }
+          ];
+        }
+        if (path.startsWith('/rest/api/3/issue/createmeta')) {
+          return {
+            projects: [{
+              issuetypes: [{
+                fields: {
+                  customfield_10015: { name: 'Start date' },
+                  timetracking: { name: 'Time tracking' }
+                }
+              }]
+            }]
+          };
+        }
+        if (path === '/rest/api/3/project/PLAT' || path.startsWith('/rest/api/3/project/PLAT/statuses')) {
+          return { issueTypes: [{ name: 'Task', subtask: false }, { name: 'Subtask', subtask: true }] };
+        }
+        if (path === '/rest/api/3/issue' && opts?.method === 'POST') {
+          if (!rejectedOptionalOnce && opts.body?.fields?.customfield_10015) {
+            rejectedOptionalOnce = true;
+            const err: any = new Error("Field 'customfield_10015' cannot be set. It is not on the appropriate screen.");
+            err.status = 400;
+            throw err;
+          }
+          createdPayloads.push(opts.body);
+          seq += 1;
+          return { key: `PLAT-${seq}`, id: String(seq), self: `https://one-atlas-xttm.atlassian.net/rest/api/3/issue/${seq}` };
+        }
+        if (path.endsWith('/watchers')) {
+          watcherCalls.push(path);
+          return {};
+        }
+        if (path === '/rest/api/3/issueLink') {
+          issueLinks.push(opts.body);
+          return {};
+        }
+        return {};
+      },
+      async getAssignableUsersWithWorkload() {
+        return wlRes.data;
+      }
+    };
+
+    const res: any = await createDispatchTicket(
+      { decisionId: 'DEC-CORE6-01', projectKey: 'PLAT' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+
+    expect(res.success).toBe(true);
+    expect(res.issueKey).toBe('PLAT-101');
+    expect(rejectedOptionalOnce).toBe(true);
+    // Parent + 2 subtasks created cleanly despite initial screen-field rejection
+    expect(createdPayloads).toHaveLength(3);
+    // Core 5: Parent components only include Mobile Pump Crew
+    expect(createdPayloads[0].fields.components).toEqual([{ id: '10' }]);
+    const parentText = JSON.stringify(createdPayloads[0].fields.description);
+    expect(parentText).not.toContain('Culvert Jetting Crew — Emergency Corridor');
+    // Core 2: Named @mentions + workload + Watchers
+    expect(parentText).toContain('"type":"mention"');
+    expect(parentText).toContain('0 active tasks · Available');
+    expect(watcherCalls.length).toBeGreaterThanOrEqual(3);
+    // Core 4: Linked work items
+    expect(res.linkedWorkItems).toEqual(['PLAT-901', 'PLAT-902']);
+    expect(issueLinks).toHaveLength(2);
+    // Core 6: Interactive ADF taskList checkboxes on subtasks
+    const sub1Desc = JSON.stringify(createdPayloads[1].fields.description);
+    expect(sub1Desc).toContain('"type":"taskList"');
+    expect(sub1Desc).toContain('"type":"taskItem"');
+    expect(sub1Desc).toContain('"state":"TODO"');
+  });
 });
 });
