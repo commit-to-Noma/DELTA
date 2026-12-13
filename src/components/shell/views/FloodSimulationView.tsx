@@ -1203,8 +1203,8 @@ export const FloodSimulationView: React.FC = () => {
                     aria-label="Sandbox rainfall scale"
                   />
                 </label>
-                <div className="text-[11px] font-mono text-cyan-200 bg-onyx-950 border border-cyan-800/50 rounded px-2 py-1.5" role="status">
-                  {isComputingSandbox ? 'Sandbox recalculating on the 2D solver…' : sandboxResult ? sandboxResult.summary : 'No sandbox result yet.'}
+                <div className="text-[11px] font-mono text-cyan-200 bg-onyx-950 border border-cyan-800/50 rounded px-2 py-1.5" role={sandboxError ? 'alert' : 'status'}>
+                  {isComputingSandbox ? 'Sandbox recalculating on the 2D solver…' : sandboxError ? `Sandbox calculation failed: ${sandboxError}` : sandboxResult ? sandboxResult.summary : 'No sandbox result yet.'}
                 </div>
                 {customActions.length > 0 && (
                   <div className="space-y-1">
