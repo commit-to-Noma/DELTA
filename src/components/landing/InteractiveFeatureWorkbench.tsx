@@ -96,7 +96,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
               <span className="text-storm-300">SPECIFICATION PREVIEW (ILLUSTRATIVE DEMO STATE)</span>
             </div>
             <div className="text-[11px] text-storm-300 hidden sm:block">
-              INTEGRITY LEVEL: NOMINAL
+              ILLUSTRATIVE PREVIEW
             </div>
           </div>
 
@@ -129,7 +129,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs">
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 mb-4 text-storm-300">
                     <span>SECTOR: DELTA-CENTRAL-01</span>
-                    <span>COORDINATES: 42.3415° N, 71.1080° W (EPSG:26986)</span>
+                    <span>CENTRE: 42.3415° N, 71.1080° W (WGS 84) · GRID: EPSG:26986</span>
                   </div>
                   
                   {/* Visual Topographic Grid Illustration */}
@@ -217,7 +217,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 text-storm-300">
                     <span>STATE: {simulatedBlockage ? 'DISRUPTION INJECTED' : 'NOMINAL BASELINE'}</span>
                     <span className={simulatedBlockage ? 'text-safety-orange animate-pulse' : 'text-emerald-400'}>
-                      {simulatedBlockage ? 'RECALCULATING HYDRAULICS' : 'ENGINE SYNCED'}
+                      {simulatedBlockage ? 'RECALCULATING HYDRAULICS' : 'ILLUSTRATIVE PREVIEW'}
                     </span>
                   </div>
 
@@ -325,7 +325,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     The Engine Calculates. Rovo Explains.
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    DELTA exposes 8 read-only Rovo &amp; MCP tools grounded in live Forge KVS and Teamwork Graph data—including 10-minute what-if screening bursts and facility dependency queries—while reserving all approvals for human commanders.
+                    DELTA exposes 8 read-only Rovo &amp; MCP tools that look up related Jira issues for the active catchment and, when Teamwork Graph responds, add that context; otherwise they use Jira issues alone, while reserving all approvals for human commanders.
                   </p>
                   <div className="font-mono text-xs text-storm-300 bg-onyx-950 p-3 rounded border border-onyx-800">
                     Rovo will never automatically approve a plan or create tasks without an explicit human command.
@@ -371,7 +371,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     Governed Decision Records &amp; Native Jira Dispatch
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    Under <strong className="text-storm-100">FEMA NIMS/ICS Task Force</strong> span of control, each native Jira Component Lead is 1 Task Force Leader overseeing a 6–7 person unit (18–20+ responders across 3 Task Forces): <strong className="text-storm-100">BWSC EFS</strong> (FEMA NIMS Type 1–2 3,000–4,200 GPM diesel pumps), <strong className="text-storm-100">Boston PWD + BPD</strong> (modular barriers, PVC bladders, road-closure clearance), and <strong className="text-storm-100">BWSC Operations</strong> (Vactor vacuum, hydro-jetting, backhoe &amp; dump truck), governed by SHA-256 KVS records, Confluence playbooks, and Jira&apos;s Done gate.
+                    Under an illustrative <strong className="text-storm-100">FEMA NIMS/ICS crew template</strong> (12 responders across 2 Task Forces for single-plan dispatches; 20 across 3 for combined Plan Custom), each native Jira Component Lead is 1 Task Force Leader coordinating a water-sector pump crew, flood-barrier &amp; traffic-control crew, or drain-clearing vacuum truck crew, governed by SHA-256 KVS records, Confluence playbooks, and Jira&apos;s Done gate.
                   </p>
                   <div className="flex items-center gap-2 font-mono text-xs text-emerald-400">
                     <CheckCircle2 className="w-4 h-4" />

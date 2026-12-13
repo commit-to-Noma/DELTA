@@ -98,19 +98,19 @@ export const ProblemSolutionSection: React.FC = () => {
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-safety-orange flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">≥30 cm Corridor &amp; Downstream-Diversion Checks:</strong> Enforces the <strong className="text-storm-100">≥30 cm (12 in)</strong> emergency-vehicle threshold and <strong className="text-storm-100">Boston Deployable Flood Barrier Guidance</strong>—ranking zero-harm plans first and requiring a logged Commander Override for localized water diversion.
+                  <strong className="text-storm-100">Screening Thresholds &amp; Downstream-Diversion Checks:</strong> Applies screening thresholds (<strong className="text-storm-100">≥15 cm caution, ≥30 cm impassable</strong>; planning assumptions, verify field access) and ranks zero-harm plans first, requiring a logged Commander Override for localized water diversion.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-purple-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">Rovo Accountable Briefings:</strong> Atlassian Rovo explains trade-offs and runs 10-minute what-if screening bursts grounded in live KVS &amp; Teamwork Graph data.
+                  <strong className="text-storm-100">Rovo Accountable Briefings:</strong> Atlassian Rovo explains trade-offs and runs 10-minute what-if screening bursts from Forge KVS, looking up related Jira issues and adding Teamwork Graph context when available.
                 </div>
               </li>
               <li className="flex items-start gap-3">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-storm-100">FEMA NIMS/ICS Task Force Dispatch &amp; Gate:</strong> Human Commander approves a SHA-256 KVS decision and dispatches <strong className="text-storm-100">18–20+ responders across 3 ICS Task Forces</strong> (1 Component Lead = 1 Task Force Leader) via native Jira Subtasks, Confluence playbooks, and the Jira Done gate.
+                  <strong className="text-storm-100">FEMA NIMS/ICS Task Force Dispatch &amp; Gate:</strong> Human Commander approves a SHA-256 KVS decision and dispatches an illustrative crew template (<strong className="text-storm-100">12 responders across 2 Task Forces</strong> for single plans; <strong className="text-storm-100">20 across 3</strong> for combined Plan Custom) via native Jira Subtasks, Confluence playbooks, and the Jira Done gate.
                 </div>
               </li>
             </ul>

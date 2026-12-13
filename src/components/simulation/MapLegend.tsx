@@ -36,7 +36,7 @@ export const MapLegend: React.FC<{ viewMode?: 'standard' | 'delta' }> = ({ viewM
     {viewMode !== 'delta' && (
       <div className="space-y-1.5 md:border-l md:border-onyx-800 md:pl-3">
         <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-          MAP SYMBOLS (ANSI / NAPSG) — hover any symbol on map
+          MAP SYMBOLS (ANSI / NAPSG): hover any symbol on map
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-2.5 gap-y-1.5 text-[10px] text-storm-200">
           <span className="inline-flex items-center gap-1.5">

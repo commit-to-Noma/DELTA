@@ -27,7 +27,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'ATLASSIAN NATIVE',
       icon: Network,
       accent: 'border-amber-500/40 text-amber-400 bg-amber-950/20',
-      what: 'Connects live Jira issues with drainage nodes, pump stations, and hospital facilities across the active catchment.',
+      what: 'Looks up related Jira issues for the active catchment and, when Teamwork Graph responds, adds that context. Otherwise it uses Jira issues alone.',
       why: 'Eliminates manual lookups by surfacing facility dependencies and active dispatches in context.',
     },
     {
@@ -36,7 +36,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'ATLASSIAN NATIVE',
       icon: Ticket,
       accent: 'border-safety-orange/40 text-safety-orange bg-safety-muted',
-      what: 'Binds SHA-256 KVS decisions and Jira Done workflow gates to FEMA NIMS/ICS Task Forces (1 Component Lead = 6–7 person unit across BWSC, PWD & BPD with FEMA Type 1–2 equipment) and Confluence playbooks.',
+      what: 'Binds SHA-256 KVS decisions and Jira Done workflow gates to an illustrative ICS crew template (water-sector pump crew, flood-barrier & traffic-control crew, vacuum truck crew) and Confluence playbooks.',
       why: 'Turns simulation results into tracked, auditable field execution with SLA accountability.',
     },
     {
@@ -45,7 +45,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'DETERMINISTIC CORE',
       icon: Binary,
       accent: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
-      what: 'Executes a mass-conserving 2D diffusive-wave solver on USGS 3DEP + OpenStreetMap grids (EPSG:26986) under NOAA Atlas 14 storms (104.2 mm), checking ≥30 cm (12 in) corridors and downstream diversion.',
+      what: 'Executes a mass-conserving 2D diffusive-wave solver on USGS 3DEP + OpenStreetMap grids (EPSG:26986) under NOAA Atlas 14 storms (104.2 mm), using screening thresholds (≥15 cm caution, ≥30 cm impassable; planning assumptions, verify field access) and downstream-diversion checks.',
       why: 'Deterministic physics-based computation yields reproducible, mass-balanced comparisons across identical storms.',
     },
     {
@@ -54,7 +54,7 @@ export const TechStackSection: React.FC = () => {
       badge: 'GEOSPATIAL UI',
       icon: ShieldCheck,
       accent: 'border-cyan-500/40 text-cyan-400 bg-cyan-950/20',
-      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, synchronized Before/After comparison maps, Signed Δh Overlay, and Live Map Inspector.',
+      what: 'React, TypeScript, Tailwind CSS, and HTML5 Canvas rendering contours, flow vectors, synchronized Before/After comparison maps, Δh Overlay (+/-), and Live Map Inspector.',
       why: 'Combines interactive Canvas-based terrain visualization with strict TypeScript type safety.',
     },
   ];
@@ -121,7 +121,6 @@ export const TechStackSection: React.FC = () => {
 
                 <div className="mt-6 pt-3 border-t border-onyx-800/80 flex items-center justify-between text-[10px] font-mono text-storm-300">
                   <span>{tech.badge}</span>
-                  <span className="text-emerald-400">VERIFIED SPEC</span>
                 </div>
               </div>
             );

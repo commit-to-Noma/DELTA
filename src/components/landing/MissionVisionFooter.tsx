@@ -21,7 +21,7 @@ export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnte
               Built for Municipal EOCs, Water Authorities, and Medical Campuses
             </h2>
             <p className="text-sm text-storm-300 font-sans leading-relaxed">
-              Replace emergency guesswork with deterministic hydraulic comparison, accountable Rovo briefings, and governed Jira execution—all inside your Atlassian tenant.
+              Replace emergency guesswork with deterministic hydraulic comparison, accountable Rovo briefings, and governed Jira execution, all inside your Atlassian tenant.
             </p>
             <div className="pt-1 flex flex-wrap gap-3 font-mono text-xs text-storm-300">
               <div className="flex items-center gap-1.5 bg-onyx-950 px-3 py-1.5 rounded border border-onyx-800">
@@ -50,12 +50,41 @@ export const MissionVisionFooter: React.FC<MissionVisionFooterProps> = ({ onEnte
           </div>
         </div>
 
-        {/* Single-line Footer */}
-        <div className="pt-6 border-t border-onyx-800 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-xs text-storm-300">
-          <DeltaLogo size="sm" />
-          <div className="text-center sm:text-right">
-            DELTA · Decision Engine for Local Terrain &amp; Action · Simulate. Decide. Dispatch.
+        {/* Mission, Vision & Try It in 5 Minutes */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-10">
+          <div className="bg-onyx-900/70 rounded border border-onyx-800 p-5 space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-hydro-400 font-bold">Mission</div>
+            <p className="text-xs text-storm-200 font-sans leading-relaxed">
+              Equip emergency teams with fast, deterministic flood screening directly inside Jira so mitigation choices are grounded in transparent physics rather than guesswork. Keep every approval and field dispatch accountable to a human Incident Commander.
+            </p>
           </div>
+          <div className="bg-onyx-900/70 rounded border border-onyx-800 p-5 space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-purple-400 font-bold">Vision</div>
+            <p className="text-xs text-storm-200 font-sans leading-relaxed">
+              Turn every municipal work-management site into a zero-egress resilience hub where terrain models, AI explainability, and field operations share one auditable record. Expand seamlessly across custom city catchments using open elevation and infrastructure data.
+            </p>
+          </div>
+          <div className="bg-onyx-900/70 rounded border border-onyx-800 p-5 space-y-2">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Try It in 5 Minutes</div>
+            <ol className="text-xs text-storm-200 font-sans space-y-1 list-decimal list-inside">
+              <li>Open <strong>DELTA Engine</strong> in Jira and run <strong>1. Simulate</strong> (50-Year storm + blockages).</li>
+              <li>Compare interventions in <strong>2. Decide</strong> and sign an approval record.</li>
+              <li>Click <strong>Dispatch to Jira</strong> in <strong>3. Dispatch</strong> and test the Done workflow gate.</li>
+            </ol>
+          </div>
+        </div>
+
+        {/* Footer & Mandatory Data Attribution */}
+        <div className="pt-6 border-t border-onyx-800 space-y-3 font-mono text-xs text-storm-300">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <DeltaLogo size="sm" />
+            <div className="text-center sm:text-right">
+              DELTA · Decision Engine for Local Terrain &amp; Action · Simulate. Decide. Dispatch.
+            </div>
+          </div>
+          <p className="text-[11px] font-sans text-storm-400 text-center sm:text-left leading-relaxed">
+            Contains information from OpenStreetMap contributors, available under the ODbL. Elevation: USGS 3DEP (public domain). Aerial imagery: USGS National Map (public domain). Rainfall: NOAA Atlas 14 (public domain).
+          </p>
         </div>
       </div>
     </footer>

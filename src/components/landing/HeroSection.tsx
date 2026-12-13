@@ -40,7 +40,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
           </div>
 
           <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
-            Urban flash floods threaten entire districts—overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
+            Urban flash floods threaten entire districts, overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
           </p>
 
           {/* Primary CTA and Spec Buttons */}
