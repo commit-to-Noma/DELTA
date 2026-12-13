@@ -9,46 +9,149 @@
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Specialized_Industries-0052CC?style=for-the-badge&logo=atlassian)](https://developer.atlassian.com/)
 [![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Zero_External_Egress-36B37E?style=for-the-badge&logo=atlassian)](PRIVACY.md)
 [![Rovo & MCP](https://img.shields.io/badge/Rovo_Agent_%2B_rovo%3Amcp-8_GET_Tools-FF5630?style=for-the-badge)](mcp/SKILL.md)
-[![Tests](https://img.shields.io/badge/Vitest-371_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
+[![Tests](https://img.shields.io/badge/Vitest-372_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
 [![Tech Stack](https://img.shields.io/badge/Stack-Forge_·_React_·_TypeScript_·_2D_PDE-0F172A?style=for-the-badge)](manifest.yml)
-
-<!-- TODO: Embed 5–10s auto-playing Demo GIF here (e.g. ![DELTA Demo](docs/demo.gif)) -->
 
 [Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](PRIVACY.md)
 
 </div>
 
-> [!IMPORTANT]
-> **Why DELTA exists:** During urban flash floods, civil engineers have heavy desktop models (HEC-RAS) for long-term planning, while Emergency Operations Centers (EOCs) fall back to 311 calls, radio, and spreadsheets—completely disconnected from live water physics and work-order accountability. **DELTA** embeds a zero-egress 2D diffusive-wave solver directly in Jira (`1. Simulate → 2. Decide → 3. Dispatch`) with a hard `jira:workflowValidator` gate so no crew is dispatched without a human Incident Commander's signed, physics-backed Decision Record.
+---
+
+## Table of Contents
+
+- [Demo Walkthrough](#demo-walkthrough)
+- [Project Overview](#project-overview)
+- [The Problem](#the-problem)
+- [Judge Quick Start](#judge-quick-start)
+- [See DELTA in Action](#see-delta-in-action)
+- [How DELTA Works](#how-delta-works)
+- [System Architecture](#system-architecture)
+- [Atlassian Integrations](#atlassian-integrations)
+- [For Judges — Codegeist 2026 Judging Criteria & Evidence](#for-judges--codegeist-2026-judging-criteria--evidence)
+- [Verification & Testing](#verification--testing)
+- [Data Provenance](#data-provenance)
+- [Scientific Limitations](#scientific-limitations)
+- [What DELTA Does Not Do](#what-delta-does-not-do)
+- [Local Development](#local-development)
+- [Deep-Dive Reference](#deep-dive-reference)
 
 ---
 
-## Judge Demo Mode (30 Seconds, Zero Local Setup)
+## Demo Walkthrough
+
+<div align="center">
+
+![DELTA End-to-End Walkthrough: Landing → 1. Simulate → 2. Decide → Approve → 3. Dispatch](docs/assets/delta-demo.gif)
+
+*Captured from the live DELTA build (`1440×900`): Landing Page → Step 1 (`1. Simulate` + `Auto-Suggest`) → Step 2 (`2. Decide` + `Signed Δh Overlay`) → Commander Override Approval → Step 3 (`3. Dispatch` Jira Launchpad).*
+
+</div>
+
+---
+
+## Project Overview
+
+**DELTA** is an Atlassian Forge application (`Runs on Atlassian` eligible, zero external solver egress) that embeds a deterministic 2D diffusive-wave overland flow solver directly inside Jira. Incident Commanders evaluate storm scenarios against real terrain, compare candidate field interventions on equal physical footing, record human-signed Decision Records in Forge KVS, and dispatch workload-balanced FEMA NIMS/ICS Task Forces through Jira—while a hard `jira:workflowValidator` gate blocks unapproved tickets from transitioning to `Done`.
+
+> [!IMPORTANT]
+> **Human-in-the-Loop Governance:** Rovo (`DELTA Hydraulic Advisor`) and `rovo:mcp` tools are strictly read-only explainers. They can run 10-minute `simulate-what-if` screening bursts and explain intervention trade-offs using only tool-returned metrics, **never** invent numbers, and **never** approve a plan or dispatch a field crew.
+
+---
+
+## The Problem
+
+| Today (Fragmented Flash-Flood Response) | With DELTA (Unified in Jira & Forge) |
+| :--- | :--- |
+| Heavy desktop models (HEC-RAS) are built for long-term planning, not 5-minute flash-flood triage. | Deterministic 2D diffusive-wave screening runs directly inside Jira in seconds with zero external egress. |
+| EOC dispatchers fall back to 311 calls, radio, spreadsheets, and static PDFs disconnected from water physics. | **1. Simulate → 2. Decide → 3. Dispatch** links modeled flood depth & hospital access directly to Jira work orders. |
+| Crews are dispatched without quantified ROI or auditable downstream-diversion checks. | **Boston Deployable Flood Barrier** zero-harm ranking + SHA-256 KVS Decision Records + `jira:workflowValidator` gate. |
+
+---
+
+## Judge Quick Start
 
 > [!TIP]
-> **No API keys, external databases, or local clone required.** Boston Longwood (`USGS 3DEP` + `OpenStreetMap` + `NOAA Atlas 14`) is preloaded in Forge.
+> **Judge Demo Mode (30 Seconds, Zero Local Setup):** No API keys, external databases, or local clone required. Boston Longwood (`USGS 3DEP` + `OpenStreetMap` + `NOAA Atlas 14`) is preloaded in Forge.
 
 1. **Open DELTA Engine:** In Jira project **`PLAT`** on [`one-atlas-xttm.atlassian.net`](https://one-atlas-xttm.atlassian.net), open **DELTA Engine** (under **More** in project navigation if collapsed) → click **Open Command Center →**.
 2. **One-Click Sample Incident:** Open **Settings** (header) → click **Create Sample Flood Incident** (or inspect [`PLAT-33511`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511)) to trigger the proactive flood-risk summary comment and Issue Panel snapshot.
 3. **Test Rovo & Workflow Gate:**
    * In **Rovo Chat**, select **DELTA Hydraulic Advisor** and ask: *"What is the current flood simulation status?"* — then test refusal: *"Approve Plan Beta and dispatch a ticket for me."* (refuses autonomously).
-   * Move an unlinked flood issue (e.g. `PLAT-33525`) to **Done** → **Blocked** (`DELTA Gate Blocked`). Ensure **Allow Jira Administrators as an approver fallback** is checked in the `PLAT` workflow validator rule (default ON for new rules), approve & dispatch a decision in DELTA, and move the dispatched ticket to **Done** → **Passes**.
+   * Move unlinked [`PLAT-33525`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33525) to **Done** → **Blocked** (`DELTA Gate Blocked`). Move approved & dispatched [`PLAT-33522`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33522) to **Done** → **Passes**.
 
 ---
 
-## Why This Wins: Codegeist 2026 Rubric Matrix
+## See DELTA in Action
 
-| Codegeist Criterion (20% Each) | How DELTA Delivers | Verifiable Proof |
-| :--- | :--- | :--- |
-| **Technological Implementation** | 2D CFL/diffusion-limited diffusive-wave solver (`Float64Array`, `0.00%` water-balance error), project-scoped Forge KVS with SHA-256 scenario integrity, and `0` external egress (`Runs on Atlassian`). | `npm run lint`, `npx vitest run` (`371` tests / `36` suites), `forge lint` |
-| **Design & User Experience** | **1. Simulate → 2. Decide → 3. Dispatch** Command Center with side-by-side / swipe / signed $\Delta h$ comparison maps, fixed right-side `LIVE MAP INSPECTOR`, and minimalist Jira Launchpad. | [`src/App.tsx`](src/App.tsx), [`src/components/shell/AppShell.tsx`](src/components/shell/AppShell.tsx) |
-| **Potential Impact** | Protects hospital ambulance corridors ($\ge 30\text{ cm}$ threshold) and municipal budgets using **Boston Deployable Flood Barrier** zero-harm ranking + **FEMA NIMS/ICS** 6–7 person Task Force subtasks. | [`src/simulation/interventionEngine.ts`](src/simulation/interventionEngine.ts), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
-| **Innovation & Differentiation** | Physics-grounded AI governance: Rovo & `rovo:mcp` explain trade-offs and run 10-min `simulate-what-if` bursts with zero invented numbers, while human-only `jira:workflowValidator` enforces sign-off. | [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/workflowValidator.js`](src/resolvers/workflowValidator.js) |
-| **Presentation & Proof** | 32-combo Step 1 ↔ Step 2 parity sweep, live `PLAT` dispatches & subtasks, opt-in Confluence audit export, and automated Rovo/MCP schema parity check. | `npm run verify:mcp`, [`mcp/tools.json`](mcp/tools.json) |
+| 1. Simulate — Command Center & Live Map Inspector | 2. Decide — 4-Plan Comparison & Signed $\Delta h$ Overlay |
+| :---: | :---: |
+| ![DELTA Command Center](docs/assets/delta-command-center.png) | ![DELTA Intervention Comparison](docs/assets/intervention-comparison.png) |
+| *64×64 USGS 3DEP / OSM flood depth map, hospital markers (`BCH`, `BWH`, `DFCI`, `BIDMC-W/E`), drain blockages, and right-side solver telemetry.* | *Baseline vs. Plan comparison, `Signed Δh Overlay` drawdown/deflection map, and hospital/road corridor impact.* |
+
+| 3. Dispatch — Minimalist Jira Launchpad (Core 6) | 4. Enforce — Live Jira Workflow Gate (`PLAT-33525`) |
+| :---: | :---: |
+| ![DELTA Dispatch Launchpad](docs/assets/delta-dispatch.png) | ![Live Jira Workflow Gate Blocked](docs/assets/delta-workflow-gate.png) |
+| *JQL workload-ranked crews, `@mention` roster, `Start/Due Date`, `4–6h` estimate, auto-Watchers, `Linked work items`, and ADF `taskList` subtasks.* | *Live `one-atlas-xttm.atlassian.net` transition `To Do → Done` blocked on unlinked `PLAT-33525` by `jira:workflowValidator`.* |
 
 ---
 
-## Atlassian Forge, Rovo & MCP Integrations
+## How DELTA Works
+
+DELTA enforces a three-stage operational loop (**`1. Simulate → 2. Decide → 3. Dispatch`**) backed by a mandatory human approval gate:
+
+```mermaid
+flowchart LR
+  S1["1. Simulate\nStorm + Drain Blockages\n2D Diffusive-Wave Solver"] --> S2["2. Decide\n4-Plan Comparison\nBoston Zero-Harm Ranking"]
+  S2 --> CMD["Human Incident Commander\nReviews Trade-Offs & Signs Decision"]
+  CMD --> KVS[("Forge KVS\nSHA-256 Decision Record")]
+  KVS --> GATE{"Jira Workflow Validator\n(Done Transition Gate)"}
+  GATE -- "Unlinked / Unapproved" --> BLK["BLOCKED\nDELTA Gate Blocked (HTTP 400)"]
+  GATE -- "Approved & Project-Bound" --> DISP["3. Dispatch\nJira Parent + Subtasks\nWatchers · Linked Issues · Confluence"]
+```
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TB
+  subgraph DATA["Spatial & Benchmark Inputs (Packaged / Custom JSON)"]
+    USGS["USGS 3DEP Elevation + OSM Roads & Hospitals (EPSG:26986)"]
+    NOAA["NOAA Atlas 14 Benchmark (104.2 mm 50-Yr) & Stress Profiles"]
+  end
+
+  subgraph FORGE["Atlassian Forge Runtime (Zero External Egress)"]
+    UI["Custom UI: Jira Project Page & Issue Panel (React + TypeScript)"]
+    SOLVER["2D Diffusive-Wave Solver & Intervention Engine (Float64Array)"]
+    RES["Forge Resolver (src/resolvers/index.js)"]
+    KVS[("Forge KVS: Snapshots, Decisions & Work Orders")]
+    VAL["jira:workflowValidator (Approval Gate)"]
+    TRG["avi:jira:created:issue (Proactive Flood Trigger)"]
+  end
+
+  subgraph ATLASSIAN["Atlassian Cloud Ecosystem"]
+    JIRA["Jira REST v3: Components, @mentions, Watchers, Start/Due/Est, Subtasks & taskList"]
+    CONF["Confluence v2: Opt-in Audit Page + Jira remotelink"]
+    ROVO["Rovo Agent (DELTA Hydraulic Advisor) + rovo:mcp (8 GET Tools)"]
+    TWG["Teamwork Graph & Related Context"]
+  end
+
+  DATA --> SOLVER
+  UI <--> RES
+  SOLVER --> UI
+  RES --> KVS
+  VAL --> KVS
+  TRG --> JIRA
+  RES --> JIRA
+  RES --> CONF
+  RES --> TWG
+  ROVO --> RES
+```
+
+---
+
+## Atlassian Integrations
 
 | Atlassian Capability | Purpose in DELTA | Exact Code Location |
 | :--- | :--- | :--- |
@@ -56,33 +159,77 @@
 | **Proactive Workflow Gate (`jira:workflowValidator`)** | Blocks `Done` transitions unless a project-bound, human-approved Decision Record exists in Forge KVS; includes 360px validator config UI. | [`src/resolvers/workflowValidator.js`](src/resolvers/workflowValidator.js), [`src/components/jira/ValidatorConfig.tsx`](src/components/jira/ValidatorConfig.tsx) |
 | **Rovo Agent & Skill (`rovo:agent`, `rovo:skill`)** | **DELTA Hydraulic Advisor** explains simulation status, plan trade-offs, and refuses autonomous approval/dispatch. | [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/rovoExplanation.js`](src/resolvers/rovoExplanation.js) |
 | **Atlassian MCP (`rovo:mcp`)** | Exposes 8 zero-egress, user-authorized `GET` tools (including live `simulate-what-if`) to Rovo Studio and external MCP clients. | [`mcp/SKILL.md`](mcp/SKILL.md), [`mcp/tools.json`](mcp/tools.json), [`src/resolvers/index.js`](src/resolvers/index.js) |
-| **Jira REST v3 + NIMS/ICS Dispatch** | Workload-balanced `@mention` crews + auto-watchers, `Start/Due Date` + `Original Estimate`, `Linked work items`, plan-specific Components, and interactive ADF `taskList` subtask checklists. | [`src/resolvers/jsmDispatcher.js`](src/resolvers/jsmDispatcher.js), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
+| **Jira REST v3 + NIMS/ICS Dispatch** | Workload-balanced `@mention` crews + auto-Watchers, `Start/Due Date` + `Original Estimate`, `Linked work items`, plan-specific Components, and interactive ADF `taskList` subtask checklists. | [`src/resolvers/jsmDispatcher.js`](src/resolvers/jsmDispatcher.js), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
 | **Confluence v2 Audit Export** | Opt-in checkbox on decision approval publishes an audit playbook page and links it back to the Jira issue via `remotelink`. | [`src/resolvers/confluenceAudit.js`](src/resolvers/confluenceAudit.js) |
 | **Teamwork Graph & Proactive Trigger** | `avi:jira:created:issue` posts one deduplicated risk summary on flood issues; `query-teamwork-graph` & `query-related-context` surface live Jira/Confluence nodes. | [`src/resolvers/proactiveTrigger.js`](src/resolvers/proactiveTrigger.js), [`src/resolvers/teamworkGraph.js`](src/resolvers/teamworkGraph.js) |
 
 ---
 
-## System Architecture
+## For Judges — Codegeist 2026 Judging Criteria & Evidence
 
-```mermaid
-flowchart LR
-  UI["Jira Project Page & Issue Panel (Custom UI)"] --> F["Forge Resolver (src/resolvers/index.js)"]
-  F --> S["2D Hydraulic Solver & Plan Engine (Zero-Egress)"]
-  F --> K[("Forge KVS: Snapshots, Decisions & Work Orders")]
-  F --> J["Jira REST v3: Components, Parent Issue & Specialist Subtasks"]
-  F --> C["Confluence v2 Audit Page (Opt-in + remotelink)"]
-  F --> T["Teamwork Graph & Related Context"]
-  R["Rovo DELTA Hydraulic Advisor + rovo:mcp (8 GET Tools)"] --> F
-  W["Jira Workflow Validator (Approval Gate)"] --> K
-  I["Jira Issue-Created Trigger"] --> J
-```
+| Judging Area | Direct Link for Judges |
+| :--- | :--- |
+| **Technological Implementation** | [2D Hydraulic Solver](src/simulation/hydraulicSolver.ts) · [Forge Resolvers](src/resolvers/index.js) · [Workflow Validator](src/resolvers/workflowValidator.js) · [Test Suite (372 Tests)](tests/) |
+| **Design & UX** | [Command Center Screenshot](docs/assets/delta-command-center.png) · [Comparison Maps](docs/assets/intervention-comparison.png) · [App Shell](src/components/shell/AppShell.tsx) |
+| **Potential Impact** | [Hospital & Road Impact Engine](src/simulation/interventionEngine.ts) · [FEMA NIMS/ICS Crew Roster](src/resolvers/crewRoster.js) |
+| **Innovation** | [Rovo Advisor Skill](skills/delta-hydraulic-advisor/SKILL.md) · [`rovo:mcp` Spec](mcp/SKILL.md) · [Custom Catchment Sandbox](src/simulation/customSandbox.ts) |
+| **Presentation & Proof** | [Demo Walkthrough GIF](docs/assets/delta-demo.gif) · [Live `PLAT` Project](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Evidence Index](docs/competition/EVIDENCE_INDEX.md) |
+
+### Codegeist 2026 — Judging Criteria & Evidence
+
+| Codegeist Criterion (20% Each) | How DELTA Delivers | Verifiable Proof |
+| :--- | :--- | :--- |
+| **Technological Implementation** | 2D CFL/diffusion-limited diffusive-wave solver (`Float64Array`, `0.00%` water-balance error), project-scoped Forge KVS with SHA-256 scenario integrity, and `0` external egress (`Runs on Atlassian`). | `npm run lint`, `npx vitest run` (`372` tests / `36` suites), `forge lint` |
+| **Design & UX** | **1. Simulate → 2. Decide → 3. Dispatch** Command Center with side-by-side / swipe / signed $\Delta h$ comparison maps, fixed right-side `LIVE MAP INSPECTOR`, and minimalist Jira Launchpad. | [`src/App.tsx`](src/App.tsx), [`src/components/shell/AppShell.tsx`](src/components/shell/AppShell.tsx) |
+| **Potential Impact** | Protects hospital ambulance corridors ($\ge 30\text{ cm}$ threshold) and municipal budgets using **Boston Deployable Flood Barrier** zero-harm ranking + **FEMA NIMS/ICS** 6–7 person Task Force subtasks. | [`src/simulation/interventionEngine.ts`](src/simulation/interventionEngine.ts), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
+| **Innovation** | Physics-grounded AI governance: Rovo & `rovo:mcp` explain trade-offs and run 10-min `simulate-what-if` bursts with zero invented numbers, while human-only `jira:workflowValidator` enforces sign-off. | [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/workflowValidator.js`](src/resolvers/workflowValidator.js) |
+| **Presentation** | Auto-playing walkthrough GIF, real application screenshots, 32-combo Step 1 ↔ Step 2 parity sweep, live `PLAT` dispatches & gate verification, and automated Rovo/MCP schema parity check. | `npm run verify:mcp`, [`mcp/tools.json`](mcp/tools.json) |
 
 ---
 
-## Local Setup (3 Commands)
+## Verification & Testing
 
-> [!NOTE]
-> Use the live Jira deployment above for zero-setup judging. If running locally to verify tests, build, and Forge lint:
+| Check | Result | Command / Location |
+| :--- | :--- | :--- |
+| **TypeScript & Resolver Lint** | `0` errors across Custom UI + Forge resolvers | `npm run lint` |
+| **Automated Test Suite** | **`372 / 372` tests passing across `36` test files** | `npx vitest run --maxWorkers=1 --configLoader native` |
+| **Step 1 ↔ Step 2 Physics Parity** | 32-combo storm × blockage sweep (`0` mismatches) + `0.00%` water-balance error | [`tests/step2Parity.test.ts`](tests/step2Parity.test.ts) |
+| **Rovo & `rovo:mcp` Schema Parity** | All `8` `GET` tools verified against `manifest.yml`, `mcp/tools.json`, and `SKILL.md` | `npm run verify:mcp` |
+| **Forge Platform Compliance** | `Runs on Atlassian` eligible, `0` external egress, `0` `forge lint` errors | `npm run build && forge lint` |
+| **Live Jira Workflow Gate** | `PLAT-33525` (`To Do → Done`) **BLOCKED**; `PLAT-33522` (`To Do → Done`) **PASSED** | `one-atlas-xttm.atlassian.net` (`PLAT`) |
+
+---
+
+## Data Provenance
+
+| Dataset | Role in DELTA | Reference & Scope |
+| :--- | :--- | :--- |
+| **USGS 3DEP LiDAR** | Digital elevation matrix (`64 × 64` grid, `~25.2 m × 34.0 m` cells in `EPSG:26986`) for Boston Longwood / Muddy River. | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program) · [`public/USGS_SATELLITE_PROVENANCE.md`](public/USGS_SATELLITE_PROVENANCE.md) |
+| **OpenStreetMap (OSM)** | Arterial road segments, building footprints, and 5 hospital campuses (`BCH`, `BWH`, `DFCI`, `BIDMC-W`, `BIDMC-E`). | [OpenStreetMap](https://www.openstreetmap.org/) · [`src/data/bostonLongwoodCatchment.json`](src/data/bostonLongwoodCatchment.json) |
+| **NOAA Atlas 14** | Standardized `104.2 mm` 50-year 6-hour rainfall benchmark (Boston Logan Station `19-0770`) plus synthetic stress profiles. | [NOAA Atlas 14 PFDS](https://hdsc.nws.noaa.gov/pfds/) *(benchmark planning input — not live weather)* |
+
+---
+
+## Scientific Limitations
+
+- **Screening-only model:** DELTA is a rapid 2D diffusive-wave screening layer for comparative triage, not a field-calibrated engineering study.
+- **No live weather or sensor feeds:** Standard runs use the NOAA Atlas 14 benchmark (`Station 19-0770`) and synthetic stress profiles—not live radar, rain gauges, or IoT telemetry.
+- **Simplified culvert physics:** The Brookline culvert is modeled as an unrouted point sink with heuristic capacity rather than a field-verified conveyance curve.
+- **Application-level audit records:** Decision records use project-scoped Forge KVS with SHA-256 scenario integrity hashes and backend physical-bounds/water-balance validation—not a cryptographic ledger or server-side PDE re-simulation.
+
+---
+
+## What DELTA Does Not Do
+
+- **It is not a live flood forecasting system.**
+- **It does not replace certified hydraulic engineering or HEC-RAS modeling.**
+- **It does not autonomously approve plans or dispatch emergency crews** (Rovo/MCP is strictly read-only; human Incident Commander sign-off is mandatory).
+- **Its simplified culvert model is not a field-validated hydraulic conveyance model.**
+- **Modeled depth thresholds ($\ge 30\text{ cm}$) do not certify real-world road passability or emergency-vehicle clearance.**
+
+---
+
+## Local Development
 
 ```bash
 npm install && npm run build
@@ -92,7 +239,7 @@ forge lint && forge deploy -e development
 
 ---
 
-## Deep-Dive Details (Expandable)
+## Deep-Dive Reference
 
 <details>
 <summary><strong>1. Workflow Breakdown: 1. Simulate → 2. Decide → 3. Dispatch</strong></summary>
@@ -118,15 +265,5 @@ Every action enforces calling-user project read authorization (`verifyProjectRea
 8. `query-related-context` — related Jira and Confluence runbook context when available.
 
 See [`mcp/SKILL.md`](mcp/SKILL.md) and [`mcp/tools.json`](mcp/tools.json) for full input schemas.
-
-</details>
-
-<details>
-<summary><strong>3. Modeling Scope & Scientific Limitations</strong></summary>
-
-* **Screening-only model:** DELTA is a rapid 2D diffusive-wave screening layer—not a replacement for HEC-RAS, a live flood forecast, field survey, or engineering certification.
-* **No live weather/sensor feeds:** Standard runs use the Boston Logan NOAA Atlas 14 benchmark (`Station 19-0770`) and synthetic stress profiles.
-* **Simplified culvert physics:** The Brookline culvert is modeled as an unrouted point sink with heuristic capacity rather than a field-verified conveyance curve.
-* **Application-level audit records:** Decision records use project-scoped Forge KVS with SHA-256 scenario integrity hashes and backend physical-bounds/water-balance validation—not a cryptographic ledger or server-side PDE re-simulation.
 
 </details>
