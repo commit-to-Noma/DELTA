@@ -1053,12 +1053,19 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
           : matchedComponents.length > 0
           ? matchedComponents.map((c) => ({ id: c.id }))
           : [];
+        const planNameRaw = decision.chosenPlan?.name || 'Hydraulic Mitigation';
+        const locNameRaw = resolvedLocation.name || '';
+        const cleanPlan = /plan\s*custom/i.test(planNameRaw) ? 'Plan Custom' : planNameRaw;
+        const cleanLoc = /custom\s*\/\s*auto-suggested/i.test(locNameRaw)
+          ? locNameRaw.replace(/custom\s*\/\s*auto-suggested\s*/i, '').trim()
+          : locNameRaw;
+        const subtaskSummary = `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${cleanPlan}${cleanLoc ? `: ${cleanLoc}` : ''}`.slice(0, 250);
         const subtaskPayload = {
           fields: {
             project: { key: projectKey },
             parent: { key: createdIssue.key },
             issuetype: { name: subtaskTypeName },
-            summary: `[${member?.specialtyName || member?.specialty || 'Specialist'}] ${decision.chosenPlan?.name || 'Hydraulic Mitigation'} — ${resolvedLocation.name}`.slice(0, 250),
+            summary: subtaskSummary,
             priority: { name: priority },
             duedate: dueDateToday,
             ...(subtaskScreenFields.startDateFieldKey ? { [subtaskScreenFields.startDateFieldKey]: subtaskScreenFields.startDate } : {}),

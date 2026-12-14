@@ -120,7 +120,7 @@ export const AUTHORITATIVE_DISRUPTIONS: DisruptionScenario[] = [
     nominalCapacityM3PerSec: 12.5,
     effectiveCapacityM3PerSec: 0.0,
     description: 'Upstream urban debris and fallen limbs choke the Brookline Avenue conduit grating, cutting off 100% of gravitational culvert conveyance.',
-    plainConsequence: 'Blocks drainage toward Brigham & Women’s and BIDMC — water on Brookline Ave rises first.'
+    plainConsequence: 'Blocks drainage toward Brigham & Women’s and BIDMC: water on Brookline Ave rises first.'
   },
   {
     id: 'disruption-fenway-choke',
@@ -133,7 +133,7 @@ export const AUTHORITATIVE_DISRUPTIONS: DisruptionScenario[] = [
     nominalCapacityM3PerSec: 8.0,
     effectiveCapacityM3PerSec: 2.0,
     description: 'Backwater constriction along the Fenway channel neck restricts discharge conveyance into the lower Charles basin to 2.0 m³/s.',
-    plainConsequence: 'Slows the Muddy River outflow — the Fenway and Park Drive area ponds earlier.'
+    plainConsequence: 'Slows the Muddy River outflow: the Fenway and Park Drive area ponds earlier.'
   },
   {
     id: 'disruption-sump-loss',
@@ -146,7 +146,7 @@ export const AUTHORITATIVE_DISRUPTIONS: DisruptionScenario[] = [
     nominalCapacityM3PerSec: 4.5,
     effectiveCapacityM3PerSec: 0.0,
     description: 'Total loss of gravity catch basin conveyance in the southern Longwood depression, trapping 100% of local surface runoff.',
-    plainConsequence: 'Traps runoff in the low Longwood basin — southern hospital access roads pond first.'
+    plainConsequence: 'Traps runoff in the low Longwood basin: southern hospital access roads pond first.'
   }
 ];
 

@@ -163,6 +163,18 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
         <div className="inline-flex bg-onyx-950 border border-onyx-800 rounded-lg p-1 text-[10px] font-mono shadow-sm">
           <button
             type="button"
+            onClick={() => onChangeComparisonMode('delta')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
+              comparisonMode === 'delta'
+                ? 'bg-emerald-900/70 border border-emerald-500/70 text-emerald-100 font-bold shadow-inner'
+                : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850'
+            }`}
+          >
+            <Layers className="w-3 h-3 text-emerald-400" />
+            <span>Signed Δh Overlay</span>
+          </button>
+          <button
+            type="button"
             onClick={() => onChangeComparisonMode('side-by-side')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
               comparisonMode === 'side-by-side'
@@ -196,18 +208,6 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
           >
             <Layers className="w-3 h-3 text-purple-400" />
             <span>Swipe Slider</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeComparisonMode('delta')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-all duration-200 ease-in-out ${
-              comparisonMode === 'delta'
-                ? 'bg-onyx-800 text-white font-bold shadow-inner'
-                : 'text-storm-300 hover:text-storm-200 hover:bg-onyx-850'
-            }`}
-          >
-            <Layers className="w-3 h-3 text-emerald-400" />
-            <span>Signed Δh Overlay</span>
           </button>
         </div>
 

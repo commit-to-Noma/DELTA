@@ -774,12 +774,13 @@ export function resolveNativeJiraRoutingForPlan(
     }
   }
 
-  // Pair additional named project teammates as Crew Members (round-robin from least-busy users)
-  if (recommendedCrew.length > 0 && baseSortedUsers.length > 1) {
-    const crewPool = baseSortedUsers.filter((u) => !usedAccountIds.has(u.accountId));
-    const roundRobinPool = crewPool.length > 0 ? crewPool : baseSortedUsers;
+  // Pair additional named project teammates as Crew Members (round-robin from least-busy non-commander users)
+  const eligibleCrewUsers = nonCommanderUsers.length > 0 ? nonCommanderUsers : baseSortedUsers;
+  if (recommendedCrew.length > 0 && eligibleCrewUsers.length > 0) {
+    const crewPool = eligibleCrewUsers.filter((u) => !usedAccountIds.has(u.accountId));
+    const roundRobinPool = crewPool.length > 0 ? crewPool : eligibleCrewUsers;
     let cursor = 0;
-    const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor((baseSortedUsers.length - 1) / recommendedCrew.length) || 1));
+    const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor(Math.max(1, eligibleCrewUsers.length - 1) / recommendedCrew.length) || 1));
 
     for (const member of recommendedCrew) {
       const pickedCrewmates = [];

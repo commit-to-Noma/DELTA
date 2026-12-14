@@ -1310,5 +1310,82 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(sub1Desc).toContain('"type":"taskItem"');
     expect(sub1Desc).toContain('"state":"TODO"');
   });
+
+  it('attaches Confluence remote link when confluenceUrl is passed and formats Plan Custom subtask summaries without em-dashes', async () => {
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+
+    const customDecision = {
+      ...SAMPLE_APPROVED_DECISION_BETA,
+      decisionId: 'DEC-CUSTOM-CONFLUENCE',
+      chosenPlan: {
+        ...SAMPLE_APPROVED_DECISION_BETA.chosenPlan,
+        id: 'plan-custom',
+        planId: 'plan-custom',
+        name: 'Plan Custom: Commander / Auto-Suggested Mix',
+        type: 'CUSTOM_HYBRID',
+        targetLocation: {
+          name: 'Custom / Auto-Suggested Multi-Point Staging',
+          gridCell: [38, 14]
+        }
+      }
+    };
+
+    await seedSimulationSnapshotsIn(storage, customDecision.scenarioHash);
+    await recordDecision(customDecision, storage, COMMANDER_AUTH);
+
+    const createdPayloads: any[] = [];
+    const remoteLinks: any[] = [];
+    const jiraClient = {
+      async searchJira() { return []; },
+      async requestJira(path: string, opts: any) {
+        if (path === '/rest/api/3/project/PLAT') {
+          return {
+            issueTypes: [
+              { name: 'Task', subtask: false },
+              { name: 'Subtask', subtask: true }
+            ]
+          };
+        }
+        if (path === '/rest/api/3/issue') {
+          const idx = createdPayloads.length;
+          createdPayloads.push(opts.body);
+          return { id: String(200 + idx), key: `PLAT-${200 + idx}` };
+        }
+        if (path === '/rest/api/3/issue/PLAT-200/remotelink') {
+          remoteLinks.push(opts.body);
+          return { id: 901 };
+        }
+        return {};
+      },
+      async getAssignableUsersWithWorkload() {
+        return [
+          { accountId: 'u-1', displayName: 'Alana Grant', openTicketCount: 0 },
+          { accountId: 'u-2', displayName: 'Devon Brooks', openTicketCount: 0 },
+          { accountId: 'u-3', displayName: 'Marcus Chen', openTicketCount: 1 }
+        ];
+      }
+    };
+
+    const res: any = await createDispatchTicket(
+      {
+        decisionId: 'DEC-CUSTOM-CONFLUENCE',
+        projectKey: 'PLAT',
+        confluenceUrl: 'https://one-atlas-xttm.atlassian.net/wiki/spaces/SD/pages/12345'
+      },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+
+    expect(res.success).toBe(true);
+    expect(remoteLinks).toHaveLength(1);
+    expect(remoteLinks[0].object.url).toBe('https://one-atlas-xttm.atlassian.net/wiki/spaces/SD/pages/12345');
+    expect(createdPayloads.length).toBeGreaterThan(1);
+    expect(createdPayloads[1].fields.summary).toBe('[Mobile Pump Crew] Plan Custom: Multi-Point Staging');
+    expect(createdPayloads[1].fields.summary).not.toContain('—');
+  });
 });
 });

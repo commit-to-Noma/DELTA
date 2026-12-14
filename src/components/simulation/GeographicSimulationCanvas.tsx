@@ -104,6 +104,7 @@ interface GeographicSimulationCanvasProps {
   dataset: BostonCatchmentDataset;
   waterDepth: Float64Array; // length 4096
   baselineWaterDepth?: Float64Array | null; // optional for delta comparison mode
+  highlightDrawdown?: boolean; // when true in standard mode, highlight cells where baselineWaterDepth - waterDepth >= 0.05m
   viewMode?: 'standard' | 'delta'; // 'standard' = actual flood depth, 'delta' = avoided floodwater vs baseline
   activeLayers: CanvasLayerVisibility;
   selectedCell?: { row: number; col: number } | null;
@@ -133,6 +134,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   dataset,
   waterDepth,
   baselineWaterDepth = null,
+  highlightDrawdown = false,
   viewMode = 'standard',
   activeLayers,
   selectedCell,
@@ -576,15 +578,17 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
 
               if (delta > 0) {
                 // Beneficial floodwater reduction / avoided surface water (Plan win!)
-                // Emerald green to cyan gradient
-                const intensity = Math.min(1.0, (delta - 0.02) / 0.30);
-                const alpha = 0.45 + intensity * 0.45;
-                ctx.fillStyle = `rgba(16, 185, 129, ${alpha})`;
+                // Bold emerald/cyan gradient so drawdown pops unmistakably at a glance
+                const intensity = Math.min(1.0, (delta - 0.02) / 0.25);
+                const alpha = delta >= 0.05 ? 0.55 + intensity * 0.37 : 0.35 + intensity * 0.25;
+                ctx.fillStyle = delta >= 0.15
+                  ? `rgba(6, 214, 160, ${alpha})`
+                  : `rgba(16, 220, 160, ${alpha})`;
                 ctx.fillRect(x, y, cellSize, cellSize);
 
                 if (delta >= 0.10) {
-                  ctx.strokeStyle = 'rgba(52, 211, 153, 0.6)';
-                  ctx.lineWidth = 1;
+                  ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)';
+                  ctx.lineWidth = 1.25;
                   ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
                 }
               } else {
@@ -621,6 +625,27 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
             if (r === 0 || waterDepthNow[(r - 1) * nx + c] < 0.02) { ctx.moveTo(x, y); ctx.lineTo(x + cellSize, y); }
             if (c === 0 || waterDepthNow[r * nx + c - 1] < 0.02) { ctx.moveTo(x, y); ctx.lineTo(x, y + cellSize); } }
           ctx.stroke(); ctx.restore();
+        }
+        // Highlight cells where placements removed >= 5 cm of floodwater
+        if (highlightDrawdown && baselineWaterDepth) {
+          ctx.save();
+          for (let r = 0; r < ny; r++) {
+            for (let c = 0; c < nx; c++) {
+              const idx = r * nx + c;
+              const delta = (baselineWaterDepth[idx] || 0) - (waterDepthNow[idx] || 0);
+              if (delta >= 0.05) {
+                const x = originX + c * cellSize;
+                const y = originY + r * cellSize;
+                const intensity = Math.min(1.0, (delta - 0.05) / 0.25);
+                ctx.fillStyle = `rgba(16, 220, 160, ${0.48 + intensity * 0.37})`;
+                ctx.fillRect(x, y, cellSize, cellSize);
+                ctx.strokeStyle = 'rgba(52, 211, 153, 0.9)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x + 0.5, y + 0.5, cellSize - 1, cellSize - 1);
+              }
+            }
+          }
+          ctx.restore();
         }
       }
       ctx.restore();
@@ -1308,6 +1333,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     selectedWorkOrderId,
     stagedWorkOrders,
     customActions,
+    highlightDrawdown,
     viewMode,
     waterDepth,
     xmax,
@@ -1394,7 +1420,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         const exp = getHospitalExposure(nearbyFacility);
         const accessText =
           exp.overallStatus === 'ACCESS_COMPROMISED_ISOLATED'
-            ? 'Access roads flooded ≥30 cm — verify alternate ambulance route.'
+            ? 'Access roads flooded ≥30 cm: verify alternate ambulance route.'
             : exp.overallStatus === 'CAUTION_ACCESS_RESTRICTED'
             ? 'Minor ponding (15–30 cm) on nearby corridors.'
             : 'Surrounding modeled access corridors <15 cm.';
@@ -1408,7 +1434,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         nextFeature = isBlocked
           ? {
               title: `Blocked Drain: ${nearbyInlet.name}`,
-              detail: 'Field-reported blockage reducing drainage capacity — causing local surcharge.',
+              detail: 'Field-reported blockage reducing drainage capacity and causing local surcharge.',
               accentClass: 'border-red-500/80 text-red-300',
             }
           : {
@@ -1425,7 +1451,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
             : `Custom Debris Blockage [${nearbyCustom.row}, ${nearbyCustom.col}]`;
         const detail =
           nearbyCustom.type === 'PUMP'
-            ? `Extracts ponding water (${nearbyCustom.strength ?? 2} m³/s sink) — 2D physics estimate.`
+            ? `Extracts ponding water (${nearbyCustom.strength ?? 2} m³/s sink, 2D physics estimate).`
             : nearbyCustom.type === 'BARRIER'
             ? `Raises terrain crest (+${nearbyCustom.strength ?? 0.5} m) to deflect floodwater.`
             : 'Blocks surface flow & infiltration in this cell.';

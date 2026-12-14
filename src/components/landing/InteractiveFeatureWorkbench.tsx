@@ -415,7 +415,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <div className="bg-onyx-900 p-4 rounded border border-onyx-800 space-y-2">
                     <div className="flex justify-between text-storm-300">
                       <span>TIMESTAMP:</span>
-                      <span className="text-storm-200">Example value — not a live record</span>
+                      <span className="text-storm-200">Example value (not a live record)</span>
                     </div>
                     <div className="flex justify-between text-storm-300">
                       <span>DECISION AUTHOR:</span>
@@ -424,7 +424,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     <div className="flex justify-between text-storm-300">
                       <span>JIRA WORK ORDER:</span>
                       <span className="text-storm-200">
-                        Example only — no live issue linked
+                        Example only (no live issue linked)
                       </span>
                     </div>
                     <div className="flex justify-between text-storm-300">

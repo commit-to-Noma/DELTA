@@ -7,7 +7,7 @@ const FLOOD_TERMS = ['flood', 'drainage', 'culvert', 'stormwater', 'pump', 'sewe
 export function isFloodIncidentText(text = '') { const t = String(text).toLowerCase(); return FLOOD_TERMS.some(term => t.includes(term)); }
 export function buildProactiveComment(status) {
   const d = status?.data;
-  const lines = d ? `Latest DELTA screening run: ${d.stormLabel || d.stormId || 'stored run'}; storage ${Math.round(d.currentStorageM3 || 0).toLocaleString()} m³; peak depth ${d.maxWaterDepthM ?? '—'} m; disruptions: ${(d.activeDisruptionIds || []).join(', ') || 'none recorded'}.` : 'No stored DELTA simulation run yet — open DELTA Engine and run the Golden Journey simulation for computed metrics.';
+  const lines = d ? `Latest DELTA screening run: ${d.stormLabel || d.stormId || 'stored run'}; storage ${Math.round(d.currentStorageM3 || 0).toLocaleString()} m³; peak depth ${d.maxWaterDepthM ?? '—'} m; disruptions: ${(d.activeDisruptionIds || []).join(', ') || 'none recorded'}.` : 'No stored DELTA simulation run yet. Open DELTA Engine and run the Golden Journey simulation for computed metrics.';
   return { type: 'doc', version: 1, content: [{ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: 'DELTA proactive flood-risk summary' }] }, { type: 'paragraph', content: [{ type: 'text', text: lines }] }, { type: 'paragraph', content: [{ type: 'text', text: 'Screening-model output only; a human Incident Commander must approve any decision. Open the DELTA Engine project page for the full map, interventions, and decision workflow.' }] }] };
 }
 function hasForgeRuntime() { return typeof globalThis !== 'undefined' && (typeof globalThis.__forge_fetch__ === 'function' || typeof globalThis.__forge_local_fetch__ === 'function'); }

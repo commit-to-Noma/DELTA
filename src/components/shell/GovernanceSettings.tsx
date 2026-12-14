@@ -30,7 +30,7 @@ export const GovernanceSettings: React.FC<{ open: boolean; onClose: () => void }
       setMsg(error instanceof Error ? error.message : String(error));
     }
   };
-  const seed = async () => { setMsg('Creating sample flood incident…'); const r: any = await invokeSafe('createSampleFloodIncident', {}); setMsg(r?.issueKey ? `Sample incident ${r.status === 'EXISTING' ? 'already exists' : 'created'}: ${r.issueKey}. Open it in Jira to see the proactive summary and validator gate.` : (r?.message || 'Could not create sample incident — open DELTA from a Jira project in Forge.')); };
+  const seed = async () => { setMsg('Creating sample flood incident…'); const r: any = await invokeSafe('createSampleFloodIncident', {}); setMsg(r?.issueKey ? `Sample incident ${r.status === 'EXISTING' ? 'already exists' : 'created'}: ${r.issueKey}. Open it in Jira to see the proactive summary and validator gate.` : (r?.message || 'Could not create sample incident: open DELTA from a Jira project in Forge.')); };
   const validateCatchment = (source = catchmentJson) => {
     if (source.length > 1_000_000) {
       setCatchmentMessage('Import is too large to validate (maximum 1 MB).');

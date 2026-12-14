@@ -493,7 +493,7 @@ export function generateDecisionBriefing(
     hasActiveDecision: !!activeDecision,
     decisionId: activeDecision?.id || activeDecision?.decisionId,
     decisionStatus: activeDecision?.status,
-    approvedBy: activeDecision?.approvedBy || (activeDecision ? 'Duty Incident Commander' : undefined),
+    approvedBy: activeDecision?.humanApprover?.displayName || activeDecision?.approvedBy || (activeDecision ? 'Duty Incident Commander' : undefined),
     approvalTimestamp: activeDecision?.timestamp || activeDecision?.recordedAt,
     selectedPlanId: activeDecision?.planId || activeDecision?.selectedPlanId,
     hasStagedWorkOrder: !!activeWorkOrder,

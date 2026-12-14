@@ -423,7 +423,7 @@ export function prepareWorkOrderFromDecision(
         'Traffic Hose Crossing Ramps'
       ]
     : [
-        '1,200 Rapid Polypropylene Sandbags (Filled, ~40 lbs each — Planning Estimate)',
+        '1,200 Rapid Polypropylene Sandbags (Filled, ~40 lbs each, Planning Estimate)',
         '200m of Heavy-Duty 6-mil Geotextile Seepage Barrier Membrane',
         'Flatbed Staging Trucks with Hydraulic Liftgates',
         'Rotating Optical Laser Level for Crest Elevation Checking (+0.50m Target)',

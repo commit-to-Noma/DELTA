@@ -686,6 +686,7 @@ resolver.define('getAssignableUsersWithWorkload', async (req) => await getAssign
 resolver.define('getNativeJiraRouting', async (req) => {
   const projectKey = resolveTrustedProject(req?.context).projectKey;
   const planId = req?.payload?.planId || req?.planId || 'plan-beta';
+  const commanderAccountId = req?.context?.accountId || null;
   const [compRes, usersRes] = await Promise.all([
     getProjectComponents(projectKey, req?.context),
     getAssignableUsersWithWorkload(projectKey, req?.context)
@@ -695,9 +696,10 @@ resolver.define('getNativeJiraRouting', async (req) => {
   return {
     success: true,
     data: {
+      currentUserAccountId: commanderAccountId,
       components,
       usersWithWorkload,
-      routing: resolveNativeJiraRoutingForPlan(planId, projectKey, { components, usersWithWorkload })
+      routing: resolveNativeJiraRoutingForPlan(planId, projectKey, { components, usersWithWorkload, commanderAccountId })
     }
   };
 });

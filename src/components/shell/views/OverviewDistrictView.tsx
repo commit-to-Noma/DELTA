@@ -135,7 +135,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
                 {dataset.catchmentName}
               </h1>
               <p className="text-[11px] text-storm-300 font-sans">
-                Five hospitals beside the Muddy River floodplain — one storm can cut their access roads.
+                Five hospitals beside the Muddy River floodplain: one storm can cut their access roads.
               </p>
             </div>
           </div>
@@ -276,7 +276,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
             <div className="text-[10px] font-sans text-storm-300 bg-onyx-950 border border-onyx-800 rounded px-2.5 py-1.5 flex items-start gap-1.5">
               <Info className="w-3.5 h-3.5 text-storm-300 flex-shrink-0 mt-0.5" />
               <span>
-                Configured planning scenario only — not a live weather alert, real-time gauge feed, or observed flood condition.
+                Configured planning scenario only (not a live weather alert, real-time gauge feed, or observed flood condition).
               </span>
             </div>
 
@@ -288,7 +288,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
             >
               {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
                 <option key={p.id} value={p.id}>
-                  {plainStormLabel(p)} — {p.name}
+                  {plainStormLabel(p)}: {p.name}
                 </option>
               ))}
             </select>
@@ -334,7 +334,7 @@ export const OverviewDistrictView: React.FC<OverviewDistrictViewProps> = ({
 
             {activeDisruptions.length === 0 ? (
               <div className="text-xs font-sans text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded px-2.5 py-2">
-                Nominal Drainage — 0 active drainage disruptions configured.
+                Nominal Drainage: 0 active drainage disruptions configured.
               </div>
             ) : (
               <div className="space-y-1.5">

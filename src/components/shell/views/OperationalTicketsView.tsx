@@ -27,6 +27,7 @@ import { isDemoWorkOrder, partitionWorkOrders } from '../../../simulation/phase2
 
 export const OperationalTicketsView: React.FC = () => {
   const {
+    decisions,
     refreshGovernanceRecords,
     setSelectedCell,
     setSelectedPlanId,
@@ -59,6 +60,7 @@ export const OperationalTicketsView: React.FC = () => {
   // State for native Jira routing preview (Components + assignable users)
   const [jiraComponents, setJiraComponents] = useState<any[]>([]);
   const [assignableUsers, setAssignableUsers] = useState<any[]>([]);
+  const [currentUserAccountId, setCurrentUserAccountId] = useState<string | null>(null);
   const [routingLoading, setRoutingLoading] = useState<boolean>(true);
   const [showManualLinkIds, setShowManualLinkIds] = useState<Record<string, boolean>>({});
 
@@ -78,9 +80,22 @@ export const OperationalTicketsView: React.FC = () => {
     setDispatchState(prev => ({ ...prev, [wo.workOrderId]: { status: 'working', message: 'Contacting Jira…' } }));
     setActionNotice(`Dispatching live Jira issue for ${wo.workOrderId}…`);
     try {
+      const matchedDecision = decisions.find(
+        (d: any) => d.decisionId === wo.decisionId || d.id === wo.decisionId
+      );
+      let storedConfluenceUrl: string | undefined;
+      try {
+        storedConfluenceUrl = localStorage.getItem('delta_confluence_audit_url') || undefined;
+      } catch { /* non-fatal */ }
+      const confluenceUrl =
+        matchedDecision?.confluenceUrl ||
+        matchedDecision?.confluencePageUrl ||
+        storedConfluenceUrl;
+
       const res: any = await invokeSafe('createDispatchTicket', {
         decisionId: wo.decisionId,
-        equipment: wo.tacticalEquipment
+        equipment: wo.tacticalEquipment,
+        ...(confluenceUrl ? { confluenceUrl } : {})
       });
       if (res?.success && res.issueKey) {
         const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];
@@ -157,6 +172,7 @@ export const OperationalTicketsView: React.FC = () => {
       try {
         const routingRes: any = await invokeSafe('getNativeJiraRouting');
         if (routingRes?.success && routingRes.data) {
+          if (routingRes.data.currentUserAccountId) setCurrentUserAccountId(routingRes.data.currentUserAccountId);
           if (Array.isArray(routingRes.data.components)) setJiraComponents(routingRes.data.components);
           if (Array.isArray(routingRes.data.usersWithWorkload)) setAssignableUsers(routingRes.data.usersWithWorkload);
         } else {
@@ -353,39 +369,71 @@ export const OperationalTicketsView: React.FC = () => {
 
             const totalResponders = roleSplit.reduce((sum, r) => sum + r.crewSize, 0);
 
-            const sortedUsers = [...assignableUsers]
+            const matchedDecision = decisions.find(
+              (d: any) => d.decisionId === wo.decisionId || d.id === wo.decisionId
+            );
+            const commanderAccountId = matchedDecision?.humanApprover?.accountId || currentUserAccountId || null;
+            const baseSortedUsers = [...assignableUsers]
               .filter((u) => u?.accountId)
               .sort((a, b) => (a.openTicketCount ?? 0) - (b.openTicketCount ?? 0));
+            const nonCommanderUsers = commanderAccountId
+              ? baseSortedUsers.filter((u) => u.accountId !== commanderAccountId)
+              : baseSortedUsers;
+            const sortedUsers = nonCommanderUsers.length >= roleSplit.length ? nonCommanderUsers : baseSortedUsers;
             const usedAccs = new Set<string>();
             const resolvedRows = roleSplit.map((r) => {
-              const comp = jiraComponents.find((c) => r.keywords.some((kw) => String(c?.name || '').toLowerCase().includes(kw)));
-              const lead = comp?.lead?.accountId ? comp.lead : null;
+              const roleComps = jiraComponents.filter((c) => r.keywords.some((kw) => String(c?.name || '').toLowerCase().includes(kw)));
+              const unusedLeadComp = roleComps.find((c) => c?.lead?.accountId && !usedAccs.has(c.lead.accountId) && (!commanderAccountId || nonCommanderUsers.length < roleSplit.length || c.lead.accountId !== commanderAccountId));
+              const anyLeadComp = unusedLeadComp || roleComps.find((c) => c?.lead?.accountId && (!commanderAccountId || nonCommanderUsers.length < roleSplit.length || c.lead.accountId !== commanderAccountId)) || roleComps.find((c) => c?.lead?.accountId);
+              const comp = anyLeadComp || roleComps[0];
               let leadId: string | null = null;
               let assigneeText = 'Auto-routed via Jira Component Lead';
-              if (lead && !usedAccs.has(lead.accountId)) {
-                usedAccs.add(lead.accountId);
-                leadId = lead.accountId;
-                const leadWl = sortedUsers.find((u) => u.accountId === lead.accountId);
-                const wlText = leadWl ? (leadWl.openTicketCount === 0 ? 'Available (0 open)' : `${leadWl.openTicketCount} open`) : 'Component Lead';
-                assigneeText = `${comp.name} -> @${lead.displayName} (${wlText})`;
+              if (unusedLeadComp?.lead?.accountId) {
+                usedAccs.add(unusedLeadComp.lead.accountId);
+                leadId = unusedLeadComp.lead.accountId;
+                const leadWl = baseSortedUsers.find((u) => u.accountId === unusedLeadComp.lead.accountId);
+                const wlText = leadWl ? ((leadWl.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${leadWl.openTicketCount} open`) : 'Component Lead';
+                assigneeText = `${unusedLeadComp.name} -> @${unusedLeadComp.lead.displayName} (${wlText})`;
               } else if (sortedUsers.length > 0) {
-                const pick = sortedUsers.find((u) => !usedAccs.has(u.accountId)) || sortedUsers[0];
-                usedAccs.add(pick.accountId);
-                leadId = pick.accountId;
-                const wlText = (pick.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${pick.openTicketCount} open`;
-                assigneeText = `${comp ? `${comp.name} -> ` : ''}@${pick.displayName} (${wlText})`;
+                const pick = sortedUsers.find((u) => !usedAccs.has(u.accountId)) || anyLeadComp?.lead || sortedUsers[0];
+                if (pick?.accountId) {
+                  usedAccs.add(pick.accountId);
+                  leadId = pick.accountId;
+                  const wlCount = baseSortedUsers.find((u) => u.accountId === pick.accountId)?.openTicketCount ?? pick.openTicketCount ?? 0;
+                  const wlText = wlCount === 0 ? 'Available (0 open)' : `${wlCount} open`;
+                  assigneeText = `${comp ? `${comp.name} -> ` : ''}@${pick.displayName} (${wlText})`;
+                }
               } else if (comp) {
                 assigneeText = `${comp.name} (Component Lead)`;
               }
-              const crewMate = sortedUsers.find((u) => u.accountId !== leadId && !usedAccs.has(u.accountId))
-                || sortedUsers.find((u) => u.accountId !== leadId);
-              if (crewMate) {
-                usedAccs.add(crewMate.accountId);
-                const mateWl = (crewMate.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${crewMate.openTicketCount} open`;
-                assigneeText += ` + @${crewMate.displayName} (${mateWl})`;
-              }
-              return { ...r, assigneeText };
+              return { ...r, leadId, assigneeText };
             });
+
+            const eligibleCrewUsers = nonCommanderUsers.length > 0 ? nonCommanderUsers : baseSortedUsers;
+            if (eligibleCrewUsers.length > 0) {
+              const crewPool = eligibleCrewUsers.filter((u) => !usedAccs.has(u.accountId));
+              const roundRobinPool = crewPool.length > 0 ? crewPool : eligibleCrewUsers;
+              let cursor = 0;
+              const maxCrewmatesPerForce = Math.min(2, Math.max(1, Math.floor(Math.max(1, eligibleCrewUsers.length - 1) / resolvedRows.length) || 1));
+              for (const row of resolvedRows) {
+                const picked: string[] = [];
+                const pickedIds = new Set<string>();
+                let attempts = 0;
+                while (picked.length < maxCrewmatesPerForce && attempts < roundRobinPool.length) {
+                  const candidate = roundRobinPool[cursor % roundRobinPool.length];
+                  cursor += 1;
+                  attempts += 1;
+                  if (candidate?.accountId && candidate.accountId !== row.leadId && !pickedIds.has(candidate.accountId)) {
+                    pickedIds.add(candidate.accountId);
+                    const mateWl = (candidate.openTicketCount ?? 0) === 0 ? 'Available (0 open)' : `${candidate.openTicketCount} open`;
+                    picked.push(`@${candidate.displayName} (${mateWl})`);
+                  }
+                }
+                if (picked.length > 0) {
+                  row.assigneeText += ` + ${picked.join(', ')}`;
+                }
+              }
+            }
 
             return (
               <div

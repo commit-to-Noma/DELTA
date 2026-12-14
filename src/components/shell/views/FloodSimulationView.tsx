@@ -430,8 +430,12 @@ export const FloodSimulationView: React.FC = () => {
 
   // In Disruption Analysis Delta mode, pass nominal unobstructed depth as baseline:
   // delta = h_nominal - h_disrupted -> negative values show water depth INCREASE caused by disruption!
+  const isSandboxWithPlacements =
+    hasCustomActions && !customPreset && !!sandboxResult && sandboxPreviewMode === 'with-placements';
   const canvasBaselineDepth =
-    stageMode === 'disruption-analysis' && disruptionComparison
+    isSandboxWithPlacements && sandboxResult
+      ? sandboxResult.baseline.waterDepth
+      : stageMode === 'disruption-analysis' && disruptionComparison
       ? disruptionComparison.nominal.waterDepth
       : null;
 
@@ -675,6 +679,12 @@ export const FloodSimulationView: React.FC = () => {
                     With Placements
                   </button>
                 </div>
+                {sandboxPreviewMode === 'with-placements' && (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/60 text-[10px] text-emerald-200 font-semibold">
+                    <span className="w-2 h-2 rounded-sm bg-emerald-400 inline-block" />
+                    Green/Cyan = Floodwater Removed by Placements
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -700,6 +710,7 @@ export const FloodSimulationView: React.FC = () => {
               dataset={dataset}
               waterDepth={canvasWaterDepth}
               baselineWaterDepth={canvasBaselineDepth}
+              highlightDrawdown={isSandboxWithPlacements}
               viewMode={effectiveCanvasViewMode}
               activeLayers={canvasLayers}
               blockedInletIds={blockedInletIds}

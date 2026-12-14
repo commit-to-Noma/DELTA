@@ -274,7 +274,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
             </span>
           </div>
           <p className="text-storm-300 font-sans">
-            Every operational decision authorized in DELTA is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger. Responders and municipal oversight officers can review the canonical scenario inputs, evaluated hydraulic differential metrics, engineering rationale, and authorizing Incident Commander identity.
+            Every operational decision authorized in DELTA is an append-only, application-level KVS record with SHA-256 scenario integrity (not a cryptographic ledger). Responders and municipal oversight officers can review the canonical scenario inputs, evaluated hydraulic differential metrics, engineering rationale, and authorizing Incident Commander identity.
           </p>
           <div className="text-[10px] text-storm-200 font-mono pt-1">
             * Concurrency model: Last-Write-Wins (LWW) at key level. Application-level checks prevent duplicate ID overwrites; this is not a cryptographic ledger.
@@ -368,7 +368,7 @@ export const DecisionRecordsView: React.FC<DecisionRecordsViewProps> = ({ onNavi
               <ShieldCheck className="w-8 h-8 text-storm-300 mx-auto" />
               <div className="font-bold text-storm-200 uppercase">NO DECISION RECORDS IN FORGE KVS</div>
               <p className="text-storm-300 max-w-md mx-auto">
-                No records currently exist in live Forge App Storage. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity — not a cryptographic ledger.
+                No records currently exist in live Forge App Storage. Decision data is an append-only, application-level KVS record with SHA-256 scenario integrity (not a cryptographic ledger).
                 Approve an intervention in Step 2 to record the first decision.
               </p>
             </div>

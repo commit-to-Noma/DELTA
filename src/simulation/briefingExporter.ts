@@ -33,7 +33,7 @@ export function exportBriefingToMarkdown(briefing: DecisionBriefing): string {
   const lines: string[] = [];
 
   // Header
-  lines.push('# DELTA — MUNICIPAL FLOOD DEFENSE & HEALTHCARE CONTINUITY');
+  lines.push('# DELTA: MUNICIPAL FLOOD DEFENSE & HEALTHCARE CONTINUITY');
   lines.push('## TACTICAL DECISION BRIEFING & OPERATIONAL DIRECTIVE');
   lines.push('');
   lines.push(`**Briefing ID:** \`${b.briefingId}\`  `);
@@ -206,7 +206,7 @@ export function exportBriefingToHtml(briefing: DecisionBriefing): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DELTA Tactical Decision Briefing — ${b.briefingId}</title>
+  <title>DELTA Tactical Decision Briefing (${b.briefingId})</title>
   <style>
     :root {
       --bg: #090d16;

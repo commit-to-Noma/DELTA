@@ -196,6 +196,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   } | null>(null);
 
   useEffect(() => {
+    if (evaluationResult) {
+      setComparisonMode('delta');
+    }
+  }, [evaluationResult]);
+
+  useEffect(() => {
     if (customActions.length === 0 || !evaluationResult) {
       setStep2CustomEval(null);
       return;
@@ -488,7 +494,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       }
       const res: any = await invokeSafe('recordDecision', payload);
       if (res && res.success) {
-        const saved = res.data || res.record || {
+        let saved = res.data || res.record || {
           ...payload,
           decisionId: `DEC-${activeScenarioHash.replace('0X', '').slice(0, 8)}`,
           scenarioHash: activeScenarioHash,
@@ -499,7 +505,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         if (publishToConfluence) {
           try {
             const pub: any = await invokeSafe('publishAuditToConfluence', { decisionId: saved.decisionId, spaceKey: confluenceSpaceKey.trim() || undefined });
-            if (pub?.success) { setConfluencePageUrl(pub.pageUrl || null); try { if (pub.pageUrl) localStorage.setItem('delta_confluence_audit_url', pub.pageUrl); } catch { /* non-fatal */ } setConfluenceNotice(`Audit page published to Confluence space ${pub.spaceKey || confluenceSpaceKey || '(auto-discovered)'}${pub.pageId ? ` (page ${pub.pageId})` : ''}.`); } else setConfluenceNotice(pub?.error?.message || pub?.message || 'Confluence audit export was not completed (requires Forge Confluence access).');
+            if (pub?.success) {
+              setConfluencePageUrl(pub.pageUrl || null);
+              if (pub.pageUrl) {
+                saved = { ...saved, confluenceUrl: pub.pageUrl, confluencePageUrl: pub.pageUrl };
+                setApprovedRecord(saved);
+                try { localStorage.setItem('delta_confluence_audit_url', pub.pageUrl); } catch { /* non-fatal */ }
+              }
+              setConfluenceNotice(`Audit page published to Confluence space ${pub.spaceKey || confluenceSpaceKey || '(auto-discovered)'}${pub.pageId ? ` (page ${pub.pageId})` : ''}.`);
+            } else setConfluenceNotice(pub?.error?.message || pub?.message || 'Confluence audit export was not completed (requires Forge Confluence access).');
           } catch { setConfluenceNotice('Confluence audit export was not completed (requires Forge Confluence access).'); }
         }
         registerNewDecision(saved);
@@ -943,7 +957,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   <p className="leading-snug">
                     Produces <strong>+{(selectedDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm</strong> additional water across{' '}
                     <strong>{formatAdverseArea(selectedDiff.spatialDeflection.adverseCellCount, dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx))}</strong> (deflected volume{' '}
-                    {selectedDiff.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³) — sampled from the 50 m solve (upsampled to 64×64).
+                    {selectedDiff.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³) · sampled from the 50 m solve (upsampled to 64×64).
                   </p>
                 </div>
               )}

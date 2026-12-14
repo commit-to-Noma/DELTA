@@ -105,8 +105,8 @@ export const ValidatorConfig: React.FC<{ context: any }> = ({ context }) => {
             disabled={readOnly}
             className="w-full rounded border border-onyx-700 bg-onyx-950 px-2.5 py-1.5 text-xs disabled:opacity-70"
           >
-            <option value="standard">Standard — approved or dispatched decisions with a signed approver</option>
-            <option value="strict">Strict — approved decisions with approver account ID and timestamp</option>
+            <option value="standard">Standard: approved or dispatched decisions with a signed approver</option>
+            <option value="strict">Strict: approved decisions with approver account ID and timestamp</option>
           </select>
         </label>
         {!readOnly && <p className="text-[11px] text-storm-300">Jira saves these settings when you select Add or Update.</p>}

@@ -5,7 +5,8 @@ import {
   recommendCrewForPlan,
   getAssignableUsersWithWorkload,
   getMyDeploymentStatus,
-  getRoleSplitForPlan
+  getRoleSplitForPlan,
+  resolveNativeJiraRoutingForPlan
 } from '../../src/resolvers/crewRoster';
 
 const { mockStorage, mockJiraApi } = vi.hoisted(() => ({
@@ -355,6 +356,28 @@ describe('Sprint C - Crew Roster Functionality', () => {
 
       expect(betaPump?.tools[0]).toBe('Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)');
       expect(customPump?.tools[0]).toBe('Pump array equivalent to 4.0 m³/s (~16 trailer pumps, illustrative)');
+    });
+
+    it('excludes commanderAccountId from both Task Force Leads and Crew Members when other users exist', () => {
+      const routing = resolveNativeJiraRoutingForPlan('plan-custom', 'PLAT', {
+        commanderAccountId: 'cmd-1',
+        components: [
+          { id: '10', name: 'Mobile Pump Crew', lead: { accountId: 'cmd-1', displayName: 'Commander User' } }
+        ],
+        usersWithWorkload: [
+          { accountId: 'cmd-1', displayName: 'Commander User', openTicketCount: 0 },
+          { accountId: 'u-1', displayName: 'Alana Grant', openTicketCount: 0 },
+          { accountId: 'u-2', displayName: 'Devon Brooks', openTicketCount: 0 },
+          { accountId: 'u-3', displayName: 'Marcus Chen', openTicketCount: 1 },
+          { accountId: 'u-4', displayName: 'Priya Patel', openTicketCount: 1 }
+        ]
+      });
+
+      const assignedIds = routing.recommendedCrew.flatMap((m: any) => [
+        m.user?.accountId,
+        ...(m.crewMembers || []).map((c: any) => c.accountId)
+      ]);
+      expect(assignedIds).not.toContain('cmd-1');
     });
   });
 });

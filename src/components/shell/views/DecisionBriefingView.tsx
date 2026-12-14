@@ -302,7 +302,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
               {integrity === 'verified'
                 ? 'Runs on Atlassian · SHA-256 Verified'
                 : integrity === 'mismatch'
-                ? 'SHA-256 mismatch — do not export'
+                ? 'SHA-256 mismatch: do not export'
                 : 'Runs on Atlassian · Verify SHA-256 integrity'}
             </button>
           </div>
@@ -353,7 +353,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
           >
             {Object.values(AUTHORITATIVE_STRESS_PROFILES).map((p) => (
               <option key={p.id} value={p.id}>
-                {plainStormLabel(p)} — {p.name}
+                {plainStormLabel(p)}: {p.name}
               </option>
             ))}
           </select>
@@ -755,7 +755,7 @@ export const DecisionBriefingView: React.FC<DecisionBriefingViewProps> = ({
                 <div className="flex justify-between gap-3"><dt className="text-storm-200">Briefing ID</dt><dd className="text-storm-100">{briefing.briefingId}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-storm-200">Scenario hash</dt><dd className="text-cyan-300 break-all text-right">{briefing.scenarioHash}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-storm-200">Active hash</dt><dd className="text-cyan-300 break-all text-right">{activeScenarioHash || '—'}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-storm-200">Export binding</dt><dd className={isExportSafe ? 'text-emerald-300' : 'text-amber-300'}>{isExportSafe ? 'Verified — export safe' : 'Pending verification'}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-storm-200">Export binding</dt><dd className={isExportSafe ? 'text-emerald-300' : 'text-amber-300'}>{isExportSafe ? 'Verified · export safe' : 'Pending verification'}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-storm-200">Posture</dt><dd className="text-storm-100">{briefing.incidentPosture}</dd></div>
               </dl>
             </Accordion>
