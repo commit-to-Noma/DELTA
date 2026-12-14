@@ -23,9 +23,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Hero Slogan & Title */}
           <div className="lg:col-span-7">
-            <h1 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-display font-bold tracking-tight text-storm-50 leading-[1.28] mb-3">
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-display font-bold tracking-tight text-storm-50 leading-tight sm:leading-tight lg:leading-[1.22] xl:leading-[1.22] mb-4">
               <span className="block">Urban Flood Physics &amp;</span>
-              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
                 Governed Jira Dispatch.
               </span>
             </h1>
