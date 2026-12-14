@@ -184,6 +184,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [approvedRecord, setApprovedRecord] = useState<any | null>(null);
   const [rovoSnapshotSavedAt, setRovoSnapshotSavedAt] = useState<string | null>(null);
+  const [elapsedEvalSeconds, setElapsedEvalSeconds] = useState<number>(0);
   const [publishToConfluence, setPublishToConfluence] = useState<boolean>(false);
   const [confluenceNotice, setConfluenceNotice] = useState<string | null>(null);
   const [confluenceSpaceKey, setConfluenceSpaceKey] = useState<string>('');
@@ -220,6 +221,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       cancelled = true;
     };
   }, [dataset, activeProfile, activeDisruptionIds, customActions, evaluationResult]);
+
+  useEffect(() => {
+    if (!isComputingEvaluation) return;
+    setElapsedEvalSeconds(0);
+    const id = setInterval(() => {
+      setElapsedEvalSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isComputingEvaluation]);
 
   const hasPlanCustom = Boolean(customActions.length > 0 && step2CustomEval);
 
@@ -647,6 +657,25 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               <div className="text-[11px] text-storm-300 truncate mt-0.5">
                 {def.name.split(':')[1]?.trim() || def.targetInfrastructure}
               </div>
+              <div className="text-[10px] font-mono text-cyan-300/90 truncate mt-1">
+                {pid === 'plan-alpha'
+                  ? 'Pump: None · Barrier: Yes ([43, 29])'
+                  : pid === 'plan-beta'
+                  ? 'Pump: 2.0 m³/s at [17, 25] · Barrier: No'
+                  : pid === 'plan-gamma'
+                  ? 'Pump: None (culvert jetting) · Barrier: No'
+                  : (() => {
+                      const pumps = customActions.filter((a) => a.type === 'PUMP');
+                      const barriers = customActions.filter((a) => a.type === 'BARRIER');
+                      const pStr = pumps.length > 0
+                        ? pumps.map((p) => `${p.strength.toFixed(1)} m³/s at [${p.row}, ${p.col}]`).join(', ')
+                        : 'None';
+                      const bStr = barriers.length > 0
+                        ? `Yes (${barriers.map((b) => `[${b.row}, ${b.col}]`).join(', ')})`
+                        : 'No';
+                      return `Pump: ${pStr} · Barrier: ${bStr}`;
+                    })()}
+              </div>
               {diff ? (
                 <div className="space-y-1 mt-1.5">
                   <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
@@ -762,7 +791,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               <div className="w-full max-w-lg space-y-3 px-5" role="status" aria-live="polite">
                 <div className="flex items-center justify-between gap-3 text-xs text-storm-100">
                   <span className="font-medium">
-                    Scenario {evaluationProgress?.scenarioIndex ?? 1}/4 · {evaluationProgress?.scenarioLabel ?? 'Baseline'} · {Math.round(evaluationProgress?.overallPercent ?? 0)}%
+                    Scenario {evaluationProgress?.scenarioIndex ?? 1}/4 · {evaluationProgress?.scenarioLabel ?? 'Baseline'} · {Math.round(evaluationProgress?.overallPercent ?? 0)}% · {elapsedEvalSeconds}s elapsed
                   </span>
                   <button
                     type="button"
@@ -913,7 +942,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   <p className="leading-snug">
                     Produces <strong>+{(selectedDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm</strong> additional water across{' '}
                     <strong>{formatAdverseArea(selectedDiff.spatialDeflection.adverseCellCount, dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx))}</strong> (deflected volume{' '}
-                    {selectedDiff.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³).
+                    {selectedDiff.spatialDeflection.deflectedVolumeM3.toLocaleString()} m³) — sampled from the 50 m solve (upsampled to 64×64).
                   </p>
                 </div>
               )}
@@ -980,13 +1009,10 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
                   let leadExplanation = '';
                   if (customOutperformsZeroHarm && customPlanDiff && customPlanDef) {
-                    const ratio = recommendedDiff.avoidedSurfaceVolumeM3 > 0
-                      ? Math.max(1, Math.round(customPlanDiff.avoidedSurfaceVolumeM3 / recommendedDiff.avoidedSurfaceVolumeM3))
-                      : null;
                     const hospClause = customPlanDiff.improvedHospitalCount > 0
                       ? ` and improves ${customPlanDiff.improvedHospitalCount} hospital access screening${customPlanDiff.improvedHospitalCount === 1 ? '' : 's'}`
                       : '';
-                    leadExplanation = `${recommendedPlan.name} ranks #1 under DELTA's zero-harm rule (0 downstream rise, ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided). ${customPlanDef.name} removes ${ratio ? `${ratio}× more water (${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³)` : `${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³`} and protects ${customPlanDiff.protectedRoadCount} road${customPlanDiff.protectedRoadCount === 1 ? '' : 's'}${hospClause}, but requires Commander Override because its barrier deflects +${(customPlanDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm onto ${formatAdverseArea(customPlanDiff.spatialDeflection.adverseCellCount, cellAreaM2)}.`;
+                    leadExplanation = `${recommendedPlan.name} (2.0 m³/s pump at [17, 25]) ranks #1 under DELTA's zero-harm rule (0 downstream rise, ${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided). ${customPlanDef.name} (4.0 m³/s pump at [38, 14] + barrier) avoids ${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ and protects ${customPlanDiff.protectedRoadCount} road${customPlanDiff.protectedRoadCount === 1 ? '' : 's'}${hospClause}, but requires Commander Override because its barrier deflects +${(customPlanDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm onto ${formatAdverseArea(customPlanDiff.spatialDeflection.adverseCellCount, cellAreaM2)}.`;
                   } else if (recommendedDiff.classification === 'INCONCLUSIVE_NO_EFFECTIVE_PLAN' || recommendedDiff.classification === 'NEGLIGIBLE_IMPACT') {
                     leadExplanation = `${recommendedPlan.name} ranked #1 only relatively (${recommendedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${(recommendedDiff.peakDepthReductionM * 100).toFixed(1)} cm peak-depth reduction, ${recommendedDiff.protectedRoadCount} road corridors improved in the 30 cm depth screen), with limited catchment-wide effect. These results do not verify field access.`;
                   } else if (recommendedDiff.improvedHospitalCount > 0 || recommendedDiff.protectedRoadCount > 0) {
@@ -1179,7 +1205,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               Hospital &amp; Road Access Impact ({planShortLabel} vs Current Situation)
             </span>
             <span className="text-[10px] font-mono text-storm-300">
-              Screening thresholds: ≥15 cm Caution · ≥30 cm Impassable (verify field access)
+              Screening thresholds: ≥15 cm Caution · ≥30 cm Impassable (verify field access) · sampled from the 50 m solve (upsampled to 64×64)
             </span>
           </div>
 

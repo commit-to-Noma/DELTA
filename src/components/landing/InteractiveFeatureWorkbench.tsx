@@ -146,12 +146,12 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                     High-Resolution Elevation &amp; Custom Catchment Import
                   </h3>
                   <p className="text-sm text-storm-300 leading-relaxed font-sans">
-                    DELTA loads the Boston Longwood <strong className="text-storm-100">USGS 3DEP</strong> elevation and <strong className="text-storm-100">OpenStreetMap</strong> road, building, and hospital grid (<code className="text-xs text-hydro-400">64×64</code> in <code className="text-xs text-hydro-400">EPSG:26986</code>), switches to a sample screening grid, or imports custom municipal catchment JSON/GeoJSON grids.
+                    DELTA loads the Boston Longwood <strong className="text-storm-100">USGS 3DEP</strong> elevation and <strong className="text-storm-100">OpenStreetMap</strong> road, building, and hospital grid (<code className="text-xs text-hydro-400">64×64</code> dataset at 25 m in <code className="text-xs text-hydro-400">EPSG:26986</code>; Compare Plans uses a coarsened 50 m solve for speed; Live Playback uses 25 m), or imports custom municipal catchment JSON/GeoJSON grids.
                   </p>
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
                       <div className="font-mono text-[10px] text-storm-300">RESOLUTION</div>
-                      <div className="font-mono text-sm text-storm-100 font-bold">25.0 m × 25.0 m Grid (64×64)</div>
+                      <div className="font-mono text-sm text-storm-100 font-bold">25 m Dataset (64×64) · 50 m Compare</div>
                     </div>
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
                       <div className="font-mono text-[10px] text-storm-300">CATCHMENT SUPPORT</div>

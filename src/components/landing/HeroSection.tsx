@@ -125,7 +125,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
             <span>REFERENCE CRS: EPSG:26986 (Boston Longwood)</span>
           </span>
-          <span>SOLVER GRID: 25.0 m × 25.0 m (64×64)</span>
+          <span>64×64 dataset at 25 m; Compare Plans uses a coarsened 50 m solve for speed; Live Playback uses 25 m</span>
         </div>
       </div>
     </section>

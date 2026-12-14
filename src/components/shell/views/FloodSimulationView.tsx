@@ -1142,9 +1142,7 @@ export const FloodSimulationView: React.FC = () => {
                   %
                 </div>
                 <p>
-                  {stageMode === 'live-playback' || nx < 64
-                    ? `Live Playback runs on the native ${dataset.metadata.grid.dx.toFixed(1)} m × ${dataset.metadata.grid.dy.toFixed(1)} m grid (${nx}×${ny}, EPSG:26986).`
-                    : `Peak Surface / Disruption Screening solves on a coarsened ${(dataset.metadata.grid.dx * 2).toFixed(1)} m × ${(dataset.metadata.grid.dy * 2).toFixed(1)} m grid (${nx / 2}×${ny / 2}, upsampled to ${nx}×${ny} display, EPSG:26986).`}
+                  64×64 dataset at 25 m; Compare Plans &amp; Peak Surface use a coarsened 50 m solve (32×32, upsampled to 64×64) for speed; Live Playback uses native 25 m ({dataset.metadata.grid.dx.toFixed(1)} m × {dataset.metadata.grid.dy.toFixed(1)} m, EPSG:26986).
                 </p>
                 <p>
                   CULVERT-01-BROOKLINE is represented as an unrouted road-deck point sink on cell [17, 26] (12.5 m³/s heuristic); results are screening outputs, not field-verified conveyance curves.
