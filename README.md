@@ -7,12 +7,12 @@
 **Deterministic 2D flood hydraulics inside Atlassian Forge—test which pump, barrier, or culvert clearance saves hospital access, prove the math, and enforce human-signed approval gates before any field crew is dispatched.**
 
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Specialized_Industries-0052CC?style=for-the-badge&logo=atlassian)](https://developer.atlassian.com/)
-[![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Zero_External_Egress-36B37E?style=for-the-badge&logo=atlassian)](PRIVACY.md)
+[![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Zero_External_Egress-36B37E?style=for-the-badge&logo=atlassian)](docs/PRIVACY.md)
 [![Rovo & MCP](https://img.shields.io/badge/Rovo_Agent_%2B_rovo%3Amcp-8_GET_Tools-FF5630?style=for-the-badge)](mcp/SKILL.md)
 [![Tests](https://img.shields.io/badge/Vitest-373_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
 [![Tech Stack](https://img.shields.io/badge/Stack-Forge_·_React_·_TypeScript_·_2D_PDE-0F172A?style=for-the-badge)](manifest.yml)
 
-[Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](PRIVACY.md)
+[Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](docs/PRIVACY.md)
 
 </div>
 
@@ -260,7 +260,7 @@ Every file is grouped by responsibility so contributors can navigate the physics
 
 ```text
 DELTA/
-├── .github/                  # Pull request template and GitHub collaboration config
+├── .github/                  # PR template & CONTRIBUTING.md guide
 ├── src/
 │   ├── components/
 │   │   ├── common/           # Shared branding, badges, and UI primitives
@@ -291,14 +291,13 @@ DELTA/
 │   ├── architecture/         # Solver math spec, product plan & data provenance
 │   ├── assets/               # README banner, demo GIF & verified screenshots
 │   ├── audits/               # Hydraulic, platform & remediation audit records
-│   └── competition/          # Codegeist 2026 video script & evidence index
+│   ├── competition/          # Codegeist 2026 video script & evidence index
+│   └── PRIVACY.md            # Zero-egress privacy & data handling statement
 ├── manifest.yml              # Atlassian Forge app manifest (Runs on Atlassian)
-├── CONTRIBUTING.md           # Setup, invariants & pre-PR verification checklist
-├── PRIVACY.md                # Zero-egress privacy & data handling statement
 └── LICENSE                   # MIT License
 ```
 
-Want to contribute? Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and open a PR using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
+Want to contribute? Read [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) and open a PR using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
 
 ---
 

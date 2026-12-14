@@ -25,7 +25,7 @@ forge deploy -e development
 
 ## 2. Repository Layout
 
-See the annotated tree in [`README.md#repository-structure`](README.md#repository-structure) for where each subsystem lives:
+See the annotated tree in [`README.md#repository-structure`](../README.md#repository-structure) for where each subsystem lives:
 
 - `src/simulation/` — 2D diffusive-wave solver, intervention evaluation, disruption modeling, and work-order planning
 - `src/resolvers/` — Forge backend resolvers, Jira dispatcher, workflow validator, Rovo actions, and Confluence export
@@ -57,4 +57,4 @@ npm run verify:mcp
 forge lint --non-interactive
 ```
 
-When you are ready, open a Pull Request using the template in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
+When you are ready, open a Pull Request using the template in [`PULL_REQUEST_TEMPLATE.md`](PULL_REQUEST_TEMPLATE.md).
