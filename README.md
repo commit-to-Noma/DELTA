@@ -9,7 +9,7 @@
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Specialized_Industries-0052CC?style=for-the-badge&logo=atlassian)](https://developer.atlassian.com/)
 [![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Zero_External_Egress-36B37E?style=for-the-badge&logo=atlassian)](PRIVACY.md)
 [![Rovo & MCP](https://img.shields.io/badge/Rovo_Agent_%2B_rovo%3Amcp-8_GET_Tools-FF5630?style=for-the-badge)](mcp/SKILL.md)
-[![Tests](https://img.shields.io/badge/Vitest-372_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
+[![Tests](https://img.shields.io/badge/Vitest-373_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
 [![Tech Stack](https://img.shields.io/badge/Stack-Forge_·_React_·_TypeScript_·_2D_PDE-0F172A?style=for-the-badge)](manifest.yml)
 
 [Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](PRIVACY.md)
@@ -34,6 +34,7 @@
 - [Scientific Limitations](#scientific-limitations)
 - [What DELTA Does Not Do](#what-delta-does-not-do)
 - [Local Development](#local-development)
+- [Repository Structure & Contributing](#repository-structure--contributing)
 - [Deep-Dive Reference](#deep-dive-reference)
 - [License & Original Work](#license--original-work)
 
@@ -183,7 +184,7 @@ flowchart TB
 
 | Judging Area | Direct Link for Judges |
 | :--- | :--- |
-| **Technological Implementation** | [2D Hydraulic Solver](src/simulation/hydraulicSolver.ts) · [Forge Resolvers](src/resolvers/index.js) · [Workflow Validator](src/resolvers/workflowValidator.js) · [Test Suite (372 Tests)](tests/) |
+| **Technological Implementation** | [2D Hydraulic Solver](src/simulation/hydraulicSolver.ts) · [Forge Resolvers](src/resolvers/index.js) · [Workflow Validator](src/resolvers/workflowValidator.js) · [Test Suite (373 Tests)](tests/) |
 | **Design & UX** | [Command Center Screenshot](docs/assets/delta-command-center.png) · [Comparison Maps](docs/assets/intervention-comparison.png) · [App Shell](src/components/shell/AppShell.tsx) |
 | **Potential Impact** | [Hospital & Road Impact Engine](src/simulation/interventionEngine.ts) · [FEMA NIMS/ICS Crew Roster](src/resolvers/crewRoster.js) |
 | **Innovation** | [Rovo Advisor Skill](skills/delta-hydraulic-advisor/SKILL.md) · [`rovo:mcp` Spec](mcp/SKILL.md) · [Custom Catchment Sandbox](src/simulation/customSandbox.ts) |
@@ -193,7 +194,7 @@ flowchart TB
 
 | Codegeist Criterion (20% Each) | How DELTA Delivers | Verifiable Proof |
 | :--- | :--- | :--- |
-| **Technological Implementation** | 2D CFL/diffusion-limited diffusive-wave solver (`Float64Array`, `0.00%` water-balance error), project-scoped Forge KVS with SHA-256 scenario integrity, and `0` external egress (`Runs on Atlassian`). | `npm run lint`, `npx vitest run` (`372` tests / `36` suites), `forge lint` |
+| **Technological Implementation** | 2D CFL/diffusion-limited diffusive-wave solver (`Float64Array`, `0.00%` water-balance error), project-scoped Forge KVS with SHA-256 scenario integrity, and `0` external egress (`Runs on Atlassian`). | `npm run lint`, `npx vitest run` (`373` tests / `36` suites), `forge lint` |
 | **Design & UX** | **1. Simulate → 2. Decide → 3. Dispatch** Command Center with side-by-side / swipe / signed $\Delta h$ comparison maps, fixed right-side `LIVE MAP INSPECTOR`, and minimalist Jira Launchpad. | [`src/App.tsx`](src/App.tsx), [`src/components/shell/AppShell.tsx`](src/components/shell/AppShell.tsx) |
 | **Potential Impact** | Protects hospital ambulance corridors ($\ge 30\text{ cm}$ threshold) and municipal budgets using **Boston Deployable Flood Barrier** zero-harm ranking + **FEMA NIMS/ICS** 6–7 person Task Force subtasks. | [`src/simulation/interventionEngine.ts`](src/simulation/interventionEngine.ts), [`src/resolvers/crewRoster.js`](src/resolvers/crewRoster.js) |
 | **Innovation** | Physics-grounded AI governance: Rovo & `rovo:mcp` explain trade-offs and run 10-min `simulate-what-if` bursts with zero invented numbers, while human-only `jira:workflowValidator` enforces sign-off. | [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/workflowValidator.js`](src/resolvers/workflowValidator.js) |
@@ -206,8 +207,8 @@ flowchart TB
 | Check | Result | Command / Location |
 | :--- | :--- | :--- |
 | **TypeScript & Resolver Lint** | `0` errors across Custom UI + Forge resolvers | `npm run lint` |
-| **Automated Test Suite** | **`372 / 372` tests passing across `36` test files** | `npx vitest run --maxWorkers=1 --configLoader native` |
-| **Step 1 ↔ Step 2 Physics Parity** | 32-combo storm × blockage sweep (`0` mismatches) + `0.00%` water-balance error | [`tests/step2Parity.test.ts`](tests/step2Parity.test.ts) |
+| **Automated Test Suite** | **`373 / 373` tests passing across `36` test files** | `npx vitest run --maxWorkers=1 --configLoader native` |
+| **Step 1 ↔ Step 2 Physics Parity** | 32-combo storm × blockage sweep (`0` mismatches) + `0.00%` water-balance error | [`tests/simulation/step2Parity.test.ts`](tests/simulation/step2Parity.test.ts) |
 | **Rovo & `rovo:mcp` Schema Parity** | All `8` `GET` tools verified against `manifest.yml`, `mcp/tools.json`, and `SKILL.md` | `npm run verify:mcp` |
 | **Forge Platform Compliance** | `Runs on Atlassian` eligible, `0` external egress, `0` `forge lint` errors | `npm run build && forge lint` |
 | **Live Jira Workflow Gate** | `PLAT-33525` (`To Do → Done`) **BLOCKED**; `PLAT-33522` (`To Do → Done`) **PASSED** | `one-atlas-xttm.atlassian.net` (`PLAT`) |
@@ -218,7 +219,7 @@ flowchart TB
 
 | Dataset | Role in DELTA | Reference & Scope |
 | :--- | :--- | :--- |
-| **USGS 3DEP LiDAR** | Digital elevation matrix (`64 × 64` grid, `~25.2 m × 34.0 m` cells in `EPSG:26986`) for Boston Longwood / Muddy River. | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program) · [`public/USGS_SATELLITE_PROVENANCE.md`](public/USGS_SATELLITE_PROVENANCE.md) |
+| **USGS 3DEP LiDAR** | Digital elevation matrix (`64 × 64` grid, `25.0 m × 25.0 m` cells, `2.56 km²` in `EPSG:26986`) for Boston Longwood / Muddy River. | [USGS 3D Elevation Program](https://www.usgs.gov/3d-elevation-program) · [`docs/architecture/USGS_SATELLITE_PROVENANCE.md`](docs/architecture/USGS_SATELLITE_PROVENANCE.md) |
 | **OpenStreetMap (OSM)** | Arterial road segments, building footprints, and 5 hospital campuses (`BCH`, `BWH`, `DFCI`, `BIDMC-W`, `BIDMC-E`). | [OpenStreetMap](https://www.openstreetmap.org/) · [`src/data/bostonLongwoodCatchment.json`](src/data/bostonLongwoodCatchment.json) |
 | **NOAA Atlas 14** | Standardized `104.2 mm` 50-year 6-hour rainfall benchmark (Boston Logan Station `19-0770`) plus synthetic stress profiles. | [NOAA Atlas 14 PFDS](https://hdsc.nws.noaa.gov/pfds/) *(benchmark planning input — not live weather)* |
 
@@ -253,12 +254,60 @@ forge lint && forge deploy -e development
 
 ---
 
+## Repository Structure & Contributing
+
+Every file is grouped by responsibility so contributors can navigate the physics engine, Forge backend, UI surfaces, Rovo/MCP specs, and tests without hunting through mixed directories:
+
+```text
+DELTA/
+├── .github/                  # Pull request template and GitHub collaboration config
+├── src/
+│   ├── components/
+│   │   ├── common/           # Shared branding, badges, and UI primitives
+│   │   ├── jira/             # Jira Issue Panel & Workflow Validator config UI
+│   │   ├── landing/          # Product landing page, hero, workbench & footer
+│   │   ├── shell/            # 3-step Command Center shell & stage views
+│   │   ├── simulation/       # Simulation controls & playback HUD
+│   │   └── terrain/          # Interactive 2D flood map & split-comparison canvas
+│   ├── context/              # React state & active catchment/scenario context
+│   ├── data/                 # Packaged USGS 3DEP / OSM Longwood JSON & loaders
+│   ├── resolvers/            # Forge resolvers, Jira dispatcher, Rovo & Confluence
+│   ├── services/             # Forge bridge wrapper & environment helpers
+│   ├── shared/               # Shared types and constants across UI & resolvers
+│   ├── simulation/           # 2D diffusive-wave PDE solver, plans & disruptions
+│   └── styles/               # Design tokens & custom CSS helpers
+├── tests/                    # 36 Vitest suites (373 tests) grouped by domain
+│   ├── helpers/              # Shared Forge/Jira mock harnesses
+│   ├── integration/          # End-to-end governance & workspace integration tests
+│   ├── resolvers/            # Dispatcher, validator, KVS & crew roster tests
+│   ├── rovo/                 # Rovo read-only safety & project-scope tests
+│   ├── simulation/           # Solver conservation, Step 2 parity & stress tests
+│   └── ui/                   # Map, UX, catchment switching & briefing tests
+├── mcp/                      # Atlassian MCP (`rovo:mcp`) tool schemas & guide
+├── skills/                   # Rovo agent (`DELTA Hydraulic Advisor`) SKILL.md
+├── public/                   # Static bundled assets (zero external egress)
+├── scripts/                  # MCP parity verifier, solver profiler & demo driver
+├── docs/
+│   ├── architecture/         # Solver math spec, product plan & data provenance
+│   ├── assets/               # README banner, demo GIF & verified screenshots
+│   ├── audits/               # Hydraulic, platform & remediation audit records
+│   └── competition/          # Codegeist 2026 video script & evidence index
+├── manifest.yml              # Atlassian Forge app manifest (Runs on Atlassian)
+├── CONTRIBUTING.md           # Setup, invariants & pre-PR verification checklist
+├── PRIVACY.md                # Zero-egress privacy & data handling statement
+└── LICENSE                   # MIT License
+```
+
+Want to contribute? Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and open a PR using [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
+
+---
+
 ## Deep-Dive Reference
 
 <details>
 <summary><strong>1. Workflow Breakdown: 1. Simulate → 2. Decide → 3. Dispatch</strong></summary>
 
-* **1. Simulate ([`FloodSimulationView.tsx`](src/components/shell/views/FloodSimulationView.tsx)):** Select the **NOAA Atlas 14 50-Year 6-Hour Regional Benchmark** (`104.2 mm`) or synthetic stress profiles, toggle drain blockages, run the `64 × 64` (`~25.2 m × 34.0 m`, `EPSG:26986`) 2D solver, inspect cells in `LIVE MAP INSPECTOR`, run **Auto-Suggest Optimal Placement** or the **Click-Anywhere Sandbox** (or import custom JSON/GeoJSON catchments up to `2 MB`), and **Save Snapshot** to Forge KVS.
+* **1. Simulate ([`FloodSimulationView.tsx`](src/components/shell/views/FloodSimulationView.tsx)):** Select the **NOAA Atlas 14 50-Year 6-Hour Regional Benchmark** (`104.2 mm`) or synthetic stress profiles, toggle drain blockages, run the `64 × 64` (`25.0 m × 25.0 m`, `2.56 km²`, `EPSG:26986`) 2D solver, inspect cells in `LIVE MAP INSPECTOR`, run **Auto-Suggest Optimal Placement** or the **Click-Anywhere Sandbox** (or import custom JSON/GeoJSON catchments up to `2 MB`), and **Save Snapshot** to Forge KVS.
 * **2. Decide ([`InterventionsView.tsx`](src/components/shell/views/InterventionsView.tsx)):** Compares **Plan Alpha** (Francis St Flood Barriers), **Plan Beta** (Muddy River Mobile Pump), **Plan Gamma** (Brookline Culvert Hydro-Jetting), and **Plan Custom** over a 30-minute (`1,800 s`) peak-storm window using Side-by-Side, Comparison Curtain, Swipe Slider, and Signed $\Delta h$ Overlay maps. Enforces the **Boston Downstream-Diversion Rule** (zero-harm plans ranked first; non-#1 selection triggers a **Commander Override** rationale requirement).
 * **3. Dispatch ([`OperationalTicketsView.tsx`](src/components/shell/views/OperationalTicketsView.tsx)):** Minimalist Jira Launchpad dispatching **FEMA NIMS/ICS** Task Forces (6–7 person units under 1 native Jira Component Lead + least-busy JQL workload-ranked `@mention` crewmates with auto-added Jira Watchers) with ADF tables, interactive ADF `taskList` subtask checklists, `Start/Due Date: Today`, `Original Estimate` (`4h`–`6h`), `Linked work items`, plan-specific Components, and Confluence `remotelink`.
 
