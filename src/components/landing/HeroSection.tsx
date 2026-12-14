@@ -8,10 +8,10 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
   return (
-    <section className="relative min-h-[88vh] flex flex-col justify-center border-b border-onyx-800/80 bg-onyx-950 overflow-hidden">
+    <section className="relative flex flex-col justify-center border-b border-onyx-800/80 bg-onyx-950 overflow-hidden">
       {/* Background Interactive Topographic Visualizer */}
       <div className="absolute inset-0 z-0 opacity-80">
-        <TerrainContourCanvas className="w-full h-full" showCoordinates={true} />
+        <TerrainContourCanvas className="w-full h-full" showCoordinates={false} />
       </div>
 
       {/* Subtle Dark Vignette Gradients */}
@@ -19,19 +19,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
       <div className="absolute inset-0 pointer-events-none bg-gradient-to-r from-onyx-950/90 via-onyx-950/40 to-transparent" />
 
       {/* Main Content Container */}
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           {/* Hero Slogan & Title */}
           <div className="lg:col-span-7">
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-display font-bold tracking-tight text-storm-50 leading-[1.08] mb-4">
+            <h1 className="text-3xl sm:text-4xl lg:text-[42px] xl:text-[48px] font-display font-bold tracking-tight text-storm-50 leading-[1.12] mb-3">
               Urban Flood Physics &amp; <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
                 Governed Jira Dispatch.
               </span>
             </h1>
 
-            <div className="flex flex-wrap items-center gap-3 mb-6">
-              <span className="font-mono text-lg sm:text-xl font-medium text-safety-orange tracking-widest uppercase">
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <span className="font-mono text-base sm:text-lg font-medium text-safety-orange tracking-widest uppercase">
                 Simulate. Decide. Dispatch.
               </span>
               <div className="h-4 w-[1px] bg-onyx-700 hidden sm:block" />
@@ -40,7 +40,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
               </span>
             </div>
 
-            <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
+            <p className="text-sm sm:text-base text-storm-300 leading-relaxed font-sans max-w-2xl mb-6">
               Urban flash floods threaten entire districts, overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
             </p>
 
@@ -81,7 +81,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
         </div>
 
         {/* Live Operational Spec HUD Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-16 max-w-4xl">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-8">
           <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '60ms' }}>
             <div className="flex items-center justify-between text-storm-300 mb-1">
               <span className="font-mono text-[10px] uppercase">FORGE TENANT RUNTIME</span>
@@ -117,6 +117,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             <div className="font-display font-semibold text-lg text-storm-100">ICS Task Force Dispatch</div>
             <div className="font-mono text-[10px] text-storm-300 mt-0.5">Jira Components • ICS Task Forces • Playbooks</div>
           </div>
+        </div>
+
+        {/* Clean Non-Overlapping Technical Metadata Strip */}
+        <div className="mt-4 pt-3 border-t border-onyx-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-storm-400">
+          <span className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-safety-orange" />
+            <span>REFERENCE CRS: EPSG:26986 (Boston Longwood)</span>
+          </span>
+          <span>SOLVER GRID: 25.0 m × 25.0 m (64×64)</span>
         </div>
       </div>
     </section>

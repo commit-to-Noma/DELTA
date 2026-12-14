@@ -270,30 +270,32 @@ export const TerrainContourCanvas: React.FC<TerrainContourCanvasProps> = ({
       />
 
       {/* Floating Tactical Canvas HUD Controls */}
-      <div className="absolute top-4 right-4 flex items-center gap-2 bg-onyx-900/90 backdrop-blur-md px-3 py-1.5 rounded border border-onyx-800 text-[11px] font-mono select-none z-10 shadow-tactical">
-        <button
-          onClick={() => setFlowActive(!flowActive)}
-          className={`flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
-            flowActive
-              ? 'bg-hydro-500/20 text-blue-300 border border-hydro-500/40'
-              : 'text-storm-200 hover:text-storm-50'
-          }`}
-          title="Toggle Hydrological Surface Flow Vectors"
-        >
-          <span className={`w-1.5 h-1.5 rounded-full ${flowActive ? 'bg-hydro-500 animate-pulse' : 'bg-storm-500'}`} />
-          <span>FLOW VECTORS: {flowActive ? 'ACTIVE' : 'OFF'}</span>
-        </button>
+      {showCoordinates && (
+        <div className="absolute top-4 right-4 flex items-center gap-2 bg-onyx-900/90 backdrop-blur-md px-3 py-1.5 rounded border border-onyx-800 text-[11px] font-mono select-none z-10 shadow-tactical">
+          <button
+            onClick={() => setFlowActive(!flowActive)}
+            className={`flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
+              flowActive
+                ? 'bg-hydro-500/20 text-blue-300 border border-hydro-500/40'
+                : 'text-storm-200 hover:text-storm-50'
+            }`}
+            title="Toggle Hydrological Surface Flow Vectors"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${flowActive ? 'bg-hydro-500 animate-pulse' : 'bg-storm-500'}`} />
+            <span>FLOW VECTORS: {flowActive ? 'ACTIVE' : 'OFF'}</span>
+          </button>
 
-        <div className="w-[1px] h-3.5 bg-onyx-700" />
+          <div className="w-[1px] h-3.5 bg-onyx-700" />
 
-        <button
-          onClick={() => setContourDensity(contourDensity === 'standard' ? 'high' : 'standard')}
-          className="px-2 py-1 rounded text-storm-200 hover:text-storm-50 hover:bg-onyx-800 transition-colors"
-          title="Toggle Topographic Contour Interval"
-        >
-          CONTOURS: {contourDensity.toUpperCase()}
-        </button>
-      </div>
+          <button
+            onClick={() => setContourDensity(contourDensity === 'standard' ? 'high' : 'standard')}
+            className="px-2 py-1 rounded text-storm-200 hover:text-storm-50 hover:bg-onyx-800 transition-colors"
+            title="Toggle Topographic Contour Interval"
+          >
+            CONTOURS: {contourDensity.toUpperCase()}
+          </button>
+        </div>
+      )}
 
       {/* Technical Coordinate & Hydrological Readout Strip */}
       {showCoordinates && (
