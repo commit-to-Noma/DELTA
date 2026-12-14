@@ -318,7 +318,7 @@ export const AUTHORITATIVE_INTERVENTIONS: Record<'plan-alpha' | 'plan-beta' | 'p
     id: 'plan-gamma',
     name: 'Plan Gamma: Emergency High-Pressure Culvert Jetting (Clear Choke Point)',
     type: 'CULVERT_JETTING',
-    resourceCost: '2 Municipal Vactor Jetting Trucks • 1 Dive Team',
+    resourceCost: '2 Municipal Vacuum Jetting Trucks • 1 Dive Team',
     targetInfrastructure: 'Brookline Ave Muddy River Culvert Inflow (CULVERT-01-BROOKLINE)',
     description: 'Applies high-pressure hydro-jetting to clear debris lodged in the Brookline culvert grating, restoring gravitational capacity to 12.5 m³/s.',
     physicalParameters: {

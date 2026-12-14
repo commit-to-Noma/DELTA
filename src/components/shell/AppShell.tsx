@@ -66,7 +66,7 @@ const CatchmentSwitcher: React.FC = () => {
       id: 'boston-longwood',
       shortName: 'Boston Longwood',
       name: 'Boston Longwood Medical Area',
-      description: 'USGS 3DEP LiDAR & OSM Reference - Boston OEM / BWSC District'
+      description: 'USGS 3DEP LiDAR & OSM Reference - Longwood Medical District'
     },
     {
       id: 'sample-grid',

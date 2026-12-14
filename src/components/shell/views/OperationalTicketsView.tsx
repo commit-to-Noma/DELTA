@@ -312,7 +312,7 @@ export const OperationalTicketsView: React.FC = () => {
             const showManualLink = !!showManualLinkIds[wo.workOrderId];
 
             const mobilePumpUnit = {
-              role: 'Mobile Dewatering Pump Task Force (BWSC EFS / Water Sector)',
+              role: 'Mobile Dewatering Pump Task Force (Water-Sector Crew)',
               crewSize: 6,
               keywords: ['mobile pump', 'pump', 'dewatering'],
               tools: [
@@ -324,22 +324,22 @@ export const OperationalTicketsView: React.FC = () => {
               ]
             };
             const floodBarrierUnit = {
-              role: 'Deployable Flood Barrier Task Force (Boston PWD + BPD Liaison)',
+              role: 'Deployable Flood Barrier Task Force (Public Works Crew + Traffic-Control Liaison)',
               crewSize: 7,
               keywords: ['flood barrier', 'barrier', 'sandbag'],
-              tools: ['Modular Aluminum Post-and-Plate Barriers & Water-Filled PVC Bladders', 'Flatbed Truck + Sandbag/Plastic-Sheeting Seal Kit (~10 bags/doorway)', 'BPD Road-Closure Signage & Hospital Access Clearance Kit']
+              tools: ['Modular Aluminum Post-and-Plate Barriers & Water-Filled PVC Bladders', 'Flatbed Truck + Sandbag/Plastic-Sheeting Seal Kit (~10 bags/doorway)', 'Traffic-Control Road-Closure Signage & Hospital Access Clearance Kit']
             };
             const culvertJettingUnit = {
-              role: 'Culvert & Storm-Drain Clearing Task Force (BWSC Operations)',
+              role: 'Culvert & Storm-Drain Clearing Task Force (Water-Sector Crew)',
               crewSize: 7,
               keywords: ['culvert', 'jetting', 'drainage', 'hydro'],
-              tools: ['BWSC Vactor Vacuum Truck', 'High-Pressure Hydro-Jetting / Flusher Truck', 'Backhoe, Dump Truck, Grate Hooks & Shovels']
+              tools: ['Municipal Vacuum Truck', 'High-Pressure Hydro-Jetting / Flusher Truck', 'Backhoe, Dump Truck, Grate Hooks & Shovels']
             };
             const corridorBpdUnit = {
-              role: 'Emergency Corridor & BPD Traffic Control Unit (Boston PWD / BPD)',
+              role: 'Emergency Corridor & Traffic-Control Unit (Public Works / Traffic-Control Crew)',
               crewSize: 6,
-              keywords: ['safety', 'traffic', 'ems', 'bpd', 'corridor', 'site safety'],
-              tools: ['BPD Road-Closure Barricades & Detour Signage', 'Traffic Hose Ramps & Cable Crossovers', 'Hospital Ambulance Corridor Clearance & Depth Gauge Kit']
+              keywords: ['safety', 'traffic', 'ems', 'corridor', 'site safety'],
+              tools: ['Traffic-Control Road-Closure Barricades & Detour Signage', 'Traffic Hose Ramps & Cable Crossovers', 'Hospital Ambulance Corridor Clearance & Depth Gauge Kit']
             };
 
             const roleSplit =

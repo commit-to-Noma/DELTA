@@ -41,13 +41,13 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const mockRoster = [
         {
           accountId: 'user1',
-          agency: 'BWSC',
+          agency: 'Water Sector',
           specialty: 'HYDRO_JETTING',
           onDuty: true
         },
         {
           accountId: 'user2',
-          agency: 'Boston PWD',
+          agency: 'Public Works Crew',
           specialty: 'FLOOD_BARRIER',
           onDuty: false
         }
@@ -86,7 +86,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const mockEntries = [
         {
           accountId: 'user1',
-          agency: 'BWSC',
+          agency: 'Water Sector',
           specialty: 'HYDRO_JETTING',
           onDuty: true
         }
@@ -107,7 +107,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const mockEntries = [
         {
           accountId: 'user1',
-          agency: 'BWSC',
+          agency: 'Water Sector',
           specialty: 'HYDRO_JETTING',
           onDuty: true
         }
@@ -125,7 +125,7 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const mockEntries = [
         {
           accountId: 'user1',
-          agency: 'BWSC',
+          agency: 'Water Sector',
           specialty: 'HYDRO_JETTING',
           onDuty: true
         }
@@ -144,31 +144,31 @@ describe('Sprint C - Crew Roster Functionality', () => {
     const mockRoster = [
       {
         accountId: 'user1',
-        agency: 'BWSC',
+        agency: 'Water Sector',
         specialty: 'HYDRO_JETTING',
         onDuty: true
       },
       {
         accountId: 'user2',
-        agency: 'BWSC',
+        agency: 'Water Sector',
         specialty: 'MOBILE_PUMP',
         onDuty: true
       },
       {
         accountId: 'user3',
-        agency: 'Boston PWD',
+        agency: 'Public Works Crew',
         specialty: 'FLOOD_BARRIER',
         onDuty: true
       },
       {
         accountId: 'user4',
-        agency: 'Boston EMS',
+        agency: 'EMS Liaison',
         specialty: 'EMS_LIAISON',
         onDuty: false
       },
       {
         accountId: 'user5',
-        agency: 'BWSC',
+        agency: 'Water Sector',
         specialty: 'HYDRO_JETTING',
         onDuty: true
       }
@@ -186,8 +186,8 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const result = recommendCrewForPlan('ALPHA_SAND_BAGS', mockRoster, mockUsersWithWorkload);
       
       expect(result.success).toBe(true);
-      expect(result.data?.leadAgency).toBe('Boston PWD / OEM');
-      expect(result.data?.crossAgencyRequest).toBe('BWSC Coordination');
+      expect(result.data?.leadAgency).toBe('Public Works / EOC');
+      expect(result.data?.crossAgencyRequest).toBe('Water Sector Coordination');
       expect(result.data?.recommendedCrew).toHaveLength(2);
       
       // Should recommend FLOOD_BARRIER specialist with lowest workload
@@ -203,8 +203,8 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const result = recommendCrewForPlan('BETA_MOBILE_PUMP', mockRoster, mockUsersWithWorkload);
       
       expect(result.success).toBe(true);
-      expect(result.data?.leadAgency).toBe('BWSC');
-      expect(result.data?.crossAgencyRequest).toBe('Boston PWD / OEM Coordination');
+      expect(result.data?.leadAgency).toBe('Water Sector');
+      expect(result.data?.crossAgencyRequest).toBe('Public Works / EOC Coordination');
       
       // Should recommend MOBILE_PUMP specialist with lowest workload
       const pumpSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'MOBILE_PUMP');
@@ -216,15 +216,15 @@ describe('Sprint C - Crew Roster Functionality', () => {
       const result = recommendCrewForPlan('GAMMA_CULVERT_JETTING', mockRoster, mockUsersWithWorkload);
       
       expect(result.success).toBe(true);
-      expect(result.data?.leadAgency).toBe('BWSC');
-      expect(result.data?.crossAgencyRequest).toBe('Boston PWD / OEM Coordination');
+      expect(result.data?.leadAgency).toBe('Water Sector');
+      expect(result.data?.crossAgencyRequest).toBe('Public Works / EOC Coordination');
       
       // Should recommend HYDRO_JETTING specialist with lowest workload
       const jettingSpecialist = result.data?.recommendedCrew?.find(c => c.specialty === 'HYDRO_JETTING');
       expect(jettingSpecialist?.user.accountId).toBe('user5'); // Eve has the lowest workload (1) among HYDRO_JETTING specialists
       expect(jettingSpecialist?.specialtyName).toBe('Culvert Jet-Truck Operators');
-      expect(jettingSpecialist?.roleBrief).toContain('Vactor');
-      expect(jettingSpecialist?.toolsToBring).toContain('High-pressure Vactor hydro-jetting truck');
+      expect(jettingSpecialist?.roleBrief).toContain('Vacuum Truck');
+      expect(jettingSpecialist?.toolsToBring).toContain('High-pressure Vacuum Truck hydro-jetting unit');
     });
 
     it('should generate shortage warnings when no on-duty specialists exist', () => {

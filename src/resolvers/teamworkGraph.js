@@ -211,7 +211,7 @@ export const AUTHORITATIVE_GRAPH_NODES = [
       capacityM3PerSec: 12.5,
       conveyanceStatus: 'BLOCKED_100%',
       criticalityLevel: 'CRITICAL_P1',
-      leadAgency: 'Boston Water and Sewer Commission (BWSC)'
+      leadAgency: 'Municipal Water-Sector Authority'
     }
   },
   {

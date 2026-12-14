@@ -13,11 +13,11 @@ export const CREW_SPECIALTIES = {
   HYDRO_JETTING: {
     id: 'HYDRO_JETTING',
     name: 'Culvert Jet-Truck Operators',
-    agency: 'BWSC',
+    agency: 'Water Sector',
     location: '980 Harrison Ave, Roxbury',
-    description: 'High-pressure Vactor hydro-jetting truck operators for clearing blocked drainage inlets',
+    description: 'High-pressure Vacuum Truck hydro-jetting operators for clearing blocked drainage inlets',
     equipmentChecklist: [
-      'High-pressure Vactor hydro-jetting truck',
+      'High-pressure Vacuum Truck hydro-jetting unit',
       'CCTV pipe camera system',
       'Catch-basin grapple attachment',
       'Confined-space gas monitor',
@@ -28,7 +28,7 @@ export const CREW_SPECIALTIES = {
   MOBILE_PUMP: {
     id: 'MOBILE_PUMP',
     name: 'Mobile Pump Operators',
-    agency: 'BWSC',
+    agency: 'Water Sector',
     location: '980 Harrison Ave, Roxbury',
     description: '2.0 m³/s trailer-mounted diesel suction pump operators for extracting ponding floodwater',
     equipmentChecklist: [
@@ -43,7 +43,7 @@ export const CREW_SPECIALTIES = {
   FLOOD_BARRIER: {
     id: 'FLOOD_BARRIER',
     name: 'Flood Barrier Crew',
-    agency: 'Boston PWD / OEM',
+    agency: 'Public Works / EOC',
     location: 'Municipal EOC Coordination',
     description: 'Rapid-deployable modular flood barrier installers protecting critical infrastructure access',
     equipmentChecklist: [
@@ -265,22 +265,22 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
     // Determine required specialties based on plan type
     switch (normalizedPlanId) {
       case 'plan-alpha': // Sandbags
-        recommendation.leadAgency = 'Boston PWD / OEM';
-        recommendation.crossAgencyRequest = 'BWSC Coordination';
+        recommendation.leadAgency = 'Public Works / EOC';
+        recommendation.crossAgencyRequest = 'Water Sector Coordination';
         recommendation.requiredSpecialties = ['FLOOD_BARRIER'];
         break;
       case 'plan-beta': // Mobile Pump
-        recommendation.leadAgency = 'BWSC';
-        recommendation.crossAgencyRequest = 'Boston PWD / OEM Coordination';
+        recommendation.leadAgency = 'Water Sector';
+        recommendation.crossAgencyRequest = 'Public Works / EOC Coordination';
         recommendation.requiredSpecialties = ['MOBILE_PUMP'];
         break;
       case 'plan-gamma': // Culvert Jetting
-        recommendation.leadAgency = 'BWSC';
-        recommendation.crossAgencyRequest = 'Boston PWD / OEM Coordination';
+        recommendation.leadAgency = 'Water Sector';
+        recommendation.crossAgencyRequest = 'Public Works / EOC Coordination';
         recommendation.requiredSpecialties = ['HYDRO_JETTING'];
         break;
       case 'plan-custom': // Combined Commander / Auto-Suggested Mix
-        recommendation.leadAgency = 'Boston PWD / BWSC Unified';
+        recommendation.leadAgency = 'Public Works / Water Sector Unified';
         recommendation.crossAgencyRequest = 'Multi-Agency Dewatering & Barrier';
         recommendation.requiredSpecialties = ['MOBILE_PUMP', 'FLOOD_BARRIER'];
         break;
@@ -326,7 +326,7 @@ export function recommendCrewForPlan(planId, roster, usersWithWorkload) {
     
     // Handle cross-agency coordination requests
     if (recommendation.crossAgencyRequest) {
-      // Extract agency name from crossAgencyRequest string (e.g. "BWSC Coordination" -> "BWSC")
+      // Extract agency name from crossAgencyRequest string (e.g. "Water Sector Coordination" -> "Water")
       const agencyMatch = recommendation.crossAgencyRequest.match(/^(\w+)/);
       if (agencyMatch) {
         const requestedAgency = agencyMatch[1];
@@ -602,8 +602,8 @@ export function getRoleSplitForPlan(planId) {
   const mobilePumpTaskForce = {
     specialty: 'MOBILE_PUMP',
     specialtyName: 'Mobile Pump Crew',
-    icsUnitName: 'Mobile Dewatering Pump Task Force (BWSC EFS / Water Sector)',
-    agency: 'BWSC EFS / Water Sector',
+    icsUnitName: 'Mobile Dewatering Pump Task Force (Water-Sector Crew)',
+    agency: 'Water-Sector Crew',
     crewSize: 6,
     personnelBreakdown: '1 Task Force Leader + 2 NIMS Water Sector Utility Specialists + 2 Heavy Pump Operators + 1 Fuel/Safety Tech',
     componentKeywords: ['mobile pump', 'pump', 'dewatering'],
@@ -619,44 +619,44 @@ export function getRoleSplitForPlan(planId) {
   const floodBarrierTaskForce = {
     specialty: 'FLOOD_BARRIER',
     specialtyName: 'Flood Barrier Crew',
-    icsUnitName: 'Deployable Flood Barrier Task Force (Boston PWD + BPD Traffic Liaison)',
-    agency: 'Boston PWD + BPD Liaison',
+    icsUnitName: 'Deployable Flood Barrier Task Force (Public Works Crew + Traffic-Control Liaison)',
+    agency: 'Public Works Crew + Traffic-Control Liaison',
     crewSize: 7,
-    personnelBreakdown: '1 Task Force Leader (PWD Supervisor) + 5 PWD Barrier Riggers/Laborers + 1 BPD Traffic/Corridor Liaison',
+    personnelBreakdown: '1 Task Force Leader (Public Works Supervisor) + 5 Barrier Riggers/Laborers + 1 Traffic-Control Liaison',
     componentKeywords: ['flood barrier', 'barrier', 'sandbag'],
-    roleBrief: 'Deploy modular aluminum barriers and water-filled bladders along hospital ingress and coordinate BPD road closures',
+    roleBrief: 'Deploy modular aluminum barriers and water-filled bladders along hospital ingress and coordinate road closures',
     tools: [
       'Modular Aluminum Post-and-Plate Barriers & Water-Filled PVC Bladders',
       'Flatbed Truck + Sandbag/Plastic-Sheeting Seal Kit (~10 bags/doorway)',
-      'BPD Road-Closure Signage & Hospital Access Clearance Kit'
+      'Traffic-Control Road-Closure Signage & Hospital Access Clearance Kit'
     ]
   };
   const culvertJettingTaskForce = {
     specialty: 'HYDRO_JETTING',
     specialtyName: 'Culvert Jetting Crew',
-    icsUnitName: 'Culvert & Storm-Drain Clearing Task Force (BWSC Operations)',
-    agency: 'BWSC Operations',
+    icsUnitName: 'Culvert & Storm-Drain Clearing Task Force (Water-Sector Crew)',
+    agency: 'Water-Sector Crew',
     crewSize: 7,
-    personnelBreakdown: '1 Task Force Leader (BWSC Field Supervisor) + 2-person Vactor Crew + 2-person Hydro-Jet Crew + 2 Backhoe/Dump Truck Operators',
+    personnelBreakdown: '1 Task Force Leader (Water-Sector Supervisor) + 2-person Vacuum Truck Crew + 2-person Hydro-Jet Crew + 2 Backhoe/Dump Truck Operators',
     componentKeywords: ['culvert', 'jetting', 'drainage', 'hydro'],
-    roleBrief: 'Clear choked culvert intake using BWSC Vactor vacuum truck, high-pressure hydro-jetting, and backhoe/dump support',
+    roleBrief: 'Clear choked culvert intake using Vacuum Truck, high-pressure hydro-jetting, and backhoe/dump support',
     tools: [
-      'BWSC Vactor Vacuum Truck',
+      'Municipal Vacuum Truck',
       'High-Pressure Hydro-Jetting / Flusher Truck',
       'Backhoe, Dump Truck, Grate Hooks & Shovels'
     ]
   };
   const corridorBpdTaskForce = {
     specialty: 'SITE_SAFETY',
-    specialtyName: 'Emergency Corridor & BPD Traffic Control',
-    icsUnitName: 'Emergency Corridor & BPD Traffic Control Unit (Boston PWD / BPD Operations)',
-    agency: 'Boston PWD / BPD Operations',
+    specialtyName: 'Emergency Corridor & Traffic-Control Crew',
+    icsUnitName: 'Emergency Corridor & Traffic-Control Unit (Public Works / Traffic-Control Crew)',
+    agency: 'Public Works / Traffic-Control Crew',
     crewSize: 6,
-    personnelBreakdown: '1 Task Force Leader + 3 PWD Traffic/Corridor Crew + 2 BPD Operations Traffic Officers',
-    componentKeywords: ['safety', 'traffic', 'ems', 'bpd', 'corridor', 'site safety'],
-    roleBrief: 'Coordinate BPD road closures, hose crossovers, and emergency vehicle hospital corridor access',
+    personnelBreakdown: '1 Task Force Leader + 3 Public Works Corridor Crew + 2 Traffic-Control Officers',
+    componentKeywords: ['safety', 'traffic', 'ems', 'corridor', 'site safety'],
+    roleBrief: 'Coordinate road closures, hose crossovers, and emergency vehicle hospital corridor access',
     tools: [
-      'BPD Road-Closure Barricades & Detour Signage',
+      'Traffic-Control Road-Closure Barricades & Detour Signage',
       'Traffic Hose Ramps & Cable Crossovers',
       'Hospital Ambulance Corridor Clearance & Depth Gauge Kit'
     ]
@@ -685,7 +685,7 @@ export function resolveNativeJiraRoutingForPlan(
 
   const roleSplit = getRoleSplitForPlan(planId);
   const equipmentChecklist = getPlanEquipmentChecklist(planId);
-  const leadAgency = isAlpha ? 'Boston PWD / OEM' : isCustom ? 'Boston PWD / BWSC Unified' : 'BWSC';
+  const leadAgency = isAlpha ? 'Public Works / EOC' : isCustom ? 'Public Works / Water Sector Unified' : 'Water Sector';
 
   const compList = Array.isArray(components) ? components : [];
   const baseSortedUsers = [...(Array.isArray(usersWithWorkload) ? usersWithWorkload : [])]

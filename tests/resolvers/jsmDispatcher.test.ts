@@ -867,14 +867,14 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
         accountId: 'acc-pump-1',
         displayName: 'Alex Pump',
         specialty: 'MOBILE_PUMP',
-        agency: 'BWSC',
+        agency: 'Water Sector',
         onDuty: true
       },
       {
         accountId: 'acc-oem-1',
         displayName: 'Sam Coordinator',
         specialty: 'FLOOD_BARRIER',
-        agency: 'Boston PWD / OEM',
+        agency: 'Public Works / EOC',
         onDuty: true
       }
     ]));
@@ -991,7 +991,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     await seedSimulationSnapshotsIn(storage, SAMPLE_APPROVED_DECISION_BETA.scenarioHash);
     await recordDecision(SAMPLE_APPROVED_DECISION_BETA, storage, COMMANDER_AUTH);
     await storage.set('crew:roster:EMERG', JSON.stringify([
-      { accountId: 'acc-pump-1', displayName: 'Alex Pump', specialty: 'MOBILE_PUMP', agency: 'BWSC', onDuty: true }
+      { accountId: 'acc-pump-1', displayName: 'Alex Pump', specialty: 'MOBILE_PUMP', agency: 'Water Sector', onDuty: true }
     ]));
 
     let issuePostCount = 0;

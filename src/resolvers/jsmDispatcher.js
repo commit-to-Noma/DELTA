@@ -129,12 +129,12 @@ function buildSubtaskChecklistItems(member, resolvedLocation) {
   if (specialty === 'HYDRO_JETTING') {
     return [
       `Verify confined-space gas monitoring & traffic safety perimeter at ${site}`,
-      `Clear culvert blockage with BWSC Vactor & hydro-jetting unit at ${resolvedLocation?.gridCellFormatted || 'culvert intake'}`,
+      `Clear culvert blockage with Vacuum Truck & hydro-jetting unit at ${resolvedLocation?.gridCellFormatted || 'culvert intake'}`,
       'Confirm restored culvert inflow & report clearance to Incident Commander'
     ];
   }
   return [
-    `Verify ingress corridor clear at ${site} & establish BPD/PWD traffic barricades`,
+    `Verify ingress corridor clear at ${site} & establish Traffic-Control & Public Works barricades`,
     'Deploy hose ramps, cable crossovers, & hospital ambulance corridor signage',
     'Confirm emergency vehicle passability & report status to Incident Commander'
   ];
