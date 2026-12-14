@@ -65,7 +65,7 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     const res = await handler(event, {});
     expect(res).toBeDefined();
     expect(res.status).toBe('NO_RUN');
-    expect(res.message).toContain('No simulation run recorded');
+    expect(res.message).toContain('No saved run. Open DELTA Engine -> Compare Plans first.');
   });
 
   it('TEST-RES-02: Handles Custom UI bridge invoke for evaluateInterventions (returns NO_RUN when Phase 3 unexecuted)', async () => {
@@ -81,7 +81,7 @@ describe('Forge Resolver & Rovo Action Handler Suite', () => {
     const res = await handler(event, {});
     expect(res).toBeDefined();
     expect(res.status).toBe('NO_RUN');
-    expect(res.message).toContain('No multi-scenario intervention evaluation recorded');
+    expect(res.message).toContain('No saved run. Open DELTA Engine -> Compare Plans first.');
   });
 
   it('TEST-RES-03: Handles project-authorized Rovo status action (truth gate: NO_RUN without hardcoded literals)', async () => {

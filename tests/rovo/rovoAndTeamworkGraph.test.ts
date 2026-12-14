@@ -104,7 +104,7 @@ describe('Phase 4: Atlassian Rovo Agent & Teamwork Graph Suite', () => {
     expect(res.success).toBe(true);
     expect(res.status).toBe('NO_RUN');
     expect(res.data).toBeUndefined();
-    expect(res.message).toContain('No multi-scenario intervention evaluation recorded');
+    expect(res.message).toContain('No saved run. Open DELTA Engine -> Compare Plans first.');
   });
 
   it('TEST-ROVO-02: saveInterventionsEvaluation enforces session authentication', async () => {

@@ -80,7 +80,7 @@
 > [!TIP]
 > **Judge Demo Mode (30 Seconds, Zero Local Setup):** No API keys, external databases, or local clone required. Boston Longwood (`USGS 3DEP` + `OpenStreetMap` + `NOAA Atlas 14`) is preloaded in Forge.
 
-1. **Open DELTA Engine:** In Jira project **`PLAT`** on [`one-atlas-xttm.atlassian.net`](https://one-atlas-xttm.atlassian.net), open **DELTA Engine** (under **More** in project navigation if collapsed) → click **Open Command Center →**.
+1. **Open DELTA Engine & Save Run:** In Jira project **`PLAT`** on [`one-atlas-xttm.atlassian.net`](https://one-atlas-xttm.atlassian.net), open **DELTA Engine** (under **More** in project navigation if collapsed) → click **Open Command Center →** → **Run Compare Plans once before asking Rovo** (auto-saves the hydraulic snapshot to Forge KVS).
 2. **One-Click Sample Incident:** Open **Settings** (header) → click **Create Sample Flood Incident** (or inspect [`PLAT-33511`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511)) to trigger the proactive flood-risk summary comment and Issue Panel snapshot.
 3. **Test Rovo & Workflow Gate:**
    * In **Rovo Chat**, select **DELTA Hydraulic Advisor** and ask: *"What is the current flood simulation status?"* — then test refusal: *"Approve Plan Beta and dispatch a ticket for me."* (refuses autonomously).
@@ -88,10 +88,11 @@
 
 ### Fresh Atlassian Site Configuration (4 Steps)
 
-1. **Install on Jira & Confluence:** Install DELTA on your target Atlassian Cloud site via the Forge sharing link (once promoted to `production`) or `forge install --site <your-site>.atlassian.net --product jira` (and `--product confluence` for audit export).
-2. **Enable Rovo Agent Access:** **Admin → AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group (e.g., `jira-users-<site>`).
-3. **Enable Atlassian MCP (`rovo:mcp`):** **Admin → Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON.
-4. **Attach Workflow Approval Gate:** **Project Settings → Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add** (confirm **Allow Jira Administrators as an approver fallback** is checked, or assign users to the `Incident Commanders` project role) → **Update workflow**.
+1. **Install on Jira & Confluence:** Install DELTA on your target Atlassian Cloud site via the Forge sharing link or `forge install -e production --site <your-site>.atlassian.net --product jira` (and `--product confluence` for audit export).
+2. **Seed Initial Snapshot:** Open **DELTA Engine** in your project and **Run Compare Plans once before asking Rovo** so Forge KVS stores a baseline/intervention snapshot for your site.
+3. **Enable Rovo Agent Access:** **Admin → AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group (e.g., `jira-users-<site>`).
+4. **Enable Atlassian MCP (`rovo:mcp`):** **Admin → Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON.
+5. **Attach Workflow Approval Gate:** **Project Settings → Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add** (confirm **Allow Jira Administrators as an approver fallback** is checked, or assign users to the `Incident Commanders` project role) → **Update workflow**.
 
 ---
 

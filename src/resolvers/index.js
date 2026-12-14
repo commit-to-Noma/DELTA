@@ -246,7 +246,7 @@ function formatSimulationStatusResponse(run, maxAgeMs) {
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No simulation run recorded. Run a simulation in the DELTA Engine UI to compute hydraulic metrics.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
     };
   }
 
@@ -426,7 +426,7 @@ export async function evaluateInterventions(storageOverride = null, projectKey =
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No multi-scenario intervention evaluation recorded. Complete Phase 3 in DELTA Engine.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
     };
   }
   
@@ -436,7 +436,7 @@ export async function evaluateInterventions(storageOverride = null, projectKey =
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No multi-scenario intervention evaluation recorded. Complete Phase 3 in DELTA Engine.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
     };
   }
 
