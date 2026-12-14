@@ -11,6 +11,40 @@ import {
   Info
 } from 'lucide-react';
 
+// Real 4x6 USGS 3DEP NAVD88 elevation slice (meters) from src/data/bostonLongwoodCatchment.json
+// Rows 42..45, Cols 27..32 centered around Brigham and Women's Hospital [43, 29] (11.8m).
+const LONGWOOD_ELEVATION_SLICE: ReadonlyArray<{
+  row: number;
+  col: number;
+  elevM: number;
+  isHospital?: boolean;
+}> = [
+  { row: 42, col: 27, elevM: 9.0 },
+  { row: 42, col: 28, elevM: 10.2 },
+  { row: 42, col: 29, elevM: 10.8 },
+  { row: 42, col: 30, elevM: 11.4 },
+  { row: 42, col: 31, elevM: 11.8 },
+  { row: 42, col: 32, elevM: 12.7 },
+  { row: 43, col: 27, elevM: 7.9 },
+  { row: 43, col: 28, elevM: 10.2 },
+  { row: 43, col: 29, elevM: 11.8, isHospital: true },
+  { row: 43, col: 30, elevM: 12.4 },
+  { row: 43, col: 31, elevM: 13.4 },
+  { row: 43, col: 32, elevM: 14.4 },
+  { row: 44, col: 27, elevM: 6.7 },
+  { row: 44, col: 28, elevM: 9.5 },
+  { row: 44, col: 29, elevM: 12.4 },
+  { row: 44, col: 30, elevM: 13.0 },
+  { row: 44, col: 31, elevM: 13.7 },
+  { row: 44, col: 32, elevM: 14.1 },
+  { row: 45, col: 27, elevM: 6.4 },
+  { row: 45, col: 28, elevM: 8.1 },
+  { row: 45, col: 29, elevM: 10.3 },
+  { row: 45, col: 30, elevM: 13.2 },
+  { row: 45, col: 31, elevM: 13.4 },
+  { row: 45, col: 32, elevM: 13.4 },
+];
+
 export const InteractiveFeatureWorkbench: React.FC = () => {
   const [activeModuleId, setActiveModuleId] = useState<string>('district');
   const [simulatedBlockage, setSimulatedBlockage] = useState<boolean>(false);
@@ -128,45 +162,35 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs">
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 mb-4 text-storm-300">
-                    <span>SECTOR: LONGWOOD EXCERPT (4–12 m ELEV)</span>
+                    <span>SECTOR: LONGWOOD EXCERPT (ROWS 42–45, COLS 27–32 · USGS 3DEP)</span>
                     <span>CENTRE: 42.3415° N, 71.1080° W (WGS 84) · GRID: EPSG:26986</span>
                   </div>
                   
-                  {/* Visual Topographic Grid Illustration */}
+                  {/* Real USGS 3DEP Topographic Grid Slice */}
                   <div className="grid grid-cols-6 gap-2 text-center text-[10px] mb-4">
-                    {Array.from({ length: 24 }).map((_, i) => {
-                      const elevation = (7.8 + Math.sin(i) * 3.4).toFixed(1);
-                      const isHospital = i === 14;
-                      const isCulvert = i === 8 || i === 19;
-                      return (
-                        <div
-                          key={i}
-                          className={`p-2 rounded border flex flex-col justify-between h-14 ${
-                            isHospital
-                              ? 'bg-purple-950/60 border-purple-500/80 text-purple-200'
-                              : isCulvert
-                              ? 'bg-blue-950/60 border-blue-500/80 text-blue-200'
-                              : 'bg-onyx-900 border-onyx-800 text-storm-300'
-                          }`}
-                        >
-                          <span className="text-[9px] opacity-70">
-                            {isHospital ? 'HOSPITAL' : isCulvert ? 'DRAIN' : `Z${i}`}
-                          </span>
-                          <span className="font-semibold">{elevation}m</span>
-                        </div>
-                      );
-                    })}
+                    {LONGWOOD_ELEVATION_SLICE.map((cell) => (
+                      <div
+                        key={`${cell.row}-${cell.col}`}
+                        className={`p-2 rounded border flex flex-col justify-between h-14 ${
+                          cell.isHospital
+                            ? 'bg-purple-950/60 border-purple-500/80 text-purple-200'
+                            : 'bg-onyx-900 border-onyx-800 text-storm-300'
+                        }`}
+                      >
+                        <span className="text-[9px] opacity-70">
+                          {cell.isHospital ? 'BWH' : `[${cell.row},${cell.col}]`}
+                        </span>
+                        <span className="font-semibold">{cell.elevM.toFixed(1)}m</span>
+                      </div>
+                    ))}
                   </div>
 
                   <div className="flex items-center justify-between text-[11px] text-storm-300 pt-2 border-t border-onyx-800">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-purple-500" /> Hospital Core Zone
+                      <span className="w-2 h-2 rounded-full bg-purple-500" /> Hospital Core Zone (BWH [43, 29])
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-blue-500" /> Storm Water Culvert
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-storm-500" /> Terrain Grid Node
+                      <span className="w-2 h-2 rounded-full bg-storm-500" /> USGS 3DEP Terrain Cell (NAVD88 m)
                     </span>
                   </div>
                 </div>
