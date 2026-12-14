@@ -446,7 +446,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
                 ? [{ type: 'mention', attrs: { id: approver.accountId, text: `@${approver.displayName || 'Incident Commander'}` } }]
                 : [{ type: 'text', text: approver?.displayName || 'Incident Commander' }]),
               { type: 'text', text: `) -> ${taskForceCount} Task Force Leads -> Jira Support Coordinators & Field Units\n` },
-              { type: 'text', text: `Authorized by: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Account ID: ${approver?.accountId || 'Unavailable'} · Issued: ${issuedAt}` }
+              { type: 'text', text: `Approver: ${approver?.displayName || 'Incident Commander'} (${approver?.role || 'Authorized Incident Commander'}) · Issued: ${issuedAt}` }
             ]
           }
         ]
@@ -521,7 +521,7 @@ export function buildSpecialistSubtaskAdf({
             type: 'paragraph',
             content: [
               { type: 'text', text: `ICS TASK FORCE FIELD BRIEFING: ${specialtyLabel}\n`, marks: [{ type: 'strong' }] },
-              { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId} · Authorized by: ${decisionRecord?.humanApprover?.displayName || 'Incident Commander'} · Account ID: ${decisionRecord?.humanApprover?.accountId || 'Unavailable'}` }
+              { type: 'text', text: `Parent Ticket: ${parentIssueKey} · Decision: ${decisionRecord?.decisionId || 'N/A'} · Operation: ${operationId} · Approver: ${decisionRecord?.humanApprover?.displayName || 'Incident Commander'}` }
             ]
           }
         ]

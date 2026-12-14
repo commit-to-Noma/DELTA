@@ -608,7 +608,7 @@ export function getRoleSplitForPlan(planId) {
     componentKeywords: ['mobile pump', 'pump', 'dewatering'],
     roleBrief: 'Stage and operate FEMA NIMS Type 1-2 trailer-mounted diesel dewatering pumps at target sump',
     tools: [
-      'FEMA NIMS Type 1-2 Trailer-Mounted Diesel Dewatering Pumps (3,000-4,200 GPM, 8"-10" suction)',
+      'Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)',
       'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers',
       'Bypass Manifolds, Fuel Transfer Drum & Spill Booms'
     ]

@@ -221,7 +221,8 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(jsonStr).toContain('Modelled Staging Point: Francis Street');
     expect(jsonStr).toContain('Staging Provenance:');
     expect(jsonStr).toContain('Does not constitute a surveyed physical barrier foundation');
-    expect(jsonStr).toContain('Account ID: qm:user-chief-martinez');
+    expect(jsonStr).toContain('Approver: Chief R. Martinez');
+    expect(jsonStr).not.toContain('Account ID:');
     expect(jsonStr).not.toContain('233,400');
     expect(jsonStr).not.toContain('894,200');
   });
@@ -1139,7 +1140,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     const parentText = JSON.stringify(parent.description);
     const sub1Text = JSON.stringify(sub1.description);
     expect(parentText).toContain('Total Mobilized: 12 responders across 2 ICS Task Forces');
-    expect(parentText).toContain('FEMA NIMS Type 1-2 Trailer-Mounted Diesel Dewatering Pumps');
+    expect(parentText).toContain('Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)');
     expect(sub1Text).toContain('6 personnel');
     expect(sub1Text).toContain('Mobile Dewatering Pump Task Force');
 

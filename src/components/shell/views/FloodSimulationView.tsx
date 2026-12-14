@@ -440,9 +440,32 @@ export const FloodSimulationView: React.FC = () => {
 
   const inspectorCell = hoveredCell || clickedCell;
 
-  // Compute live peak depth when in playback mode
+  // Compute live peak depth & cell location when in playback mode
   const livePeakDepthM = hud.peak;
   const currentLiveRate = hud.rate;
+
+  const peakCellInfo = useMemo(() => {
+    if (livePeakDepthM <= 0 || !canvasWaterDepth || canvasWaterDepth.length === 0) return null;
+    let maxIdx = 0;
+    let maxVal = -1;
+    for (let i = 0; i < canvasWaterDepth.length; i++) {
+      if (canvasWaterDepth[i] > maxVal) {
+        maxVal = canvasWaterDepth[i];
+        maxIdx = i;
+      }
+    }
+    if (maxVal <= 0) return null;
+    const row = Math.floor(maxIdx / nx);
+    const col = maxIdx % nx;
+    const elevM = dataset.elevationMatrix[row]?.[col];
+    return { row, col, elevM };
+  }, [livePeakDepthM, canvasWaterDepth, nx, dataset]);
+
+  const domainSummaryLabel = useMemo(() => {
+    const g = dataset.metadata.grid;
+    const areaKm2 = ((g.nx * g.ny * g.dx * g.dy) / 1e6).toFixed(2);
+    return `Domain: ${areaKm2} km² (${g.nx}×${g.ny} @ ${g.dx} m × ${g.dy} m) · Initial = 0 m³ · Boundary Inflow = 0 m³`;
+  }, [dataset]);
 
   return (
     <div className="flex flex-col gap-3 h-full font-sans">
@@ -1014,6 +1037,11 @@ export const FloodSimulationView: React.FC = () => {
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Peak Depth</span>
                   <span className="text-cyan-300 font-bold">{(livePeakDepthM * 100).toFixed(1)} cm</span>
+                  {peakCellInfo && (
+                    <span className="text-[9px] text-storm-400 block mt-0.5">
+                      cell [{peakCellInfo.row}, {peakCellInfo.col}] · {typeof peakCellInfo.elevM === 'number' ? `${peakCellInfo.elevM.toFixed(1)}m elev` : ''}
+                    </span>
+                  )}
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Total Rainfall Input</span>
@@ -1036,7 +1064,7 @@ export const FloodSimulationView: React.FC = () => {
                   <span className="text-storm-200 font-bold">{Math.round(hud.infiltration).toLocaleString()} m³</span>
                 </div>
               </div>
-              <p className="text-[9px] text-storm-300">Water balance: Initial Storage + Rainfall = Surface Storage + Inlets Drained + Boundary Outflow + Infiltration (error {(hud.relError * 100).toFixed(2)}%).</p>
+              <p className="text-[9px] text-storm-300">Water balance: Initial Storage + Rainfall = Surface Storage + Inlets Drained + Boundary Outflow + Infiltration (error {(hud.relError * 100).toFixed(2)}%). {domainSummaryLabel}.</p>
             </div>
           ) : null}
 

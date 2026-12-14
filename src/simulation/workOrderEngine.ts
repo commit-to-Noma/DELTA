@@ -414,7 +414,7 @@ export function prepareWorkOrderFromDecision(
       ]
     : planId === 'plan-beta'
     ? [
-        'Mobile Diesel Suction Pump (Planning target: 2.0 m³/s / ~31,700 GPM rated capacity)',
+        'Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)',
         '150m of 250mm Heavy-Duty Layflat Discharge Hose',
         'Float Collar Suction Strainer Assembly',
         'Mobile Diesel Fuel Supply Tender with Secondary Containment Berm',
