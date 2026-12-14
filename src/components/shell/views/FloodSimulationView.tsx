@@ -621,23 +621,23 @@ export const FloodSimulationView: React.FC = () => {
           </div>
 
           {/* 1-Click Auto-Suggest Strip directly above the map canvas */}
-          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-3 py-2 space-y-2">
+          <div className="bg-onyx-950/80 border border-cyan-800/50 rounded px-2.5 py-1.5 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-[11px] text-storm-200 leading-snug">
-                <span className="font-mono font-bold text-cyan-300 uppercase">Optional Combined Plan: </span>
-                Builds a combined Pump + Barrier plan you can compare against Plans Alpha, Beta &amp; Gamma in Step 2.
+                <span className="font-mono font-bold text-cyan-300 uppercase">Combined Plan: </span>
+                Builds a Pump + Barrier mix for Step 2 comparison.
               </div>
               <button
                 type="button"
                 onClick={handleAutoSuggest}
                 disabled={isAutoSuggesting || isComputingDisruption || !disruptionComparison || Boolean(customPreset || customPresetError)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-bold transition-colors disabled:opacity-50 shrink-0 ${
                   isAutoSuggesting
                     ? 'bg-onyx-800 text-storm-200 cursor-not-allowed'
                     : 'bg-cyan-700 hover:bg-cyan-600 text-white'
                 }`}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${isAutoSuggesting ? 'animate-spin' : ''}`} />
                 <span>{isAutoSuggesting ? 'Computing...' : 'Auto-Suggest Optimal Placement'}</span>
               </button>
             </div>
