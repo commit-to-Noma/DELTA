@@ -1039,7 +1039,7 @@ export const FloodSimulationView: React.FC = () => {
                   <span className="text-cyan-300 font-bold">{(livePeakDepthM * 100).toFixed(1)} cm</span>
                   {peakCellInfo && (
                     <span className="text-[9px] text-storm-400 block mt-0.5">
-                      cell [{peakCellInfo.row}, {peakCellInfo.col}] · {typeof peakCellInfo.elevM === 'number' ? `${peakCellInfo.elevM.toFixed(1)}m elev` : ''}
+                      cell [{peakCellInfo.row}, {peakCellInfo.col}] · {typeof peakCellInfo.elevM === 'number' ? `${peakCellInfo.elevM.toFixed(1)}m ${peakCellInfo.elevM < 1.5 ? 'channel cell' : 'elev'}` : ''}
                     </span>
                   )}
                 </div>
@@ -1137,7 +1137,7 @@ export const FloodSimulationView: React.FC = () => {
                   %
                 </div>
                 <p>
-                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the anisotropic 25.2 m × 34.0 m grid (64×64, EPSG:26986).
+                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the {dataset.metadata.grid.dx.toFixed(1)} m × {dataset.metadata.grid.dy.toFixed(1)} m grid ({nx}×{ny}, EPSG:26986).
                 </p>
                 <p>
                   CULVERT-01-BROOKLINE is represented as an unrouted road-deck point sink on cell [17, 26] (12.5 m³/s heuristic); results are screening outputs, not field-verified conveyance curves.

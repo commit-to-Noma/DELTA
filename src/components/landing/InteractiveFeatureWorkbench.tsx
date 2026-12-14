@@ -151,7 +151,7 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
                   <div className="grid grid-cols-2 gap-3 pt-2">
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
                       <div className="font-mono text-[10px] text-storm-300">RESOLUTION</div>
-                      <div className="font-mono text-sm text-storm-100 font-bold">25.2 m × 34.0 m Grid (64×64)</div>
+                      <div className="font-mono text-sm text-storm-100 font-bold">25.0 m × 25.0 m Grid (64×64)</div>
                     </div>
                     <div className="bg-onyx-950 p-2.5 rounded border border-onyx-800">
                       <div className="font-mono text-[10px] text-storm-300">CATCHMENT SUPPORT</div>

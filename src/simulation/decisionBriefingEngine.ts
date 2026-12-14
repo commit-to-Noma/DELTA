@@ -513,7 +513,7 @@ export function generateDecisionBriefing(
 
   // 8. Limitations & Engineering Disclosures
   const limitationsAndDisclosures: string[] = [
-    `Anisotropic solver grid: cells are ${dx}m × ${dy}m (${cellAreaM2} m²) in the configured projected CRS. Sub-cell micro-topography and building thresholds are unrepresented.`,
+    `Solver grid: cells are ${dx}m × ${dy}m (${cellAreaM2} m²) in the configured projected CRS. Sub-cell micro-topography and building thresholds are unrepresented.`,
     'Lumped drainage abstraction: Culvert CULVERT-01-BROOKLINE is modelled as an exploratory point sink on road-deck cell [17, 26], not a 1D St. Venant pipe-flow network.',
     'Screening-level passability: Road and hospital accessibility screening evaluates water depth against 15cm and 30cm thresholds. Real-world transit requires field verification by response personnel.',
     'Synthetic stress scenarios: Synthetic convective and high-intensity profiles are exploratory boundary stress tests. They are not assigned return-period probabilities or official frequency rankings.',

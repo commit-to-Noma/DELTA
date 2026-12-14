@@ -4,7 +4,7 @@
  * with the 2D Mass-Conserving Hydraulic Simulation Engine.
  * 
  * Strictly referenced to EPSG:26986 (NAD83 / Massachusetts Mainland)
- * with anisotropic 25.2m x 34.0m solver cells in projected EPSG:26986 meters.
+ * with 25.0m x 25.0m square solver cells in projected EPSG:26986 meters.
  */
 
 import bostonCatchmentRaw from './bostonLongwoodCatchment.json';

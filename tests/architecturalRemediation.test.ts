@@ -141,8 +141,8 @@ describe('Task 0.7.3.1 Architectural Remediation Suite', () => {
       expect(hash1.scenarioHash).toBe(hash2.scenarioHash);
       expect(hash1.scenarioHash).toMatch(/^sha256:[a-f0-9]{64}$/);
       expect(hash1.scenarioHashVersion).toBe('v2');
-      expect(hash1.canonicalScenario.cellResolutionM).toBe(25.2);
-      expect(hash1.canonicalScenario.cellSpacingYM).toBe(34);
+      expect(hash1.canonicalScenario.cellResolutionM).toBe(25.0);
+      expect(hash1.canonicalScenario.cellSpacingYM).toBe(25.0);
     });
 
     it('TEST-INT-04: Verifies frozen v1 hashes and rejects unknown hash versions', () => {

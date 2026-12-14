@@ -18,12 +18,12 @@
     "grid": {
       "nx": 64,
       "ny": 64,
-      "dx": 25.2,
-      "dy": 34.0,
-      "cellAreaM2": 856.8,
-      "totalAreaKm2": 3.5094528,
-      "orientation": "Rows run north-to-south along projected Y; 34.0m row spacing. Columns run west-to-east along projected X; 25.2m column spacing (EPSG:26986).",
-      "solverGridSpacingBasis": "Hydraulic cell spacing is supplied in projected EPSG:26986 meters; the source projectedBounds below are retained for geographic overlays and are not recomputed from solver dimensions."
+      "dx": 25.0,
+      "dy": 25.0,
+      "cellAreaM2": 625,
+      "totalAreaKm2": 2.56,
+      "orientation": "Rows run north-to-south along projected Y; 25.0m row spacing. Columns run west-to-east along projected X; 25.0m column spacing (EPSG:26986).",
+      "solverGridSpacingBasis": "Hydraulic cell spacing equals (xmax - xmin) / nx = (ymax - ymin) / ny = 25.0 m square cells in EPSG:26986 (1600 m × 1600 m = 2.56 km²)."
     },
     "spatialReference": {
       "authoritativeProjectedCRS": "NAD83 / Massachusetts Mainland (EPSG:26986)",

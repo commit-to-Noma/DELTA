@@ -567,7 +567,7 @@ export function prepareWorkOrderFromDecision(
       attribute: 'Avoided Surface Storage Volume',
       value: avoidedSurfaceVolumeM3,
       classification: 'DERIVED',
-      derivationMethod: 'DELTA 2D Diffusive-Wave Hydrodynamic Numerical Solver (25.2 m × 34.0 m grid, 64×64, EPSG:26986; 6-hr design storm)',
+      derivationMethod: 'DELTA 2D Diffusive-Wave Hydrodynamic Numerical Solver (25.0 m × 25.0 m grid, 64×64, EPSG:26986; 6-hr design storm)',
       verificationStatus: 'CALCULATED_ESTIMATE',
       disclosure: `Comparative simulation output: Baseline Storage (${avoidedSurfaceVolumeM3 > 0 ? '+' : ''}${avoidedSurfaceVolumeM3} m³ difference). Planning-level screening metric, not an engineering guarantee.`
     },

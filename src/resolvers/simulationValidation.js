@@ -50,8 +50,8 @@ function canonicalScenarioV1(inputs) {
 function canonicalScenarioV2(inputs) {
   return {
     ...canonicalScenarioV1(inputs),
-    cellResolutionM: Number(inputs.cellSpacingXM ?? inputs.dx ?? inputs.cellResolutionM ?? 25.2),
-    cellSpacingYM: Number(inputs.cellSpacingYM ?? inputs.dy ?? 34.0)
+    cellResolutionM: Number(inputs.cellSpacingXM ?? inputs.dx ?? inputs.cellResolutionM ?? 25.0),
+    cellSpacingYM: Number(inputs.cellSpacingYM ?? inputs.dy ?? 25.0)
   };
 }
 

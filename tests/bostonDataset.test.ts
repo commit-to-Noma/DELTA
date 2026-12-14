@@ -25,10 +25,10 @@ describe('Boston Longwood & Muddy River Catchment Dataset Integrity (EPSG:26986)
     const { nx, ny, dx, dy, cellAreaM2, totalAreaKm2 } = dataset.metadata.grid;
     expect(nx).toBe(64);
     expect(ny).toBe(64);
-    expect(dx).toBe(25.2);
-    expect(dy).toBe(34.0);
-    expect(cellAreaM2).toBe(856.8);
-    expect(totalAreaKm2).toBe(3.5094528);
+    expect(dx).toBe(25.0);
+    expect(dy).toBe(25.0);
+    expect(cellAreaM2).toBe(625);
+    expect(totalAreaKm2).toBe(2.56);
 
     // Projected bounds check
     const bounds = dataset.metadata.spatialReference.projectedBounds;
@@ -39,10 +39,10 @@ describe('Boston Longwood & Muddy River Catchment Dataset Integrity (EPSG:26986)
     expect(bounds.widthM).toBe(1600.0);
     expect(bounds.heightM).toBe(1600.0);
 
-    // Source overlay bounds remain independent from the anisotropic solver-grid extent.
+    // Solver grid spacing must match projected bounds exactly (25.0 m x 25.0 m = 2.56 km^2).
     expect((bounds.xmax - bounds.xmin) / nx).toBe(25.0);
     expect((bounds.ymax - bounds.ymin) / ny).toBe(25.0);
-    expect(dx).not.toBe(dy);
+    expect(dx).toBe(dy);
 
     // Elevation matrix structure
     expect(dataset.elevationMatrix.length).toBe(64);
@@ -240,8 +240,8 @@ describe('Boston Dataset Hydraulic Solver Integration with Projected Grid', () =
 
     expect(config.nx).toBe(64);
     expect(config.ny).toBe(64);
-    expect(config.dx).toBe(25.2);
-    expect(config.dy).toBe(34.0);
+    expect(config.dx).toBe(25.0);
+    expect(config.dy).toBe(25.0);
     expect(config.elevation.length).toBe(4096);
     expect(config.drainageInlets?.length).toBe(3);
     expect(config.openBoundaryIndices?.length).toBe(9); // northern perimeter cols 38..46
@@ -268,5 +268,31 @@ describe('Boston Dataset Hydraulic Solver Integration with Projected Grid', () =
       state.accounting.cumulativeBoundaryOutflowM3;
 
     expect(calculatedTotal).toBeCloseTo(state.accounting.cumulativeRainfallM3, 5);
+  });
+
+  it('TEST-DATA-06: Runtime solver enforces dx === dy === 25.0 m (2.56 km²) and exact rainfall volume = depth * nx * ny * dx * dy', () => {
+    const config = createHydraulicConfigFromCatchment(loadBostonCatchment());
+    expect(config.dx).toBe(25.0);
+    expect(config.dy).toBe(25.0);
+    expect(config.nx).toBe(64);
+    expect(config.ny).toBe(64);
+
+    let state = createHydraulicState(config);
+    // 104.2 mm total rainfall depth applied over 1800s (208.4 mm/h) on the 64x64 25m x 25m grid
+    const rainMm = 104.2;
+    const durationSec = 1800;
+    const rateMmPerHr = (rainMm / durationSec) * 3600;
+    const dtMacro = 300;
+    for (let t = 0; t < durationSec; t += dtMacro) {
+      state = stepHydraulics(state, {
+        dtMacroSeconds: dtMacro,
+        rainfallRateMmPerHour: rateMmPerHr,
+        maxSubStepSeconds: 5.0,
+      });
+    }
+
+    const expectedRainM3 = (rainMm / 1000) * config.nx * config.ny * config.dx * config.dy;
+    expect(expectedRainM3).toBeCloseTo(266752.0, 4);
+    expect(state.accounting.cumulativeRainfallM3).toBeCloseTo(expectedRainM3, 2);
   });
 });

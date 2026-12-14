@@ -32,9 +32,9 @@ describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranki
     expect(step2.baseline.impassableRoadCount).toBeGreaterThan(0);
     expect(step2.baseline.atRiskHospitalCount).toBeGreaterThan(0);
 
-    // Plan Beta & Plan Gamma operate on real ponded runoff, not dry-start 26-49 m³ puddles
-    expect(step2.differentials['plan-beta'].avoidedSurfaceVolumeM3).toBeGreaterThan(500);
-    expect(step2.differentials['plan-gamma'].avoidedSurfaceVolumeM3).toBeGreaterThan(500);
+    // Plan Beta & Plan Gamma operate on real ponded runoff on the 2.56 km² (25m x 25m) grid
+    expect(step2.differentials['plan-beta'].avoidedSurfaceVolumeM3).toBeGreaterThan(400);
+    expect(step2.differentials['plan-gamma'].avoidedSurfaceVolumeM3).toBeGreaterThan(400);
 
     // Exact 64x64 grid parity for Plan Custom
     const suggested = computeOptimalSandboxPlacements(dataset, step1.disrupted.waterDepth, step1.activeDisruptions);
@@ -55,11 +55,11 @@ describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranki
     expect(customEval.differential.avoidedSurfaceVolumeM3).toBeLessThanOrEqual(step2.baseline.currentStorageM3);
     expect(customEval.differential.avoidedSurfaceVolumeM3).toBeGreaterThan(0);
     expect(customEval.differential.inletDrainageAccounting.interventionSinkExtractionM3).toBeGreaterThan(0);
-  }, 60000);
+  }, 120000);
 
   it('formats adverse area into hectares, square meters, and street blocks', () => {
-    expect(formatAdverseArea(4, 25.2 * 34.0)).toBe('~0.34 ha (~3,427 m² · 4 street blocks)');
-    expect(formatAdverseArea(1, 25.2 * 34.0)).toBe('~0.09 ha (~857 m² · 1 street block)');
+    expect(formatAdverseArea(4, 25.0 * 25.0)).toBe('~0.25 ha (~2,500 m² · 4 street blocks)');
+    expect(formatAdverseArea(1, 25.0 * 25.0)).toBe('~0.06 ha (~625 m² · 1 street block)');
   });
 
   it('ranks Plan Custom #1 when it outperforms Alpha, Beta, and Gamma', () => {

@@ -2,7 +2,7 @@
  * Secondary catchment overview and data notes
  *
  * Production map-first briefing for the packaged Boston Longwood Medical Area /
- * Muddy River catchment (EPSG:26986, 25.2 m × 34.0 m cells, 64×64 grid).
+ * Muddy River catchment (EPSG:26986, 25.0 m × 25.0 m cells, 64×64 grid).
  *
  * Consumes shared IncidentWorkspaceContext directly so rainfall profile selection,
  * active drainage disruptions, and asset inspection synchronize across all stages.
