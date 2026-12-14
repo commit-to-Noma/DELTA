@@ -618,6 +618,11 @@ export const FloodSimulationView: React.FC = () => {
                 ? 'ALL DRAINS OPEN (BASELINE)'
                 : `${activeDisruptionIds.length} BLOCKED DRAIN${activeDisruptionIds.length === 1 ? '' : 'S'}`}
             </span>
+            <span className="text-[10px] font-mono text-cyan-200 shrink-0">
+              {stageMode === 'live-playback' || nx < 64
+                ? `Solver grid: native ${dataset.metadata.grid.dx.toFixed(1)} m × ${dataset.metadata.grid.dy.toFixed(1)} m (${nx}×${ny})`
+                : `Solver grid: coarsened ${(dataset.metadata.grid.dx * 2).toFixed(1)} m × ${(dataset.metadata.grid.dy * 2).toFixed(1)} m (${nx / 2}×${ny / 2} → ${nx}×${ny} display)`}
+            </span>
           </div>
 
           {/* 1-Click Auto-Suggest Strip directly above the map canvas */}
@@ -999,7 +1004,7 @@ export const FloodSimulationView: React.FC = () => {
 
                 {disruptionComparison.delta.newlyImpassableRoads.length > 0 && (
                   <div className="text-[10px] font-mono text-red-300 bg-red-950/30 border border-red-900/50 rounded px-2 py-1">
-                    Newly ≥30cm: {disruptionComparison.delta.newlyImpassableRoads.map((r) => r.name).join(', ')}
+                    Newly ≥30cm: {Array.from(new Set(disruptionComparison.delta.newlyImpassableRoads.map((r) => r.name))).join(', ')}
                   </div>
                 )}
 
@@ -1137,7 +1142,9 @@ export const FloodSimulationView: React.FC = () => {
                   %
                 </div>
                 <p>
-                  All depth maps and disruption deltas originate strictly from the 2D diffusive-wave solver on the {dataset.metadata.grid.dx.toFixed(1)} m × {dataset.metadata.grid.dy.toFixed(1)} m grid ({nx}×{ny}, EPSG:26986).
+                  {stageMode === 'live-playback' || nx < 64
+                    ? `Live Playback runs on the native ${dataset.metadata.grid.dx.toFixed(1)} m × ${dataset.metadata.grid.dy.toFixed(1)} m grid (${nx}×${ny}, EPSG:26986).`
+                    : `Peak Surface / Disruption Screening solves on a coarsened ${(dataset.metadata.grid.dx * 2).toFixed(1)} m × ${(dataset.metadata.grid.dy * 2).toFixed(1)} m grid (${nx / 2}×${ny / 2}, upsampled to ${nx}×${ny} display, EPSG:26986).`}
                 </p>
                 <p>
                   CULVERT-01-BROOKLINE is represented as an unrouted road-deck point sink on cell [17, 26] (12.5 m³/s heuristic); results are screening outputs, not field-verified conveyance curves.

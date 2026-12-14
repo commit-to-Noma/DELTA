@@ -183,6 +183,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [approvedRecord, setApprovedRecord] = useState<any | null>(null);
+  const [rovoSnapshotSavedAt, setRovoSnapshotSavedAt] = useState<string | null>(null);
   const [publishToConfluence, setPublishToConfluence] = useState<boolean>(false);
   const [confluenceNotice, setConfluenceNotice] = useState<string | null>(null);
   const [confluenceSpaceKey, setConfluenceSpaceKey] = useState<string>('');
@@ -221,6 +222,50 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   }, [dataset, activeProfile, activeDisruptionIds, customActions, evaluationResult]);
 
   const hasPlanCustom = Boolean(customActions.length > 0 && step2CustomEval);
+
+  // Auto-save baseline simulation snapshot for Rovo whenever Compare Plans finishes
+  useEffect(() => {
+    if (!evaluationResult) return;
+    let cancelled = false;
+    const base = evaluationResult.baseline;
+    const atRiskFacilities = base.hospitals
+      .filter((h) => h.status !== 'ACCESSIBLE')
+      .map((h) => h.name);
+    const payload = {
+      status: 'COMPLETED_RUN',
+      stormId: activeProfile.id,
+      activeDisruptionIds,
+      elapsedSeconds: activeProfile.durationSeconds,
+      peakDepthM: Math.round(base.maxWaterDepthM * 1000) / 1000,
+      atRiskFacilities,
+      impassableRoadsCount: base.impassableRoadCount,
+      currentStorageM3: Math.round(base.currentStorageM3),
+      totalDrainedM3: Math.round(base.cumulativeDrainageM3),
+      totalWaterVolumeM3: Math.round(base.currentStorageM3 + base.cumulativeDrainageM3),
+      sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+      stormDepthMm: activeProfile.totalRainfallMm,
+      durationHours: activeProfile.durationHours,
+      cellResolutionM: dataset.metadata.grid.dx,
+      cellSpacingXM: dataset.metadata.grid.dx,
+      cellSpacingYM: dataset.metadata.grid.dy,
+      gridDimensions: `${dataset.metadata.grid.nx}x${dataset.metadata.grid.ny}`,
+      infiltrationRateMmPerHour: 2,
+      manningN: 0.025,
+      timestamp: new Date().toISOString()
+    };
+    invokeSafe('saveSimulationRun', payload)
+      .then((res: any) => {
+        if (!cancelled && res?.success) {
+          setRovoSnapshotSavedAt(
+            new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+          );
+        }
+      })
+      .catch(() => { /* non-fatal on local preview */ });
+    return () => {
+      cancelled = true;
+    };
+  }, [evaluationResult, activeProfile, activeDisruptionIds, dataset]);
 
   useEffect(() => {
     if (selectedPlanId === 'plan-custom' && !hasPlanCustom) {
@@ -527,6 +572,18 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isComputingEvaluation ? 'animate-spin text-cyan-400' : ''}`} />
           </button>
+
+          <span className="px-2 py-1 rounded bg-onyx-950 border border-onyx-800 text-[10px] font-mono text-cyan-200">
+            {dataset.metadata.grid.nx >= 64
+              ? `Solver grid: coarsened ${(dataset.metadata.grid.dx * 2).toFixed(1)} m × ${(dataset.metadata.grid.dy * 2).toFixed(1)} m (${dataset.metadata.grid.nx / 2}×${dataset.metadata.grid.ny / 2} → ${dataset.metadata.grid.nx}×${dataset.metadata.grid.ny} display)`
+              : `Solver grid: native ${dataset.metadata.grid.dx.toFixed(1)} m × ${dataset.metadata.grid.dy.toFixed(1)} m (${dataset.metadata.grid.nx}×${dataset.metadata.grid.ny})`}
+          </span>
+
+          {rovoSnapshotSavedAt && (
+            <span className="px-2 py-1 rounded bg-emerald-950/60 border border-emerald-700/60 text-[10px] font-mono text-emerald-300">
+              Snapshot saved for Rovo · {rovoSnapshotSavedAt}
+            </span>
+          )}
         </div>
 
         {/* Right Actions */}
@@ -591,16 +648,23 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 {def.name.split(':')[1]?.trim() || def.targetInfrastructure}
               </div>
               {diff ? (
-                <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] font-mono">
-                  <span className={diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-300'}>
-                    {diff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
-                    {diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided
-                  </span>
-                  <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}>
-                    {diff.spatialDeflection.adverseCellCount > 0
-                      ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm on ~${((diff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha`
-                      : '0 adverse cells'}
-                  </span>
+                <div className="space-y-1 mt-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+                    <span className={diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-300'}>
+                      {diff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
+                      {diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided
+                    </span>
+                    <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}>
+                      {diff.spatialDeflection.adverseCellCount > 0
+                        ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm on ~${((diff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha`
+                        : '0 adverse cells'}
+                    </span>
+                  </div>
+                  {(pid === 'plan-beta' || pid === 'plan-custom') && (
+                    <div className="text-[9px] font-sans text-storm-400 leading-tight">
+                      Pump array assumed running at rated flow from T+0 for the full storm.
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="text-[10px] font-mono text-storm-200 mt-1.5">
@@ -1285,6 +1349,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                 </div>
               </div>
+              {(selectedPlanId === 'plan-beta' || selectedPlanId === 'plan-custom') && (
+                <div className="text-[10px] font-sans text-cyan-200/90 pt-1 border-t border-onyx-800/70">
+                  Pump array assumed running at rated flow from T+0 for the full storm.
+                </div>
+              )}
             </div>
 
             <div className="pt-1 space-y-2">

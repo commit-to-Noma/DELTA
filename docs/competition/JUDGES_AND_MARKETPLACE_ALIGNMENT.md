@@ -41,7 +41,7 @@ By synthesizing judge expectations with enterprise marketplace design patterns, 
 
 **DELTA Action**:
 - The demo video (< 5:00 min) and judge testing sandbox will focus on a single, uninterrupted, high-stakes **Golden Journey**:
-  1. **Pre-Storm Baseline**: Boston Longwood Medical Area facing a NOAA Atlas 14 50-year storm ($56.5\text{ mm/h}$ peak intensity from dataset). All 5 hospitals monitored.
+  1. **Pre-Storm Baseline**: Boston Longwood Medical Area facing a NOAA Atlas 14 50-year storm ($104.2\text{ mm}$ over 6 hours, $34.9\text{ mm/h}$ peak hourly intensity). All 5 hospitals monitored.
   2. **Unplanned Dynamic Disruption**: Muddy River Culvert suffers an 80% debris blockage.
   3. **Live Solver Recalculation**: 2D diffusive-wave solver computes overland flow propagation across the 64x64 grid; Brookline Avenue arterial inundation is computed dynamically, identifying ambulance corridor restriction.
   4. **Multi-Scenario Evaluation**: Simulation of 3 competing interventions (Sandbag Dyking vs. Mobile Pumping vs. Culvert Jetting) against the exact same physics baseline.

@@ -62,7 +62,7 @@ DELTA grounds its 2D overland flow hydraulic solver and incident response engine
 - **Location**: Boston Longwood station ($42.338^\circ\text{N}, -71.106^\circ\text{W}$).
 - **Synthetic Design Events**:
   - **10-Year 6-Hour Storm**: Total depth $78.5\text{ mm}$, peak intensity $42.0\text{ mm/h}$ (10% Annual Exceedance Probability).
-  - **50-Year 6-Hour Storm**: Total depth $104.2\text{ mm}$, peak intensity $56.5\text{ mm/h}$ (2% Annual Exceedance Probability).
+  - **50-Year 6-Hour Storm**: Total depth $104.2\text{ mm}$, peak hourly intensity $34.9\text{ mm/h}$ in Hour 3 (2% Annual Exceedance Probability).
   - **100-Year 6-Hour Storm**: Total depth $122.0\text{ mm}$, peak intensity $68.0\text{ mm/h}$ (1% Annual Exceedance Probability).
 - **License**: **U.S. Public Domain**.
 
