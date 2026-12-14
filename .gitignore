@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 *.tsbuildinfo
+
+# Playwright demo driver session & recorded video clips (never commit)
+.playwright-session/
+demo-clips/

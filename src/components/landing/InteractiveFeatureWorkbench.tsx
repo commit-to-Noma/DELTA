@@ -128,14 +128,14 @@ export const InteractiveFeatureWorkbench: React.FC = () => {
 
                 <div className="lg:col-span-7 bg-onyx-950 p-5 rounded border border-onyx-800/80 font-mono text-xs">
                   <div className="flex items-center justify-between pb-3 border-b border-onyx-800 mb-4 text-storm-300">
-                    <span>SECTOR: DELTA-CENTRAL-01</span>
+                    <span>SECTOR: LONGWOOD EXCERPT (4–12 m ELEV)</span>
                     <span>CENTRE: 42.3415° N, 71.1080° W (WGS 84) · GRID: EPSG:26986</span>
                   </div>
                   
                   {/* Visual Topographic Grid Illustration */}
                   <div className="grid grid-cols-6 gap-2 text-center text-[10px] mb-4">
                     {Array.from({ length: 24 }).map((_, i) => {
-                      const elevation = (24 + Math.sin(i) * 12).toFixed(1);
+                      const elevation = (7.8 + Math.sin(i) * 3.4).toFixed(1);
                       const isHospital = i === 14;
                       const isCulvert = i === 8 || i === 19;
                       return (

@@ -20,46 +20,63 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
 
       {/* Main Content Container */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
-        {/* Hero Slogan & Title */}
-        <div className="max-w-3xl">
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-display font-bold tracking-tight text-storm-50 leading-[1.08] mb-4">
-            Urban Flood Physics &amp; <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
-              Governed Jira Dispatch.
-            </span>
-          </h1>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          {/* Hero Slogan & Title */}
+          <div className="lg:col-span-7">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-display font-bold tracking-tight text-storm-50 leading-[1.08] mb-4">
+              Urban Flood Physics &amp; <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-storm-100 via-storm-300 to-storm-500">
+                Governed Jira Dispatch.
+              </span>
+            </h1>
 
-          <div className="flex flex-wrap items-center gap-3 mb-6">
-            <span className="font-mono text-lg sm:text-xl font-medium text-safety-orange tracking-widest uppercase">
-              Simulate. Decide. Dispatch.
-            </span>
-            <div className="h-4 w-[1px] bg-onyx-700 hidden sm:block" />
-            <span className="font-mono text-xs text-storm-300">
-              URBAN FLOOD HYDRAULICS IN ATLASSIAN JIRA
-            </span>
+            <div className="flex flex-wrap items-center gap-3 mb-6">
+              <span className="font-mono text-lg sm:text-xl font-medium text-safety-orange tracking-widest uppercase">
+                Simulate. Decide. Dispatch.
+              </span>
+              <div className="h-4 w-[1px] bg-onyx-700 hidden sm:block" />
+              <span className="font-mono text-xs text-storm-300">
+                URBAN FLOOD HYDRAULICS IN ATLASSIAN JIRA
+              </span>
+            </div>
+
+            <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
+              Urban flash floods threaten entire districts, overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
+            </p>
+
+            {/* Primary CTA and Spec Buttons */}
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                onClick={onEnterApp}
+                className="flex items-center gap-3 bg-safety-orange hover:bg-safety-hover text-white font-mono text-sm font-semibold px-6 py-3.5 rounded shadow-safety transition-all duration-150 border border-safety-dark group"
+              >
+                <span>Open Command Center</span>
+                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+              </button>
+
+              <a
+                href="#workflow"
+                className="flex items-center gap-2 bg-onyx-900/90 hover:bg-onyx-850 text-storm-200 font-mono text-xs px-5 py-3.5 rounded border border-onyx-700 transition-colors shadow-tactical"
+              >
+                <Activity className="w-4 h-4 text-hydro-500" />
+                <span>Explore Engine</span>
+              </a>
+            </div>
           </div>
 
-          <p className="text-base sm:text-lg text-storm-300 leading-relaxed font-sans max-w-2xl mb-8">
-            Urban flash floods threaten entire districts, overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
-          </p>
-
-          {/* Primary CTA and Spec Buttons */}
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              onClick={onEnterApp}
-              className="flex items-center gap-3 bg-safety-orange hover:bg-safety-hover text-white font-mono text-sm font-semibold px-6 py-3.5 rounded shadow-safety transition-all duration-150 border border-safety-dark group"
-            >
-              <span>Open Command Center</span>
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-            </button>
-
-            <a
-              href="#workflow"
-              className="flex items-center gap-2 bg-onyx-900/90 hover:bg-onyx-850 text-storm-200 font-mono text-xs px-5 py-3.5 rounded border border-onyx-700 transition-colors shadow-tactical"
-            >
-              <Activity className="w-4 h-4 text-hydro-500" />
-              <span>Explore Engine</span>
-            </a>
+          {/* Bundled Real Flood-Layer District Preview (Zero External Requests) */}
+          <div className="lg:col-span-5">
+            <div className="rounded-lg border border-onyx-700/80 bg-onyx-900/90 p-2.5 shadow-2xl">
+              <img
+                src="./district-flood-hero.png"
+                alt="Boston Longwood 2D flood screening layer over USGS 3DEP and OpenStreetMap"
+                className="w-full h-auto rounded border border-onyx-800 object-cover"
+              />
+              <div className="mt-2 px-1 flex items-center justify-between text-[11px] font-mono text-storm-300">
+                <span>Boston Longwood 2D flood screening layer</span>
+                <span className="text-hydro-400">USGS 3DEP + OSM</span>
+              </div>
+            </div>
           </div>
         </div>
 
