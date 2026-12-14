@@ -127,6 +127,7 @@ interface GeographicSimulationCanvasProps {
   showViewportControls?: boolean;
   interactiveViewport?: boolean;
   blockedInletIds?: string[];
+  hospitalScreeningOverrides?: Record<string, { status: string; maxAccessDepthM: number; blockedArteries?: string[] }> | null;
 }
 
 export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProps> = ({
@@ -156,6 +157,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
   showViewportControls = true,
   interactiveViewport = true,
   blockedInletIds = [],
+  hospitalScreeningOverrides = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -284,8 +286,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         };
       });
 
-      const hasImpassable = accessRoutes.some((a) => a.status === 'IMPASSABLE');
-      const hasCaution = accessRoutes.some((a) => a.status === 'CAUTION');
+      const override = hospitalScreeningOverrides?.[facility.name];
+      const hasImpassable =
+        accessRoutes.some((a) => a.status === 'IMPASSABLE') ||
+        (override ? override.maxAccessDepthM >= 0.30 || override.status === 'ISOLATED_INUNDATION' : false);
+      const hasCaution =
+        accessRoutes.some((a) => a.status === 'CAUTION') ||
+        (override ? override.maxAccessDepthM >= 0.15 || override.status === 'CAUTION_ACCESS_RESTRICTED' : false);
 
       let overallStatus: HospitalExposureInfo['overallStatus'] = 'FULLY_ACCESSIBLE';
       if (hasImpassable) {
@@ -298,7 +305,8 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
       if (buildingStandingWaterDepthM >= 0.30) {
         summaryText = `Substantial direct flooding at facility coordinate (${(buildingStandingWaterDepthM * 100).toFixed(1)} cm). High screening risk.`;
       } else if (hasImpassable) {
-        const blocked = accessRoutes.filter((a) => a.status === 'IMPASSABLE').map((a) => a.roadName).join(', ');
+        const blockedList = accessRoutes.filter((a) => a.status === 'IMPASSABLE').map((a) => a.roadName);
+        const blocked = (blockedList.length > 0 ? blockedList : (override?.blockedArteries || facility.accessArteries)).join(', ');
         summaryText = `Campus ground structurally dry (${(buildingStandingWaterDepthM * 100).toFixed(1)} cm water, elev ${campusGroundElevationM.toFixed(1)}m). Screened access corridor exceeds 30cm depth threshold: ${blocked}. Rerouting indicated (real-world transit unverified).`;
       } else if (hasCaution) {
         summaryText = `Campus ground structurally dry; minor ponding on screened ingress corridors (15-30 cm). Operational screening caution.`;
@@ -315,7 +323,7 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
         summaryText,
       };
     },
-    [dataset.criticalRoads, dataset.elevationMatrix, nx, ny]
+    [dataset.criticalRoads, dataset.elevationMatrix, hospitalScreeningOverrides, nx, ny]
   );
 
   // Evaluate rich road corridor info
@@ -951,9 +959,13 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     ctx.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
     ctx.clip();
 
-    // 8B. Render Staged Operational Work Orders & Intervention Targets
+    // 8B. Render Staged Operational Work Orders & Intervention Targets (deduped per grid cell)
     if (activeLayers.workOrders !== false && stagedWorkOrders && stagedWorkOrders.length > 0) {
+      const dedupedByCell = new Map<string, OperationalWorkOrder>();
       for (const wo of stagedWorkOrders) {
+        dedupedByCell.set(`${wo.targetLocation.gridCell[0]},${wo.targetLocation.gridCell[1]}`, wo);
+      }
+      for (const wo of dedupedByCell.values()) {
         const [r, c] = wo.targetLocation.gridCell;
         const px = originX + (c + 0.5) * cellSize;
         const py = originY + (r + 0.5) * cellSize;

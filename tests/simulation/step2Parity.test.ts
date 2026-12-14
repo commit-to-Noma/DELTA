@@ -57,9 +57,9 @@ describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranki
     expect(customEval.differential.inletDrainageAccounting.interventionSinkExtractionM3).toBeGreaterThan(0);
   }, 120000);
 
-  it('formats adverse area into hectares, square meters, and street blocks', () => {
-    expect(formatAdverseArea(4, 25.0 * 25.0)).toBe('~0.25 ha (~2,500 m² · 4 street blocks)');
-    expect(formatAdverseArea(1, 25.0 * 25.0)).toBe('~0.06 ha (~625 m² · 1 street block)');
+  it('formats adverse area into hectares, square meters, and grid cells', () => {
+    expect(formatAdverseArea(4, 25.0 * 25.0)).toBe('~0.25 ha (~2,500 m² · 4 grid cells)');
+    expect(formatAdverseArea(1, 25.0 * 25.0)).toBe('~0.06 ha (~625 m² · 1 grid cell)');
   });
 
   it('ranks Plan Custom #1 when it outperforms Alpha, Beta, and Gamma', () => {

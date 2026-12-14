@@ -96,7 +96,7 @@ function toDecisionSnapshotDifferential(metrics: PlanDifferential) {
 export function formatAdverseArea(adverseCellCount: number, cellAreaM2: number): string {
   const areaM2 = Math.round(adverseCellCount * cellAreaM2);
   const hectares = (areaM2 / 10000).toFixed(2);
-  return `~${hectares} ha (~${areaM2.toLocaleString()} m² · ${adverseCellCount} street block${adverseCellCount === 1 ? '' : 's'})`;
+  return `~${hectares} ha (~${areaM2.toLocaleString()} m² · ${adverseCellCount} grid cell${adverseCellCount === 1 ? '' : 's'})`;
 }
 
 export function rankCandidatePlans(
@@ -1266,34 +1266,36 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
               <div className="divide-y divide-onyx-850">
                 {(() => {
-                  const topRoads = evaluationResult.baseline.roads
-                    .slice()
-                    .sort((a, b) => b.maxDepthM - a.maxDepthM)
-                    .slice(0, 5);
-                  const nameCounts = new Map<string, number>();
-                  for (const r of topRoads) nameCounts.set(r.name, (nameCounts.get(r.name) || 0) + 1);
-                  const seenByName = new Map<string, number>();
-                  const sectionTags = ['North', 'Central', 'South'];
-                  return topRoads.map((baseR) => {
-                    const count = nameCounts.get(baseR.name) || 1;
-                    const idxForName = seenByName.get(baseR.name) || 0;
-                    seenByName.set(baseR.name, idxForName + 1);
-                    const displayRoadName = count > 1
-                      ? `${baseR.name} (${sectionTags[idxForName] || `Seg ${idxForName + 1}`})`
-                      : baseR.name;
+                  // Aggregate by unique corridor name (max depth across segments) so table rows match countImpassableCorridors 1-to-1
+                  const byCorridor = new Map<string, { name: string; roadId: string; baseMaxM: number; planMaxM: number }>();
+                  for (const baseR of evaluationResult.baseline.roads) {
                     const planR = selectedPlanMetrics.roads.find((r) => r.roadId === baseR.roadId);
-                    const baseCm = (baseR.maxDepthM * 100).toFixed(1);
-                    const planCm = ((planR?.maxDepthM ?? baseR.maxDepthM) * 100).toFixed(1);
-                    const dropped = (planR?.maxDepthM ?? baseR.maxDepthM) < baseR.maxDepthM - 0.005;
+                    const planDepth = planR?.maxDepthM ?? baseR.maxDepthM;
+                    const existing = byCorridor.get(baseR.name);
+                    if (!existing) {
+                      byCorridor.set(baseR.name, { name: baseR.name, roadId: baseR.roadId, baseMaxM: baseR.maxDepthM, planMaxM: planDepth });
+                    } else {
+                      if (baseR.maxDepthM > existing.baseMaxM) existing.baseMaxM = baseR.maxDepthM;
+                      if (planDepth > existing.planMaxM) existing.planMaxM = planDepth;
+                    }
+                  }
+                  const sortedCorridors = Array.from(byCorridor.values()).sort((a, b) => b.baseMaxM - a.baseMaxM);
+                  const impassableRows = sortedCorridors.filter((c) => c.baseMaxM >= 0.30);
+                  const displayCorridors = impassableRows.length >= 5 ? impassableRows : sortedCorridors.slice(0, 5);
+                  return displayCorridors.map((c) => {
+                    const baseCm = (c.baseMaxM * 100).toFixed(1);
+                    const planCm = (c.planMaxM * 100).toFixed(1);
+                    const clearedBelow30 = c.baseMaxM >= 0.30 && c.planMaxM < 0.30;
+                    const dropped = c.planMaxM < c.baseMaxM - 0.005;
                     return (
-                      <div key={baseR.roadId} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                        <span className="text-storm-100 truncate" title={`${baseR.name} (${baseR.roadId})`}>{displayRoadName}</span>
+                      <div key={c.name} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <span className="text-storm-100 truncate" title={`${c.name} (${c.roadId})`}>{c.name}</span>
                         <span className="shrink-0 flex items-center gap-1.5 text-[10px]">
-                          <span className={baseR.status === 'CRITICAL_IMPASSABLE' ? 'text-red-400' : baseR.status === 'CAUTION_MINOR_PONDING' ? 'text-amber-300' : 'text-emerald-400'}>
+                          <span className={c.baseMaxM >= 0.30 ? 'text-red-400' : c.baseMaxM >= 0.15 ? 'text-amber-300' : 'text-emerald-400'}>
                             {baseCm}cm
                           </span>
                           <span className="text-storm-400">→</span>
-                          <span className={`font-bold ${dropped ? 'text-emerald-300' : 'text-storm-200'}`}>
+                          <span className={`font-bold ${clearedBelow30 ? 'text-emerald-300' : dropped ? 'text-cyan-300' : 'text-storm-200'}`}>
                             {planCm}cm
                           </span>
                         </span>

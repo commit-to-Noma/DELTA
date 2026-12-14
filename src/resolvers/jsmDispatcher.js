@@ -395,7 +395,7 @@ export function buildDispatchAdfDescription(dispatchOrder, decisionRecord, resol
       adfCell([{ type: 'text', text: 'Component / ICS Task Force', marks: [{ type: 'strong' }] }], true),
       adfCell([{ type: 'text', text: 'Jira Coordinators (Lead + Support)', marks: [{ type: 'strong' }] }], true),
       adfCell([{ type: 'text', text: 'Field Unit Template (ICS)', marks: [{ type: 'strong' }] }], true),
-      adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment', marks: [{ type: 'strong' }] }], true)
+      adfCell([{ type: 'text', text: 'FEMA-Typed Equipment', marks: [{ type: 'strong' }] }], true)
     ],
     ...(assignedCrew.length > 0
       ? assignedCrew.map((member) => {
@@ -504,7 +504,7 @@ export function buildSpecialistSubtaskAdf({
     [adfCell([{ type: 'text', text: 'Task Force & Crew Roster' }]), adfCell([...assigneeNodes, { type: 'text', text: `\nUnit: ${specialtyLabel}` }])],
     [adfCell([{ type: 'text', text: 'Crew Size & Breakdown' }]), adfCell([{ type: 'text', text: crewBreakdown }])],
     [adfCell([{ type: 'text', text: 'What Your Task Force Is Doing' }]), adfCell([{ type: 'text', text: roleBrief }])],
-    [adfCell([{ type: 'text', text: 'FEMA-Typed / Boston Equipment' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
+    [adfCell([{ type: 'text', text: 'FEMA-Typed Equipment' }]), adfCell([{ type: 'text', text: tools.join(', ') }])],
     [adfCell([{ type: 'text', text: 'Where to Deploy' }]), adfCell([{ type: 'text', text: `${resolvedLocation.name} · ${resolvedLocation.gridCellFormatted} · ${resolvedLocation.wgs84Formatted} (${resolvedLocation.accessCorridor})` }])],
     [adfCell([{ type: 'text', text: 'When & Priority' }]), adfCell([{ type: 'text', text: `${priority || 'Highest'} · Due ${dueDateStr} · ${timingSummary}` }])]
   ];

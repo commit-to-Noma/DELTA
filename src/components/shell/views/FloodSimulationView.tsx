@@ -439,6 +439,25 @@ export const FloodSimulationView: React.FC = () => {
       ? disruptionComparison.nominal.waterDepth
       : null;
 
+  const hospitalScreeningById = useMemo(() => {
+    if (isSandboxWithPlacements || stageMode !== 'disruption-analysis' || !disruptionComparison?.disrupted?.hospitals) {
+      return null;
+    }
+    const map: Record<string, { status: string; maxAccessDepthM: number; blockedArteries?: string[] }> = {};
+    for (const h of disruptionComparison.disrupted.hospitals) {
+      const routes = h.accessRoutesStatus || [];
+      const maxAccessDepthM = routes.reduce((m, r) => Math.max(m, r.maxDepthM || 0), 0);
+      map[h.name] = {
+        status: h.status,
+        maxAccessDepthM,
+        blockedArteries: routes
+          .filter((r) => r.status === 'IMPASSABLE')
+          .map((r) => r.roadName)
+      };
+    }
+    return map;
+  }, [disruptionComparison, isSandboxWithPlacements, stageMode]);
+
   const effectiveCanvasViewMode: 'standard' | 'delta' =
     stageMode === 'disruption-analysis' ? mapDisplayMode : 'standard';
 
@@ -711,13 +730,14 @@ export const FloodSimulationView: React.FC = () => {
               waterDepth={canvasWaterDepth}
               baselineWaterDepth={canvasBaselineDepth}
               highlightDrawdown={isSandboxWithPlacements}
+              hospitalScreeningOverrides={hospitalScreeningById}
               viewMode={effectiveCanvasViewMode}
               activeLayers={canvasLayers}
               blockedInletIds={blockedInletIds}
               selectedCell={selectedCell}
               selectedRoadId={selectedRoadId}
               selectedFacilityId={selectedFacilityId}
-              stagedWorkOrders={workOrders}
+              stagedWorkOrders={hasCustomActions ? [] : workOrders}
               customActions={customActions}
               waterDepthRef={stageMode === 'live-playback' ? liveDepthRef : undefined}
               onCellHover={handleHoverThrottled}
@@ -1007,7 +1027,7 @@ export const FloodSimulationView: React.FC = () => {
                     {disruptionComparison.nominal.impassableRoadCount} → {disruptionComparison.disrupted.impassableRoadCount}
                     {disruptionComparison.delta.newlyImpassableRoads.length > 0 && (
                       <span className="text-red-400 ml-1">
-                        (+{disruptionComparison.delta.newlyImpassableRoads.length} new)
+                        (+{disruptionComparison.delta.newlyImpassableRoads.length} newly ≥30cm segment{disruptionComparison.delta.newlyImpassableRoads.length === 1 ? '' : 's'})
                       </span>
                     )}
                   </span>
