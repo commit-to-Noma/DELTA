@@ -15,8 +15,8 @@ import { verifyCanonicalScenarioHash } from './simulationValidation.js';
 
 export const GATE_ERROR_MESSAGES = {
   CONFIGURATION_REQUIRED: 'DELTA Gate Blocked: This workflow validator has not been configured. A Jira administrator must configure an approver role and strictness policy.',
-  NO_DECISION_RECORD: (issueKey) => 
-    `DELTA Gate Blocked: Jira issue ${issueKey} cannot transition without an approved mitigation plan. An Incident Commander must evaluate hydraulic simulation scenarios and commit an approved Decision Record in the DELTA Engine before field dispatch.`,
+  NO_DECISION_RECORD: (issueKey) =>
+    `DELTA Gate Blocked: Jira issue ${issueKey} cannot transition without an approved mitigation plan. Approve a Decision Record in DELTA Engine first.`,
   INVALID_STATUS: (issueKey, status) =>
     `DELTA Gate Blocked: Linked Decision Record for ${issueKey} has status '${status}'. Only 'APPROVED' decisions permit field dispatch.`,
   MISSING_APPROVER: (issueKey) =>

@@ -4,7 +4,8 @@ import {
   saveCrewRoster, 
   recommendCrewForPlan,
   getAssignableUsersWithWorkload,
-  getMyDeploymentStatus
+  getMyDeploymentStatus,
+  getRoleSplitForPlan
 } from '../../src/resolvers/crewRoster';
 
 const { mockStorage, mockJiraApi } = vi.hoisted(() => ({
@@ -344,6 +345,16 @@ describe('Sprint C - Crew Roster Functionality', () => {
       
       expect(result.success).toBe(true);
       expect(result.data?.isDeployed).toBe(false);
+    });
+  });
+
+  describe('getRoleSplitForPlan pump capacity alignment', () => {
+    it('aligns Plan Beta to 2.0 m³/s (~8 pumps) and Plan Custom to 4.0 m³/s (~16 pumps)', () => {
+      const betaPump = getRoleSplitForPlan('plan-beta').find((r) => r.specialty === 'MOBILE_PUMP');
+      const customPump = getRoleSplitForPlan('plan-custom').find((r) => r.specialty === 'MOBILE_PUMP');
+
+      expect(betaPump?.tools[0]).toBe('Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)');
+      expect(customPump?.tools[0]).toBe('Pump array equivalent to 4.0 m³/s (~16 trailer pumps, illustrative)');
     });
   });
 });

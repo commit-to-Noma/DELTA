@@ -598,6 +598,7 @@ export async function getProjectComponents(projectKey, authContext = null, custo
 
 export function getRoleSplitForPlan(planId) {
   const id = String(planId || '').toLowerCase();
+  const isCustomPump = id === 'plan-custom' || id.includes('custom');
   const mobilePumpTaskForce = {
     specialty: 'MOBILE_PUMP',
     specialtyName: 'Mobile Pump Crew',
@@ -608,7 +609,9 @@ export function getRoleSplitForPlan(planId) {
     componentKeywords: ['mobile pump', 'pump', 'dewatering'],
     roleBrief: 'Stage and operate FEMA NIMS Type 1-2 trailer-mounted diesel dewatering pumps at target sump',
     tools: [
-      'Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)',
+      isCustomPump
+        ? 'Pump array equivalent to 4.0 m³/s (~16 trailer pumps, illustrative)'
+        : 'Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)',
       'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers',
       'Bypass Manifolds, Fuel Transfer Drum & Spill Booms'
     ]

@@ -523,7 +523,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-3 h-full">
+    <div className="flex flex-col gap-2 h-full">
       <StageIntro
         subtitle={
           hasPlanCustom
@@ -532,7 +532,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         }
       />
       {/* Compact Top Scenario & Plan Selection Strip */}
-      <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-onyx-900 border border-onyx-800 rounded px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Synchronized Rainfall Profile */}
           <div className="flex items-center gap-1.5">
@@ -712,6 +712,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       </div>
 
       <HydraulicPayoffCard
+        compact
         planName={selectedPlanDef.name}
         planLabel="Selected intervention"
         baselineVolumeM3={evaluationResult?.baseline.currentStorageM3}

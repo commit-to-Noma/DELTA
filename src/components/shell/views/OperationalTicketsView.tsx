@@ -315,7 +315,13 @@ export const OperationalTicketsView: React.FC = () => {
               role: 'Mobile Dewatering Pump Task Force (BWSC EFS / Water Sector)',
               crewSize: 6,
               keywords: ['mobile pump', 'pump', 'dewatering'],
-              tools: ['Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)', 'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers', 'Bypass Manifolds, Fuel Transfer Drum & Spill Booms']
+              tools: [
+                wo.planId === 'plan-custom'
+                  ? 'Pump array equivalent to 4.0 m³/s (~16 trailer pumps, illustrative)'
+                  : 'Pump array equivalent to 2.0 m³/s (~8 trailer pumps, illustrative)',
+                'Cam-Lock Flex & Hard Discharge Hoses + Suction Strainers',
+                'Bypass Manifolds, Fuel Transfer Drum & Spill Booms'
+              ]
             };
             const floodBarrierUnit = {
               role: 'Deployable Flood Barrier Task Force (Boston PWD + BPD Liaison)',
