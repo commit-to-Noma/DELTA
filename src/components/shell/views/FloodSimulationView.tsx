@@ -299,6 +299,38 @@ export const FloodSimulationView: React.FC = () => {
     ensureDisruptionComparison();
   }, [ensureDisruptionComparison]);
 
+  // Auto-persist initial Step 1 baseline snapshot to Forge KVS once per session so Rovo works immediately on fresh sites
+  const autoSeededKvsRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (autoSeededKvsRef.current || !disruptionComparison) return;
+    autoSeededKvsRef.current = true;
+    const activeDepth = disruptionComparison.disrupted.waterDepth;
+    let peak = 0;
+    for (let i = 0; i < activeDepth.length; i++) {
+      if (activeDepth[i] > peak) peak = activeDepth[i];
+    }
+    const atRiskFacilities = disruptionComparison.disrupted.hospitals
+      .filter((h) => h.status !== 'ACCESSIBLE')
+      .map((h) => h.name);
+    invoke('saveSimulationSnapshot', {
+      profileId: activeProfile.id,
+      activeDisruptionIds,
+      elapsedSeconds: activeProfile.durationSeconds,
+      peakDepthM: Math.round(peak * 1000) / 1000,
+      atRiskFacilities,
+      impassableRoadsCount: countImpassableCorridors(evaluateRoadPassability(dataset, activeDepth)),
+      currentStorageM3: disruptionComparison.disrupted.currentStorageM3,
+      totalDrainedM3: disruptionComparison.disrupted.cumulativeDrainageM3,
+      totalWaterVolumeM3: disruptionComparison.disrupted.currentStorageM3 + disruptionComparison.disrupted.cumulativeDrainageM3,
+      sector: 'Boston Longwood Medical Area & Muddy River Catchment (EPSG:26986)',
+      stormDepthMm: activeProfile.totalRainfallMm,
+      durationHours: activeProfile.durationHours,
+      cellResolutionM: dataset.metadata.grid.dx,
+      cellSpacingXM: dataset.metadata.grid.dx,
+      cellSpacingYM: dataset.metadata.grid.dy
+    }).catch(() => { /* non-fatal outside Forge */ });
+  }, [activeDisruptionIds, activeProfile, dataset, disruptionComparison]);
+
   const advanceSimulation = useCallback(
     (steps: number = 1) => {
       let state = simStateRef.current;

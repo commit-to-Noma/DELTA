@@ -246,7 +246,9 @@ function formatSimulationStatusResponse(run, maxAgeMs) {
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.',
+      fallbackAction: 'simulate-what-if',
+      fallbackHint: 'You may call simulate-what-if (rainfallScale: 1.0, blockagePercentage: 100) for an immediate live 10-minute 2D screening burst, and disclose it is a screening burst rather than a saved full-storm run.'
     };
   }
 
@@ -426,7 +428,9 @@ export async function evaluateInterventions(storageOverride = null, projectKey =
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.',
+      fallbackAction: 'simulate-what-if',
+      fallbackHint: 'You may call simulate-what-if (rainfallScale: 1.0, blockagePercentage: 100) for an immediate live 10-minute 2D screening burst, and disclose it is a screening burst rather than a saved full-storm run.'
     };
   }
   
@@ -436,7 +440,9 @@ export async function evaluateInterventions(storageOverride = null, projectKey =
     return {
       success: true,
       status: 'NO_RUN',
-      message: 'No saved run. Open DELTA Engine -> Compare Plans first.'
+      message: 'No saved run. Open DELTA Engine -> Compare Plans first.',
+      fallbackAction: 'simulate-what-if',
+      fallbackHint: 'You may call simulate-what-if (rainfallScale: 1.0, blockagePercentage: 100) for an immediate live 10-minute 2D screening burst, and disclose it is a screening burst rather than a saved full-storm run.'
     };
   }
 

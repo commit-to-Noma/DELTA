@@ -41,7 +41,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             </div>
 
             <p className="text-sm sm:text-base text-storm-300 leading-relaxed font-sans max-w-2xl mb-6">
-              Urban flash floods threaten entire districts, overwhelming stormwater networks, severing arterial roads, and isolating critical facilities. <strong className="text-storm-100 font-semibold">DELTA</strong> owns the 2D hydraulic physics and decision math; Jira, Confluence, and Rovo own the people, ICS Task Force dispatch, playbooks, and workflow governance.
+              Built for <strong className="text-storm-100 font-semibold">hospital healthcare operations, campus facilities teams, and emergency coordinators already running Jira</strong>. When extreme rain threatens ambulance bays or campus infrastructure, <strong className="text-storm-100 font-semibold">DELTA</strong> runs deterministic 2D flood physics inside Atlassian Forge (preloaded with Boston Longwood or any uploaded <strong className="text-storm-100 font-semibold">2 MB GeoJSON catchment</strong>) and dispatches natively across Jira Software, Jira Work Management, or JSM with Confluence playbooks, Rovo insights, and workflow governance.
             </p>
 
             {/* Primary CTA and Spec Buttons */}

@@ -556,6 +556,28 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     }
   };
 
+  const policyRecommendedPlanId = React.useMemo<PlanId | null>(() => {
+    if (!evaluationResult || isComputingEvaluation) return null;
+    const pids: PlanId[] = hasPlanCustom
+      ? ['plan-alpha', 'plan-beta', 'plan-gamma', 'plan-custom']
+      : ['plan-alpha', 'plan-beta', 'plan-gamma'];
+    const eligible = pids
+      .map((id) => ({
+        id,
+        d: id === 'plan-custom' ? customPlanDiff : evaluationResult.differentials[id]
+      }))
+      .filter(({ d }) => {
+        if (!d) return false;
+        const riseCm = (d.spatialDeflection?.maxAdverseDepthIncreaseM || 0) * 100;
+        const withinTolerance = maxAdverseRiseCm === 0
+          ? (d.spatialDeflection?.adverseCellCount || 0) === 0
+          : riseCm <= maxAdverseRiseCm + 0.05;
+        return withinTolerance && (d.avoidedSurfaceVolumeM3 >= 50 || d.protectedRoadCount > 0);
+      })
+      .sort((a, b) => (b.d?.avoidedSurfaceVolumeM3 || 0) - (a.d?.avoidedSurfaceVolumeM3 || 0));
+    return (eligible[0]?.id ?? evaluationResult.ranking.recommendedPlanId ?? null) as PlanId | null;
+  }, [customPlanDiff, evaluationResult, hasPlanCustom, isComputingEvaluation, maxAdverseRiseCm]);
+
   return (
     <div className="flex flex-col gap-2 h-full">
       <StageIntro
@@ -671,28 +693,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           const def = pid === 'plan-custom' && customPlanDef ? customPlanDef : AUTHORITATIVE_INTERVENTIONS[pid === 'plan-custom' ? 'plan-beta' : pid];
           const diff = pid === 'plan-custom' ? customPlanDiff : evaluationResult?.differentials[pid];
           const isSelected = selectedPlanId === pid;
-          const policyRecommendedId = (() => {
-            if (!evaluationResult || isComputingEvaluation) return null;
-            const pids: PlanId[] = hasPlanCustom
-              ? ['plan-alpha', 'plan-beta', 'plan-gamma', 'plan-custom']
-              : ['plan-alpha', 'plan-beta', 'plan-gamma'];
-            const eligible = pids
-              .map((id) => ({
-                id,
-                d: id === 'plan-custom' ? customPlanDiff : evaluationResult.differentials[id]
-              }))
-              .filter(({ d }) => {
-                if (!d) return false;
-                const riseCm = (d.spatialDeflection?.maxAdverseDepthIncreaseM || 0) * 100;
-                const withinTolerance = maxAdverseRiseCm === 0
-                  ? (d.spatialDeflection?.adverseCellCount || 0) === 0
-                  : riseCm <= maxAdverseRiseCm + 0.05;
-                return withinTolerance && (d.avoidedSurfaceVolumeM3 >= 50 || d.protectedRoadCount > 0);
-              })
-              .sort((a, b) => (b.d?.avoidedSurfaceVolumeM3 || 0) - (a.d?.avoidedSurfaceVolumeM3 || 0));
-            return eligible[0]?.id ?? evaluationResult.ranking.recommendedPlanId;
-          })();
-          const isRecommended = !isComputingEvaluation && !!evaluationResult && policyRecommendedId === pid;
+          const isRecommended = !isComputingEvaluation && !!evaluationResult && policyRecommendedPlanId === pid;
 
           return (
             <button
@@ -705,13 +706,13 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   : 'bg-onyx-900 border-onyx-800 hover:border-onyx-700'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-white truncate">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="font-mono text-xs font-bold text-white whitespace-nowrap shrink-0">
                   {def.name.split(':')[0]}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   {isRecommended && (
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 text-[9px] font-mono font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700/60 text-[9px] font-mono font-bold whitespace-nowrap">
                       RANK #1
                     </span>
                   )}
@@ -742,12 +743,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
               {diff ? (
                 <div className="space-y-1 mt-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
-                    <span className={diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-300'}>
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] font-mono">
+                    <span className={`whitespace-nowrap ${diff.avoidedSurfaceVolumeM3 > 0 ? 'text-emerald-400 font-bold' : 'text-storm-300'}`}>
                       {diff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
                       {diff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided
                     </span>
-                    <span className={diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}>
+                    <span className={`whitespace-nowrap ${diff.spatialDeflection.adverseCellCount > 0 ? 'text-amber-300 font-bold' : 'text-storm-300'}`}>
                       {diff.spatialDeflection.adverseCellCount > 0
                         ? `⚠ +${(diff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)}cm on ~${((diff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha`
                         : '0 adverse cells'}
@@ -983,7 +984,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 selectedCell={selectedCell}
                 selectedRoadId={selectedRoadId}
                 selectedFacilityId={selectedFacilityId}
-                stagedWorkOrders={workOrders.filter((w) => w.planId === selectedPlanId)}
+                stagedWorkOrders={
+                  selectedPlanId === 'plan-custom' && customActions.length > 0
+                    ? []
+                    : workOrders.filter((w) => w.planId === selectedPlanId)
+                }
                 customActions={selectedPlanId === 'plan-custom' ? customActions : []}
                 activePlanId={selectedPlanId}
                 onSelectCell={setSelectedCell}
@@ -1104,20 +1109,21 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <Trophy className="w-4 h-4 text-amber-400" />
                 <span className="font-bold text-sm text-white">
                   Plan Ranking Breakdown · Rank #1:{' '}
-                  {effectiveRanking.recommendedPlanId === 'plan-alpha'
+                  {(policyRecommendedPlanId || effectiveRanking.recommendedPlanId) === 'plan-alpha'
                     ? 'Plan Alpha'
-                    : effectiveRanking.recommendedPlanId === 'plan-beta'
+                    : (policyRecommendedPlanId || effectiveRanking.recommendedPlanId) === 'plan-beta'
                     ? 'Plan Beta'
-                    : effectiveRanking.recommendedPlanId === 'plan-gamma'
+                    : (policyRecommendedPlanId || effectiveRanking.recommendedPlanId) === 'plan-gamma'
                     ? 'Plan Gamma'
                     : 'Plan Custom'}
+                  {maxAdverseRiseCm > 0 ? ` (${maxAdverseRiseCm} cm policy)` : ''}
                 </span>
               </div>
               
               <div className="space-y-2 text-[11px]">
                 {/* Leading Plan Explanation */}
                 {(() => {
-                  const recommendedPlanId = effectiveRanking.recommendedPlanId;
+                  const recommendedPlanId = policyRecommendedPlanId || effectiveRanking.recommendedPlanId;
                   const recommendedPlan =
                     recommendedPlanId === 'plan-custom' && customPlanDef
                       ? customPlanDef
@@ -1146,7 +1152,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                       customPlanDiff.improvedHospitalCount > recommendedDiff.improvedHospitalCount);
 
                   let leadExplanation = '';
-                  if (customOutperformsZeroHarm && customPlanDiff && customPlanDef) {
+                  if (recommendedPlanId === 'plan-custom' && maxAdverseRiseCm > 0 && customPlanDiff && customPlanDef) {
+                    leadExplanation = `${customPlanDef.name} ranks #1 under the active ${maxAdverseRiseCm} cm policy tolerance (+${customPlanDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³ avoided, ${customPlanDiff.protectedRoadCount} corridor${customPlanDiff.protectedRoadCount === 1 ? '' : 's'} cleared, +${(customPlanDiff.spatialDeflection.maxAdverseDepthIncreaseM * 100).toFixed(1)} cm localized rise across ${formatAdverseArea(customPlanDiff.spatialDeflection.adverseCellCount, cellAreaM2)}).`;
+                  } else if (customOutperformsZeroHarm && customPlanDiff && customPlanDef) {
                     const hospClause = customPlanDiff.improvedHospitalCount > 0
                       ? ` and improves ${customPlanDiff.improvedHospitalCount} hospital access screening${customPlanDiff.improvedHospitalCount === 1 ? '' : 's'}`
                       : '';
@@ -1463,7 +1471,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             )}
 
-            {effectiveRanking.recommendedPlanId && selectedPlanId !== effectiveRanking.recommendedPlanId && (
+            {(policyRecommendedPlanId || effectiveRanking.recommendedPlanId) && selectedPlanId !== (policyRecommendedPlanId || effectiveRanking.recommendedPlanId) ? (
               <div className="bg-amber-950/50 border border-amber-600/80 rounded p-2.5 text-amber-200 text-[11px] space-y-1">
                 <div className="font-bold text-amber-300 uppercase">
                   Commander Override: Non-#1 Plan Selected
@@ -1471,14 +1479,23 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <p className="font-sans leading-snug">
                   The solver ranked{' '}
                   <strong>
-                    {effectiveRanking.recommendedPlanId === 'plan-custom' && customPlanDef
+                    {(policyRecommendedPlanId || effectiveRanking.recommendedPlanId) === 'plan-custom' && customPlanDef
                       ? customPlanDef.name
-                      : AUTHORITATIVE_INTERVENTIONS[effectiveRanking.recommendedPlanId as 'plan-alpha' | 'plan-beta' | 'plan-gamma']?.name}
+                      : AUTHORITATIVE_INTERVENTIONS[(policyRecommendedPlanId || effectiveRanking.recommendedPlanId) as 'plan-alpha' | 'plan-beta' | 'plan-gamma']?.name}
                   </strong>{' '}
                   #1 for this scenario. Document your engineering rationale below before recording this override.
                 </p>
               </div>
-            )}
+            ) : selectedPlanId === 'plan-custom' && maxAdverseRiseCm > 0 ? (
+              <div className="bg-cyan-950/50 border border-cyan-600/80 rounded p-2.5 text-cyan-200 text-[11px] space-y-1">
+                <div className="font-bold text-cyan-300 uppercase">
+                  Policy Tolerance Active ({maxAdverseRiseCm} cm): Plan Custom Ranked #1
+                </div>
+                <p className="font-sans leading-snug">
+                  Under the selected {maxAdverseRiseCm} cm policy tolerance, Plan Custom ranks #1. Confirm your engineering rationale for the localized deflection below before recording.
+                </p>
+              </div>
+            ) : null}
 
             <div className="bg-onyx-950 border border-onyx-800 rounded-md p-3.5 space-y-3 text-[11px]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2.5 border-b border-onyx-800/80">
@@ -1490,7 +1507,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="space-y-1 sm:text-right">
                   <span className="text-[9px] uppercase tracking-wider text-storm-400 block">Scenario Integrity</span>
                   <div className="text-cyan-300 font-bold break-all">{activeScenarioHash}</div>
-                  <div className="text-storm-300 text-[10px]">Disruptions: {evaluationResult.simulationMetadata.disruptionId}</div>
+                  <div className="text-storm-300 text-[10px]">
+                    Disruptions:{' '}
+                    {activeDisruptions.length > 0
+                      ? activeDisruptions.map((d) => d.name.replace(/\s*\(.*?\)/g, '')).join(', ')
+                      : 'None (Nominal)'}
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2.5">
