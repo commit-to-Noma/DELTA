@@ -42,8 +42,18 @@ export const App: React.FC = () => {
     currentMode === 'app'
       ? 'min-h-[840px]'
       : currentMode === 'panel' || currentMode === 'validator'
-        ? 'min-h-[360px]'
+        ? ''
         : 'min-h-screen';
+
+  useEffect(() => {
+    const isEmbeddedPanel = currentMode === 'panel' || currentMode === 'validator';
+    document.documentElement.classList.toggle('delta-embedded-panel', isEmbeddedPanel);
+    document.body.classList.toggle('delta-embedded-panel', isEmbeddedPanel);
+    return () => {
+      document.documentElement.classList.remove('delta-embedded-panel');
+      document.body.classList.remove('delta-embedded-panel');
+    };
+  }, [currentMode]);
 
   useEffect(() => {
     async function checkForgeContext() {
@@ -109,7 +119,7 @@ export const App: React.FC = () => {
           <ValidatorConfig context={validatorContext} />
         </React.Suspense>
       ) : currentMode === 'panel' ? (
-        <div className="max-w-4xl mx-auto">
+        <div className="w-full">
           <IssuePanel initialIssueKey={activeIssueKey} onOpenFullApp={handleOpenFullApp} />
         </div>
       ) : currentMode === 'landing' ? (

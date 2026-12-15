@@ -40,6 +40,14 @@
   }
 }
 
+html.delta-embedded-panel,
+body.delta-embedded-panel,
+body.delta-embedded-panel #root {
+  background-color: transparent !important;
+  min-height: auto !important;
+  height: auto !important;
+}
+
 /* Lightweight GPU-composited landing animations */
 @keyframes deltaFadeUp {
   from {

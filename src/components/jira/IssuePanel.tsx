@@ -245,7 +245,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
     : null;
 
   return (
-    <div className={`${darkTheme ? 'bg-onyx-950 text-storm-100 border-onyx-800' : 'bg-white text-gray-900 border-gray-200'} border rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm`}>
+    <div className={`${darkTheme ? 'bg-onyx-950 text-storm-100 border-onyx-800' : 'bg-white text-gray-900 border-gray-200'} w-full border rounded-lg p-4 font-sans text-sm space-y-4 shadow-sm`}>
       {/* Top Banner / Header */}
       <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b ${darkTheme ? 'border-onyx-800' : 'border-gray-200'} pb-3`}>
         <div className="flex items-center gap-2">

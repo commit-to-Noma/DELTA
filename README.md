@@ -97,7 +97,7 @@
 ### 10-Second Admin Toggles for Blank Cloud Test Sites & Optional Gate
 1. **Install on Jira & Confluence:** Install DELTA on your target Atlassian Cloud site via the Forge Shareable Install Link *(added upon final production freeze)* or `forge install -e production --site <your-site>.atlassian.net --product jira` (and `--product confluence` for audit export).
 2. **Enable Rovo & MCP Access (Two 10-Second Admin Toggles):**
-   * **Rovo Agent:** **Admin → AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group. *(If you ask Rovo before opening DELTA Engine, Rovo automatically runs a live `<2s` `simulate-what-if` screening burst.)*
+   * **Rovo Agent:** **Admin → AI and Rovo → Agents → DELTA Hydraulic Advisor → Add to group** → add your Jira users group. *(If you ask Rovo before opening DELTA Engine, Rovo automatically runs a live `<2s` `simulate-what-if` screening burst. Installing DELTA on both Jira and Confluence on the same site registers the Rovo agent for each product; select either `DELTA Hydraulic Advisor` entry.)*
    * **Atlassian MCP (`rovo:mcp`):** **Admin → Connected Apps → delta-decision-engine → Tools** → toggle **Expose tools to MCP-compatible apps** ON.
 3. **Optional Workflow Approval Gate:** **Project Settings → Workflows → Edit workflow → Done** transition → **Validate details → Add rule → Marketplace Rules → DELTA Decision Record Approval Gate → Add** (confirm **Allow Jira Administrators as an approver fallback** is checked, or assign users to `Incident Commanders`) → **Update workflow**. Test on [`PLAT-33525`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33525) (**Blocked**) vs. [`PLAT-33522`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33522) (**Passes**).
 
