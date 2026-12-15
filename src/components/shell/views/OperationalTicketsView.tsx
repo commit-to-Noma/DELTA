@@ -84,8 +84,10 @@ export const OperationalTicketsView: React.FC = () => {
         (d: any) => d.decisionId === wo.decisionId || d.id === wo.decisionId
       );
       let storedConfluenceUrl: string | undefined;
+      let storedMapPngDataUrl: string | undefined;
       try {
         storedConfluenceUrl = localStorage.getItem('delta_confluence_audit_url') || undefined;
+        storedMapPngDataUrl = sessionStorage.getItem('delta_latest_map_png') || undefined;
       } catch { /* non-fatal */ }
       const confluenceUrl =
         matchedDecision?.confluenceUrl ||
@@ -95,7 +97,8 @@ export const OperationalTicketsView: React.FC = () => {
       const res: any = await invokeSafe('createDispatchTicket', {
         decisionId: wo.decisionId,
         equipment: wo.tacticalEquipment,
-        ...(confluenceUrl ? { confluenceUrl } : {})
+        ...(confluenceUrl ? { confluenceUrl } : {}),
+        ...(storedMapPngDataUrl ? { mapPngDataUrl: storedMapPngDataUrl } : {})
       });
       if (res?.success && res.issueKey) {
         const specialistSubtasks = Array.isArray(res.specialistSubtasks) ? res.specialistSubtasks : [];

@@ -94,6 +94,7 @@ interface SplitComparisonCanvasProps {
   selectedRoadId: string | null;
   selectedFacilityId: string | null;
   stagedWorkOrders?: OperationalWorkOrder[];
+  customActions?: { id: string; row: number; col: number; type: string; strength?: number }[];
   activePlanId?: 'plan-alpha' | 'plan-beta' | 'plan-gamma' | 'plan-custom' | null;
   onSelectCell: (cell: { row: number; col: number } | null) => void;
   onSelectRoad: (road: RoadSegment | null) => void;
@@ -113,6 +114,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
   selectedRoadId,
   selectedFacilityId,
   stagedWorkOrders = [],
+  customActions = [],
   activePlanId = null,
   onSelectCell,
   onSelectRoad,
@@ -269,6 +271,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
                 selectedRoadId={selectedRoadId}
                 selectedFacilityId={selectedFacilityId}
                 stagedWorkOrders={stagedWorkOrders}
+                customActions={customActions}
                 activePlanId={activePlanId}
                 onCellHover={handleHover}
                 onCellClick={handleClick}
@@ -308,6 +311,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
                 selectedRoadId={selectedRoadId}
                 selectedFacilityId={selectedFacilityId}
                 stagedWorkOrders={stagedWorkOrders}
+                customActions={customActions}
                 activePlanId={activePlanId}
                 onCellHover={handleHover}
                 onCellClick={handleClick}
@@ -400,6 +404,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             selectedRoadId={selectedRoadId}
             selectedFacilityId={selectedFacilityId}
             stagedWorkOrders={stagedWorkOrders}
+            customActions={customActions}
             activePlanId={activePlanId}
             onCellHover={handleHover}
             onCellClick={handleClick}
@@ -437,6 +442,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             selectedRoadId={selectedRoadId}
             selectedFacilityId={selectedFacilityId}
             stagedWorkOrders={stagedWorkOrders}
+            customActions={customActions}
             activePlanId={activePlanId}
             onCellHover={handleHover}
             onCellClick={handleClick}

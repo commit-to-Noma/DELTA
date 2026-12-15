@@ -1340,6 +1340,7 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
 
     const createdPayloads: any[] = [];
     const remoteLinks: any[] = [];
+    const attachments: any[] = [];
     const jiraClient = {
       async searchJira() { return []; },
       async requestJira(path: string, opts: any) {
@@ -1360,6 +1361,10 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
           remoteLinks.push(opts.body);
           return { id: 901 };
         }
+        if (path === '/rest/api/3/issue/PLAT-200/attachments') {
+          attachments.push({ headers: opts.headers, body: opts.body });
+          return [{ id: 'att-1' }];
+        }
         return {};
       },
       async getAssignableUsersWithWorkload() {
@@ -1375,12 +1380,16 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
       {
         decisionId: 'DEC-CUSTOM-CONFLUENCE',
         projectKey: 'PLAT',
-        confluenceUrl: 'https://one-atlas-xttm.atlassian.net/wiki/spaces/SD/pages/12345'
+        confluenceUrl: 'https://one-atlas-xttm.atlassian.net/wiki/spaces/SD/pages/12345',
+        mapPngDataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
       },
       { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
     );
 
     expect(res.success).toBe(true);
+    expect(res.mapAttachmentUploaded).toBe(true);
+    expect(attachments).toHaveLength(1);
+    expect(attachments[0].headers['X-Atlassian-Token']).toBe('no-check');
     expect(remoteLinks).toHaveLength(1);
     expect(remoteLinks[0].object.url).toBe('https://one-atlas-xttm.atlassian.net/wiki/spaces/SD/pages/12345');
     expect(createdPayloads.length).toBeGreaterThan(1);

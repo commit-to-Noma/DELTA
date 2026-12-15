@@ -186,6 +186,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
   const [rovoSnapshotSavedAt, setRovoSnapshotSavedAt] = useState<string | null>(null);
   const [elapsedEvalSeconds, setElapsedEvalSeconds] = useState<number>(0);
   const [publishToConfluence, setPublishToConfluence] = useState<boolean>(false);
+  const confluenceUserToggledRef = React.useRef<boolean>(false);
+  const [maxAdverseRiseCm, setMaxAdverseRiseCm] = useState<0 | 3 | 5>(0);
   const [confluenceNotice, setConfluenceNotice] = useState<string | null>(null);
   const [confluenceSpaceKey, setConfluenceSpaceKey] = useState<string>('');
   const [confluencePageUrl, setConfluencePageUrl] = useState<string | null>(null);
@@ -200,6 +202,24 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       setComparisonMode('delta');
     }
   }, [evaluationResult]);
+
+  useEffect(() => {
+    let active = true;
+    invokeSafe('getSiteReadiness')
+      .then((res: any) => {
+        if (!active || confluenceUserToggledRef.current) return;
+        const hasConfluence = Boolean(
+          res?.confluenceReady ||
+          (Array.isArray(res?.confluenceSpaces) && res.confluenceSpaces.length > 0) ||
+          (Array.isArray(res?.spaces) && res.spaces.length > 0)
+        );
+        if (hasConfluence) {
+          setPublishToConfluence(true);
+        }
+      })
+      .catch(() => { /* non-fatal outside Forge */ });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (customActions.length === 0 || !evaluationResult) {
@@ -617,6 +637,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             disabled={!evaluationResult || isComputingEvaluation}
             onClick={() => {
               setApprovalError(null);
+              try {
+                const canvasEl = document.querySelector('[data-testid="step2-comparison-map"] canvas') as HTMLCanvasElement | null;
+                if (canvasEl && typeof canvasEl.toDataURL === 'function') {
+                  const dataUrl = canvasEl.toDataURL('image/png');
+                  if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
+                    sessionStorage.setItem('delta_latest_map_png', dataUrl);
+                  }
+                }
+              } catch { /* non-fatal canvas export */ }
               setIsApprovalModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-safety-orange hover:bg-orange-600 text-white text-[11px] font-mono font-bold transition-colors disabled:opacity-50"
@@ -642,7 +671,28 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           const def = pid === 'plan-custom' && customPlanDef ? customPlanDef : AUTHORITATIVE_INTERVENTIONS[pid === 'plan-custom' ? 'plan-beta' : pid];
           const diff = pid === 'plan-custom' ? customPlanDiff : evaluationResult?.differentials[pid];
           const isSelected = selectedPlanId === pid;
-          const isRecommended = !isComputingEvaluation && !!evaluationResult && evaluationResult.ranking.recommendedPlanId === pid;
+          const policyRecommendedId = (() => {
+            if (!evaluationResult || isComputingEvaluation) return null;
+            const pids: PlanId[] = hasPlanCustom
+              ? ['plan-alpha', 'plan-beta', 'plan-gamma', 'plan-custom']
+              : ['plan-alpha', 'plan-beta', 'plan-gamma'];
+            const eligible = pids
+              .map((id) => ({
+                id,
+                d: id === 'plan-custom' ? customPlanDiff : evaluationResult.differentials[id]
+              }))
+              .filter(({ d }) => {
+                if (!d) return false;
+                const riseCm = (d.spatialDeflection?.maxAdverseDepthIncreaseM || 0) * 100;
+                const withinTolerance = maxAdverseRiseCm === 0
+                  ? (d.spatialDeflection?.adverseCellCount || 0) === 0
+                  : riseCm <= maxAdverseRiseCm + 0.05;
+                return withinTolerance && (d.avoidedSurfaceVolumeM3 >= 50 || d.protectedRoadCount > 0);
+              })
+              .sort((a, b) => (b.d?.avoidedSurfaceVolumeM3 || 0) - (a.d?.avoidedSurfaceVolumeM3 || 0));
+            return eligible[0]?.id ?? evaluationResult.ranking.recommendedPlanId;
+          })();
+          const isRecommended = !isComputingEvaluation && !!evaluationResult && policyRecommendedId === pid;
 
           return (
             <button
@@ -724,6 +774,76 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           );
         })}
       </div>
+
+      {/* Compact 1-Row Outcome Scoreboard + Policy Tolerance Toggle */}
+      {evaluationResult && selectedPlanMetrics && (
+        <div className="bg-onyx-900 border border-onyx-800 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+          {(() => {
+            const baseAtRiskHosp = evaluationResult.baseline.hospitals.filter((h) => h.status !== 'ACCESSIBLE');
+            const planAtRiskHosp = selectedPlanMetrics.hospitals.filter((h) => h.status !== 'ACCESSIBLE');
+            const baseReachable = 5 - baseAtRiskHosp.length;
+            const planReachable = 5 - planAtRiskHosp.length;
+            const clearedHosp = baseAtRiskHosp
+              .filter((bh) => !planAtRiskHosp.some((ph) => ph.name === bh.name))
+              .map((h) => h.name);
+
+            const baseImpassable = evaluationResult.baseline.impassableRoadCount;
+            const planImpassable = selectedPlanMetrics.impassableRoadCount;
+            const totalCorridors = new Set(evaluationResult.baseline.roads.map((r) => r.name)).size || 5;
+            const basePassable = Math.max(0, totalCorridors - baseImpassable);
+            const planPassable = Math.max(0, totalCorridors - planImpassable);
+            const clearedCorr = selectedDiff?.roadTransitions?.improvedRoadNames || [];
+
+            return (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-storm-300">Hospitals Reachable:</span>
+                  <span className={`font-bold ${planReachable > baseReachable ? 'text-emerald-300' : 'text-white'}`}>
+                    {baseReachable}/5 → {planReachable}/5
+                  </span>
+                  {clearedHosp.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/70 text-[10px] text-emerald-300 font-bold">
+                      +{clearedHosp.join(', ')}
+                    </span>
+                  )}
+                </div>
+                <span className="text-onyx-700">|</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-storm-300">Passable Corridors:</span>
+                  <span className={`font-bold ${planPassable > basePassable ? 'text-emerald-300' : 'text-white'}`}>
+                    {basePassable}/{totalCorridors} → {planPassable}/{totalCorridors}
+                  </span>
+                  {clearedCorr.length > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/70 text-[10px] text-emerald-300 font-bold">
+                      +{clearedCorr.join(', ')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] text-storm-300 uppercase">Policy Tolerance:</span>
+            <div className="inline-flex bg-onyx-950 border border-onyx-700 rounded p-0.5 text-[10px]" role="group" aria-label="Max adverse rise policy tolerance">
+              {([0, 3, 5] as const).map((cm) => (
+                <button
+                  key={cm}
+                  type="button"
+                  onClick={() => setMaxAdverseRiseCm(cm)}
+                  className={`px-2 py-0.5 rounded transition-colors ${
+                    maxAdverseRiseCm === cm
+                      ? 'bg-safety-orange text-white font-bold'
+                      : 'text-storm-300 hover:text-white'
+                  }`}
+                >
+                  {cm === 0 ? '0 cm Zero-Harm' : `${cm} cm`}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <HydraulicPayoffCard
         compact
@@ -850,24 +970,27 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
             </div>
           ) : (
-            <SplitComparisonCanvas
-              dataset={dataset}
-              baselineWaterDepth={evaluationResult.baseline.waterDepth}
-              planWaterDepth={selectedPlanMetrics.waterDepth}
-              planShortLabel={planShortLabel}
-              baselineLabel="CURRENT SITUATION (NO ACTION)"
-              activeLayers={canvasLayers}
-              comparisonMode={comparisonMode}
-              onChangeComparisonMode={setComparisonMode}
-              selectedCell={selectedCell}
-              selectedRoadId={selectedRoadId}
-              selectedFacilityId={selectedFacilityId}
-              stagedWorkOrders={workOrders}
-              activePlanId={selectedPlanId}
-              onSelectCell={setSelectedCell}
-              onSelectRoad={(road) => setSelectedRoadId(road ? road.roadId : null)}
-              onSelectFacility={(fac) => setSelectedFacilityId(fac ? fac.facilityId : null)}
-            />
+            <div data-testid="step2-comparison-map" className="flex-1 flex flex-col min-h-0">
+              <SplitComparisonCanvas
+                dataset={dataset}
+                baselineWaterDepth={evaluationResult.baseline.waterDepth}
+                planWaterDepth={selectedPlanMetrics.waterDepth}
+                planShortLabel={planShortLabel}
+                baselineLabel="CURRENT SITUATION (NO ACTION)"
+                activeLayers={canvasLayers}
+                comparisonMode={comparisonMode}
+                onChangeComparisonMode={setComparisonMode}
+                selectedCell={selectedCell}
+                selectedRoadId={selectedRoadId}
+                selectedFacilityId={selectedFacilityId}
+                stagedWorkOrders={workOrders.filter((w) => w.planId === selectedPlanId)}
+                customActions={selectedPlanId === 'plan-custom' ? customActions : []}
+                activePlanId={selectedPlanId}
+                onSelectCell={setSelectedCell}
+                onSelectRoad={(road) => setSelectedRoadId(road ? road.roadId : null)}
+                onSelectFacility={(fac) => setSelectedFacilityId(fac ? fac.facilityId : null)}
+              />
+            </div>
           )}
         </div>
 
@@ -1387,7 +1510,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   <span className="text-[9px] uppercase text-storm-300 block">Localized Diversion</span>
                   <span className="text-amber-300 font-bold text-xs">
                     {selectedDiff.spatialDeflection.adverseCellCount > 0
-                      ? `~${((selectedDiff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha (${selectedDiff.spatialDeflection.adverseCellCount} blocks)`
+                      ? `~${((selectedDiff.spatialDeflection.adverseCellCount * dataset.metadata.grid.dx * (dataset.metadata.grid.dy ?? dataset.metadata.grid.dx)) / 10000).toFixed(2)} ha (${selectedDiff.spatialDeflection.adverseCellCount} grid cells)`
                       : 'None'}
                   </span>
                 </div>
@@ -1401,8 +1524,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
             <div className="pt-1 space-y-2">
               <label className="flex items-center gap-2 text-[11px] text-storm-200 cursor-pointer">
-                <input type="checkbox" checked={publishToConfluence} onChange={(e) => setPublishToConfluence(e.target.checked)} />
-                <span>Publish audit page to Confluence (opt-in, OFF by default)</span>
+                <input
+                  type="checkbox"
+                  checked={publishToConfluence}
+                  onChange={(e) => {
+                    confluenceUserToggledRef.current = true;
+                    setPublishToConfluence(e.target.checked);
+                  }}
+                />
+                <span>Publish audit playbook to Confluence</span>
               </label>
               {publishToConfluence && (
                 <input type="text" value={confluenceSpaceKey} onChange={(e) => setConfluenceSpaceKey(e.target.value)} placeholder="Space key (optional: first available space is auto-discovered)" aria-label="Confluence space key (optional)" className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-[11px] text-storm-100 placeholder-storm-500 focus:outline-none focus:border-cyan-500" />

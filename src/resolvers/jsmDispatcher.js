@@ -88,11 +88,12 @@ function buildCrewMentionNodes(member) {
   const displayName = member?.user?.displayName || member?.user?.accountId || 'Task Force Leader';
   const accountId = member?.user?.accountId || '';
   const leadWorkload = formatWorkloadBadge(member?.openTicketCount ?? member?.activeTasks);
+  const leadRoleLabel = member?.selectedVia === 'COMPONENT_LEAD' ? 'Component Lead' : 'Lead';
   const nodes = [
     ...(accountId
       ? [{ type: 'mention', attrs: { id: accountId, text: `@${displayName}` } }]
       : [{ type: 'text', text: displayName }]),
-    { type: 'text', text: ` (Lead · ${leadWorkload})` }
+    { type: 'text', text: ` (${leadRoleLabel} · ${leadWorkload})` }
   ];
   const crewmates = Array.isArray(member?.crewMembers) ? member.crewMembers : [];
   for (const mate of crewmates) {
@@ -535,6 +536,39 @@ export function buildSpecialistSubtaskAdf({
       buildSubtaskTaskListAdf(member, resolvedLocation, checklistSeed)
     ]
   };
+}
+
+async function attachFloodMapPngSafely(issueKey, mapPngDataUrl, { customJiraClient, hasForgeRuntime }) {
+  if (!issueKey || typeof mapPngDataUrl !== 'string' || !mapPngDataUrl.includes('base64,')) {
+    return false;
+  }
+  try {
+    const rawBase64 = mapPngDataUrl.split('base64,')[1];
+    if (!rawBase64) return false;
+    const buffer = Buffer.from(rawBase64, 'base64');
+    if (buffer.length === 0) return false;
+    const formData = new FormData();
+    formData.append('file', new Blob([buffer], { type: 'image/png' }), 'delta-flood-impact-map.png');
+    if (customJiraClient?.requestJira) {
+      await customJiraClient.requestJira(`/rest/api/3/issue/${issueKey}/attachments`, {
+        method: 'POST',
+        headers: { 'X-Atlassian-Token': 'no-check' },
+        body: formData
+      });
+      return true;
+    }
+    if (hasForgeRuntime) {
+      const resp = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/attachments`, {
+        method: 'POST',
+        headers: { 'X-Atlassian-Token': 'no-check', Accept: 'application/json' },
+        body: /** @type {any} */ (formData)
+      });
+      return resp.ok;
+    }
+  } catch (attachErr) {
+    console.warn(`[DELTA] Map PNG attachment skipped for ${issueKey}:`, attachErr?.message || attachErr);
+  }
+  return false;
 }
 
 /**
@@ -999,6 +1033,11 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     );
   }
 
+  // 9a-ter. Attach Step 2 Signed Δh Flood Map PNG if provided (non-fatal)
+  const mapAttachmentUploaded = dispatchOrder.mapPngDataUrl
+    ? await attachFloodMapPngSafely(createdIssue.key, dispatchOrder.mapPngDataUrl, { customJiraClient, hasForgeRuntime })
+    : false;
+
   // 9a. Attach Confluence Emergency SOP / Audit link onto the Jira ticket if present
   const confluenceUrl = dispatchOrder.confluenceUrl || decision?.confluencePageUrl || decision?.confluenceAuditUrl || null;
   if (confluenceUrl) {
@@ -1148,6 +1187,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {}),
     ...(linkedWorkItems.length > 0 ? { linkedWorkItems } : {}),
     watchersAddedCount,
+    mapAttachmentUploaded,
     schedule: {
       startDate: screenFields.startDate,
       dueDate: dueDateToday,
@@ -1196,6 +1236,7 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     ...(subtaskWarnings.length > 0 ? { subtaskWarnings } : {}),
     ...(linkedWorkItems.length > 0 ? { linkedWorkItems } : {}),
     watchersAddedCount,
+    mapAttachmentUploaded,
     schedule: {
       startDate: screenFields.startDate,
       dueDate: dueDateToday,

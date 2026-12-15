@@ -720,11 +720,13 @@ export function resolveNativeJiraRoutingForPlan(
     const anyLeadComp = unusedLeadComp || roleComps.find((c) => c?.lead?.accountId && (!commanderAccountId || nonCommanderUsers.length < roleSplit.length || c.lead.accountId !== commanderAccountId)) || roleComps.find((c) => c?.lead?.accountId);
 
     let pickedUser = null;
+    let selectedVia = 'LOWEST_WORKLOAD';
     let componentId = anyLeadComp?.id || roleComps[0]?.id || null;
     let componentName = anyLeadComp?.name || roleComps[0]?.name || null;
 
     if (unusedLeadComp) {
       hasComponentLead = true;
+      selectedVia = 'COMPONENT_LEAD';
       usedAccountIds.add(unusedLeadComp.lead.accountId);
       const u = workloadById.get(unusedLeadComp.lead.accountId);
       pickedUser = {
@@ -735,6 +737,7 @@ export function resolveNativeJiraRoutingForPlan(
       hasLeastLoaded = true;
       const unusedUser = sortedUsers.find((u) => !usedAccountIds.has(u.accountId));
       const fallbackLeadUser = !unusedUser && anyLeadComp?.lead?.accountId ? anyLeadComp.lead : null;
+      if (!unusedUser && fallbackLeadUser) selectedVia = 'COMPONENT_LEAD';
       const chosen = unusedUser || fallbackLeadUser || sortedUsers[0];
       if (chosen?.accountId) {
         usedAccountIds.add(chosen.accountId);
@@ -746,6 +749,7 @@ export function resolveNativeJiraRoutingForPlan(
       }
     } else if (anyLeadComp?.lead?.accountId) {
       hasComponentLead = true;
+      selectedVia = 'COMPONENT_LEAD';
       pickedUser = {
         accountId: anyLeadComp.lead.accountId,
         displayName: anyLeadComp.lead.displayName || anyLeadComp.lead.accountId
@@ -763,6 +767,7 @@ export function resolveNativeJiraRoutingForPlan(
         agency: role.agency,
         componentId,
         componentName,
+        selectedVia,
         roleBrief: role.roleBrief,
         toolsToBring: role.tools,
         user: pickedUser,

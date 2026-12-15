@@ -629,13 +629,13 @@ export const FloodSimulationView: React.FC = () => {
           {/* Crisp 1-line Scenario Baseline/Disruption Banner */}
           <div
             data-testid="step1-scenario-banner"
-            className={`px-2.5 py-1 rounded border text-[10px] font-mono font-bold tracking-wider uppercase flex items-center justify-between gap-2 ${
+            className={`px-2.5 py-1 rounded border text-[10px] font-mono font-bold tracking-wider uppercase flex flex-wrap items-center justify-between gap-2 ${
               activeDisruptionIds.length > 0
                 ? 'bg-safety-orange/15 border-safety-orange/50 text-orange-200'
                 : 'bg-cyan-950/50 border-cyan-800/60 text-cyan-200'
             }`}
           >
-            <span className="truncate">
+            <span>
               SIMULATED {plainStormLabel(activeProfile).toUpperCase()} ·{' '}
               {activeDisruptionIds.length === 0
                 ? 'ALL DRAINS OPEN (BASELINE)'
@@ -643,8 +643,8 @@ export const FloodSimulationView: React.FC = () => {
             </span>
             <span className="text-[10px] font-mono text-cyan-200 shrink-0">
               {stageMode === 'live-playback' || nx < 64
-                ? `Solver grid: native ${dataset.metadata.grid.dx.toFixed(1)} m × ${dataset.metadata.grid.dy.toFixed(1)} m (${nx}×${ny})`
-                : `Solver grid: coarsened ${(dataset.metadata.grid.dx * 2).toFixed(1)} m × ${(dataset.metadata.grid.dy * 2).toFixed(1)} m (${nx / 2}×${ny / 2} → ${nx}×${ny} display)`}
+                ? `25m native · ${nx}×${ny}`
+                : `50m solve · ${nx}×${ny} display`}
             </span>
           </div>
 

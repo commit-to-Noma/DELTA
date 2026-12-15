@@ -959,10 +959,11 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
     ctx.rect(clipLeft, clipTop, Math.max(0, clipRight - clipLeft), Math.max(0, clipBottom - clipTop));
     ctx.clip();
 
-    // 8B. Render Staged Operational Work Orders & Intervention Targets (deduped per grid cell)
+    // 8B. Render Staged Operational Work Orders & Intervention Targets (filtered by activePlanId when set, deduped per grid cell)
     if (activeLayers.workOrders !== false && stagedWorkOrders && stagedWorkOrders.length > 0) {
       const dedupedByCell = new Map<string, OperationalWorkOrder>();
       for (const wo of stagedWorkOrders) {
+        if (activePlanId && wo.planId !== activePlanId) continue;
         dedupedByCell.set(`${wo.targetLocation.gridCell[0]},${wo.targetLocation.gridCell[1]}`, wo);
       }
       for (const wo of dedupedByCell.values()) {
@@ -1155,41 +1156,56 @@ export const GeographicSimulationCanvas: React.FC<GeographicSimulationCanvasProp
           }
         }
         
-        // Draw clean ANSI/NAPSG vector icon based on action type
+        // Draw bold, high-contrast vector icon based on action type
         ctx.save();
         if (a.type === 'PUMP') {
+          // Outer halo + bold cyan mobile pump housing
+          ctx.fillStyle = 'rgba(6, 182, 212, 0.25)';
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(13, cellSize * 1.4), 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.fillStyle = '#0891b2';
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+          ctx.arc(px, py, 9, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 10px sans-serif';
+          ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('P', px, py + 0.5);
 
+          // Short directional discharge arrow pointing outward (north-east toward outlet)
           ctx.strokeStyle = '#67e8f9';
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.moveTo(px - 3.5, py - 9.5);
-          ctx.lineTo(px, py - 13);
-          ctx.lineTo(px + 3.5, py - 9.5);
+          ctx.moveTo(px + 6, py - 6);
+          ctx.lineTo(px + 18, py - 18);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px + 11, py - 18);
+          ctx.lineTo(px + 18, py - 18);
+          ctx.lineTo(px + 18, py - 11);
           ctx.stroke();
         } else if (a.type === 'BARRIER') {
+          // Bold deployable barrier wall segment (~2.5 cells wide) with dark outline + orange hazard stripes
+          const wallHalfW = Math.max(14, cellSize * 1.35);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(px - wallHalfW - 2, py - 7, wallHalfW * 2 + 4, 14);
           ctx.fillStyle = '#f97316';
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.5;
-          ctx.fillRect(px - 8, py - 4.5, 16, 9);
-          ctx.strokeRect(px - 8, py - 4.5, 16, 9);
+          ctx.lineWidth = 1.8;
+          ctx.fillRect(px - wallHalfW, py - 5, wallHalfW * 2, 10);
+          ctx.strokeRect(px - wallHalfW, py - 5, wallHalfW * 2, 10);
           ctx.beginPath();
-          ctx.moveTo(px - 4.5, py + 4.5);
-          ctx.lineTo(px - 0.5, py - 4.5);
-          ctx.moveTo(px + 1, py + 4.5);
-          ctx.lineTo(px + 5, py - 4.5);
+          for (let sx = -wallHalfW + 4; sx < wallHalfW - 2; sx += 7) {
+            ctx.moveTo(px + sx, py + 5);
+            ctx.lineTo(px + sx + 4, py - 5);
+          }
           ctx.stroke();
         } else {
           // BLOCKAGE: Red hazard circle + white X
