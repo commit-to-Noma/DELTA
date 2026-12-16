@@ -509,9 +509,40 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       sector: `${dataset.catchmentName} (${dataset.metadata.spatialReference.authoritativeProjectedCRS})`,
       provenance: evaluationResult.simulationMetadata.provenance
     };
+    const screenedProtectedRoadNames = screenedComparison
+      ? screenedComparison.improvedRoadNames
+      : selectedDiff.protectedRoadNames;
+    const screenedProtectedRoadCount = screenedProtectedRoadNames.length;
+    const screenedBaseImpassable =
+      screenedComparison?.baseImpassableCount ?? evaluationResult.baseline.impassableRoadCount;
+    const screenedPlanImpassable =
+      screenedComparison?.planImpassableCount ?? selectedPlanMetrics.impassableRoadCount;
+
+    const baselineSnap = {
+      ...toDecisionSnapshotMetrics(evaluationResult.baseline),
+      impassableRoadCount: screenedBaseImpassable
+    };
+    const customDiffSnap = customPlanDiff
+      ? {
+          ...toDecisionSnapshotDifferential(customPlanDiff),
+          ...(selectedPlanId === 'plan-custom'
+            ? {
+                protectedRoadCount: screenedProtectedRoadCount,
+                protectedRoadNames: screenedProtectedRoadNames
+              }
+            : {})
+        }
+      : null;
+    const customMetricsSnap = customPlanMetrics
+      ? {
+          ...toDecisionSnapshotMetrics(customPlanMetrics),
+          ...(selectedPlanId === 'plan-custom' ? { impassableRoadCount: screenedPlanImpassable } : {})
+        }
+      : null;
+
     const evaluationSnapshot = {
       canonicalScenario,
-      baseline: toDecisionSnapshotMetrics(evaluationResult.baseline),
+      baseline: baselineSnap,
       planAlpha: toDecisionSnapshotMetrics(evaluationResult.planAlpha),
       planBeta: toDecisionSnapshotMetrics(evaluationResult.planBeta),
       planGamma: toDecisionSnapshotMetrics(evaluationResult.planGamma),
@@ -519,9 +550,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         'plan-alpha': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-alpha']),
         'plan-beta': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-beta']),
         'plan-gamma': toDecisionSnapshotDifferential(evaluationResult.differentials['plan-gamma']),
-        ...(customPlanDiff ? { 'plan-custom': toDecisionSnapshotDifferential(customPlanDiff) } : {})
+        ...(customDiffSnap ? { 'plan-custom': customDiffSnap } : {})
       },
-      ...(customPlanMetrics ? { planCustom: toDecisionSnapshotMetrics(customPlanMetrics) } : {})
+      ...(customMetricsSnap ? { planCustom: customMetricsSnap } : {})
     };
     const payload = {
       chosenPlan: {
@@ -531,18 +562,19 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       },
       canonicalScenario,
       baselineMetrics: {
-        ...toDecisionSnapshotMetrics(evaluationResult.baseline),
+        ...baselineSnap,
         totalDrainedM3: evaluationResult.baseline.cumulativeDrainageM3,
       },
       interventionMetrics: {
         ...toDecisionSnapshotMetrics(selectedPlanMetrics),
+        impassableRoadCount: screenedPlanImpassable,
         totalDrainedM3: selectedPlanMetrics.cumulativeDrainageM3,
       },
       differentialMetrics: {
         avoidedSurfaceVolumeM3: selectedDiff.avoidedSurfaceVolumeM3,
         peakDepthReductionM: selectedDiff.peakDepthReductionM,
-        protectedRoadCount: selectedDiff.protectedRoadCount,
-        protectedRoadNames: selectedDiff.protectedRoadNames
+        protectedRoadCount: screenedProtectedRoadCount,
+        protectedRoadNames: screenedProtectedRoadNames
       },
       engineeringRationale: engineeringRationale.trim(),
       schemaVersion: '2.0.0',

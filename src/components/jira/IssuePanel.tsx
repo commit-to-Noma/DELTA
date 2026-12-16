@@ -452,14 +452,18 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
               <div className="bg-white p-2 rounded border border-gray-200 col-span-2 sm:col-span-1">
                 <span className="text-gray-500 block text-[9px] uppercase">RESTORED CORRIDORS</span>
                 <span className="text-gray-800 font-bold">
-                  {protectedRoads && protectedRoads.length > 0 ? `${protectedRoads.length} restored` : 'Maintained'}
+                  {protectedRoads && protectedRoads.length > 0 ? `${protectedRoads.length} restored` : '0 restored'}
                 </span>
               </div>
             </div>
 
-            {protectedRoads && protectedRoads.length > 0 && (
+            {protectedRoads && protectedRoads.length > 0 ? (
               <div className="text-[10px] text-gray-600 pt-1">
                 <span className="text-gray-700 font-bold">Passable corridors:</span> {protectedRoads.join(', ')}
+              </div>
+            ) : (
+              <div className="text-[10px] text-gray-600 pt-1">
+                No road or hospital change attributable to placement
               </div>
             )}
           </div>
