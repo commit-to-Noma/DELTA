@@ -33,11 +33,11 @@ async function listSpaces(options) {
   const client = options.customConfluenceClient;
   if (typeof client?.listSpaces === 'function') return await client.listSpaces();
   if (typeof client?.requestConfluence === 'function') {
-    const data = await client.requestConfluence('/wiki/api/v2/spaces?limit=5', { method: 'GET' });
+    const data = await client.requestConfluence('/wiki/api/v2/spaces?limit=50', { method: 'GET' });
     return data?.results || data?.values || [];
   }
   if (hasForgeRuntime()) {
-    const resp = await api.asApp().requestConfluence(route`/wiki/api/v2/spaces?limit=5`);
+    const resp = await api.asApp().requestConfluence(route`/wiki/api/v2/spaces?limit=50`);
     if (!resp.ok) throw new Error(`Confluence space discovery failed with HTTP ${resp.status}: ${await resp.text()}`);
     const data = await resp.json();
     return data?.results || data?.values || [];
