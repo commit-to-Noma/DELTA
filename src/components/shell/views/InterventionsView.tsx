@@ -53,6 +53,8 @@ import {
 import { CanvasLayerDock } from '../../simulation/CanvasLayerDock';
 import { prepareWorkOrderFromDecision, saveStoredWorkOrder } from '../../../simulation/workOrderEngine';
 import { formatPeakDepthDeltaCm } from '../../../simulation/phase2Ux';
+import { evaluateHospitalAccess, evaluateRoadPassability } from '../../../simulation/disruptionEngine';
+import { countImpassableCorridors, getImpassableCorridors, getUniqueRoadCorridors } from '../../../simulation/impassableCorridors';
 
 interface InterventionsViewProps {
   onNavigateToDecisions?: () => void;
@@ -423,6 +425,56 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
     }
   };
 
+  const placementExcludedCells = React.useMemo(() => {
+    const nx = dataset.metadata.grid.nx;
+    const cells = new Set<number>();
+    if (selectedPlanId === 'plan-custom') {
+      for (const action of customActions) {
+        if (action.type === 'BARRIER' || action.type === 'PUMP') {
+          cells.add(action.row * nx + action.col);
+        }
+      }
+    } else if (selectedPlanId === 'plan-alpha') {
+      const barrierCells = AUTHORITATIVE_INTERVENTIONS['plan-alpha'].physicalParameters.barrierCells || [];
+      for (const [r, c] of barrierCells) cells.add(r * nx + c);
+    } else if (selectedPlanId === 'plan-beta') {
+      const pumpCell = AUTHORITATIVE_INTERVENTIONS['plan-beta'].physicalParameters.pumpCell;
+      if (pumpCell) cells.add(pumpCell[0] * nx + pumpCell[1]);
+    }
+    return cells;
+  }, [selectedPlanId, customActions, dataset.metadata.grid.nx]);
+
+  const screenedComparison = React.useMemo(() => {
+    if (!evaluationResult || !selectedPlanMetrics) return null;
+    const baseHospitals = evaluateHospitalAccess(dataset, evaluationResult.baseline.waterDepth, placementExcludedCells);
+    const planHospitals = evaluateHospitalAccess(dataset, selectedPlanMetrics.waterDepth, placementExcludedCells);
+    const baseRoads = evaluateRoadPassability(dataset, evaluationResult.baseline.waterDepth, undefined, placementExcludedCells);
+    const planRoads = evaluateRoadPassability(dataset, selectedPlanMetrics.waterDepth, undefined, placementExcludedCells);
+    const baseImpassableCount = countImpassableCorridors(baseRoads);
+    const planImpassableCount = countImpassableCorridors(planRoads);
+    const baseImpassableNames = new Set(getImpassableCorridors(baseRoads).map((r) => String(r.name || r.roadId || '')));
+    const planImpassableNames = new Set(getImpassableCorridors(planRoads).map((r) => String(r.name || r.roadId || '')));
+    const improvedRoadNames = Array.from(baseImpassableNames).filter((name) => !planImpassableNames.has(name));
+    const worsenedRoadNames = Array.from(planImpassableNames).filter((name) => !baseImpassableNames.has(name));
+    const clearedHospitals = baseHospitals
+      .filter((bh, idx) => bh.status !== 'ACCESSIBLE' && planHospitals[idx]?.status === 'ACCESSIBLE')
+      .map((h) => h.name);
+    const totalCorridors = getUniqueRoadCorridors(baseRoads).length || 5;
+    return {
+      baseHospitals,
+      planHospitals,
+      baseRoads,
+      planRoads,
+      baseImpassableCount,
+      planImpassableCount,
+      improvedRoadNames,
+      worsenedRoadNames,
+      clearedHospitals,
+      totalCorridors,
+      netProtectedRoadCount: baseImpassableCount - planImpassableCount
+    };
+  }, [dataset, evaluationResult, selectedPlanMetrics, placementExcludedCells]);
+
   const planShortLabel =
     selectedPlanId === 'plan-custom'
       ? 'PLAN CUSTOM'
@@ -776,23 +828,19 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
       </div>
 
       {/* Compact 1-Row Outcome Scoreboard + Policy Tolerance Toggle */}
-      {evaluationResult && selectedPlanMetrics && (
+      {evaluationResult && selectedPlanMetrics && screenedComparison && (
         <div className="bg-onyx-900 border border-onyx-800 rounded px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
           {(() => {
-            const baseAtRiskHosp = evaluationResult.baseline.hospitals.filter((h) => h.status !== 'ACCESSIBLE');
-            const planAtRiskHosp = selectedPlanMetrics.hospitals.filter((h) => h.status !== 'ACCESSIBLE');
+            const baseAtRiskHosp = screenedComparison.baseHospitals.filter((h) => h.status !== 'ACCESSIBLE');
+            const planAtRiskHosp = screenedComparison.planHospitals.filter((h) => h.status !== 'ACCESSIBLE');
             const baseReachable = 5 - baseAtRiskHosp.length;
             const planReachable = 5 - planAtRiskHosp.length;
-            const clearedHosp = baseAtRiskHosp
-              .filter((bh) => !planAtRiskHosp.some((ph) => ph.name === bh.name))
-              .map((h) => h.name);
+            const clearedHosp = screenedComparison.clearedHospitals;
 
-            const baseImpassable = evaluationResult.baseline.impassableRoadCount;
-            const planImpassable = selectedPlanMetrics.impassableRoadCount;
-            const totalCorridors = new Set(evaluationResult.baseline.roads.map((r) => r.name)).size || 5;
-            const basePassable = Math.max(0, totalCorridors - baseImpassable);
-            const planPassable = Math.max(0, totalCorridors - planImpassable);
-            const clearedCorr = selectedDiff?.roadTransitions?.improvedRoadNames || [];
+            const basePassable = Math.max(0, screenedComparison.totalCorridors - screenedComparison.baseImpassableCount);
+            const planPassable = Math.max(0, screenedComparison.totalCorridors - screenedComparison.planImpassableCount);
+            const clearedCorr = screenedComparison.improvedRoadNames;
+            const noPlacementScreeningChange = clearedHosp.length === 0 && clearedCorr.length === 0;
 
             return (
               <div className="flex flex-wrap items-center gap-3">
@@ -811,7 +859,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <span className="text-storm-300">Corridors under 30 cm:</span>
                   <span className={`font-bold ${planPassable > basePassable ? 'text-emerald-300' : 'text-white'}`}>
-                    {basePassable}/{totalCorridors} → {planPassable}/{totalCorridors}
+                    {basePassable}/{screenedComparison.totalCorridors} → {planPassable}/{screenedComparison.totalCorridors}
                   </span>
                   {clearedCorr.length > 0 && (
                     <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 border border-emerald-700/70 text-[10px] text-emerald-300 font-bold">
@@ -819,6 +867,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     </span>
                   )}
                 </div>
+                {noPlacementScreeningChange && (
+                  <span className="text-[10px] text-storm-300 italic">
+                    No road or hospital change attributable to placement
+                  </span>
+                )}
               </div>
             );
           })()}
@@ -853,11 +906,16 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
         baselinePeakDepthM={evaluationResult?.baseline.maxWaterDepthM}
         avoidedVolumeM3={selectedDiff?.avoidedSurfaceVolumeM3}
         peakDepthReductionM={selectedDiff?.peakDepthReductionM}
-        protectedRoadNames={selectedDiff?.protectedRoadNames}
-        improvedHospitalNames={selectedDiff?.hospitalImprovements
+        protectedRoadNames={screenedComparison?.improvedRoadNames ?? selectedDiff?.protectedRoadNames}
+        improvedHospitalNames={screenedComparison?.clearedHospitals ?? selectedDiff?.hospitalImprovements
           .filter((hospital) => hospital.transition !== 'UNCHANGED')
           .map((hospital) => hospital.hospitalName)}
       />
+      {evaluationResult && (
+        <div className="text-[10px] font-mono text-storm-300 -mt-1 px-1">
+          50 m solve; ranking unchanged at 25 m; magnitudes are lower at 25 m.
+        </div>
+      )}
 
       {/* Confirmation Card after Approval */}
       {approvedRecord && (
@@ -1018,6 +1076,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                     {selectedDiff.avoidedSurfaceVolumeM3 >= 0 ? '+' : ''}
                     {selectedDiff.avoidedSurfaceVolumeM3.toLocaleString()} m³
                   </span>
+                  <span className="text-[9px] text-storm-300 block mt-0.5 leading-tight">
+                    50 m solve; ranking unchanged at 25 m; magnitudes are lower at 25 m
+                  </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Peak Δ (river channel cell)</span>
@@ -1037,8 +1098,8 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
                   <span className="text-[9px] text-storm-300 uppercase block">Net Road Screening Δ</span>
                   <span className="text-sm font-bold text-storm-100">
-                    {selectedDiff.roadTransitions.netProtectedRoadCount >= 0 ? '+' : ''}
-                    {selectedDiff.roadTransitions.netProtectedRoadCount} corridors
+                    {(screenedComparison?.netProtectedRoadCount ?? selectedDiff.roadTransitions.netProtectedRoadCount) >= 0 ? '+' : ''}
+                    {screenedComparison?.netProtectedRoadCount ?? selectedDiff.roadTransitions.netProtectedRoadCount} corridors
                   </span>
                 </div>
               </div>
@@ -1058,17 +1119,17 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
               </div>
 
               {/* Explicit Improved & Worsened Road Transitions */}
-              {(selectedDiff.roadTransitions.improvedRoadNames.length > 0 ||
-                selectedDiff.roadTransitions.worsenedRoadNames.length > 0) && (
+              {((screenedComparison?.improvedRoadNames ?? selectedDiff.roadTransitions.improvedRoadNames).length > 0 ||
+                (screenedComparison?.worsenedRoadNames ?? selectedDiff.roadTransitions.worsenedRoadNames).length > 0) && (
                 <div className="space-y-1 text-[10px] font-mono">
-                  {selectedDiff.roadTransitions.improvedRoadNames.length > 0 && (
+                  {(screenedComparison?.improvedRoadNames ?? selectedDiff.roadTransitions.improvedRoadNames).length > 0 && (
                     <div className="text-emerald-300 bg-emerald-950/30 border border-emerald-800/50 rounded px-2 py-1">
-                      Below 30cm screening tier: {selectedDiff.roadTransitions.improvedRoadNames.join(', ')}
+                      Below 30cm screening tier: {(screenedComparison?.improvedRoadNames ?? selectedDiff.roadTransitions.improvedRoadNames).join(', ')}
                     </div>
                   )}
-                  {selectedDiff.roadTransitions.worsenedRoadNames.length > 0 && (
+                  {(screenedComparison?.worsenedRoadNames ?? selectedDiff.roadTransitions.worsenedRoadNames).length > 0 && (
                     <div className="text-red-300 bg-red-950/30 border border-red-800/50 rounded px-2 py-1">
-                      Worsened to ≥30cm: {selectedDiff.roadTransitions.worsenedRoadNames.join(', ')}
+                      Worsened to ≥30cm: {(screenedComparison?.worsenedRoadNames ?? selectedDiff.roadTransitions.worsenedRoadNames).join(', ')}
                     </div>
                   )}
                 </div>
@@ -1358,11 +1419,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             {/* Hospitals */}
             <div className="bg-onyx-950 border border-onyx-800 rounded overflow-hidden">
               <div className="px-2.5 py-1.5 bg-onyx-900 border-b border-onyx-800 text-[10px] font-bold uppercase text-storm-200">
-                Critical Healthcare Facilities ({evaluationResult.baseline.atRiskHospitalCount} → {selectedPlanMetrics.atRiskHospitalCount} at risk)
+                Critical Healthcare Facilities ({(screenedComparison?.baseHospitals ?? evaluationResult.baseline.hospitals).filter((h) => h.status !== 'ACCESSIBLE').length} → {(screenedComparison?.planHospitals ?? selectedPlanMetrics.hospitals).filter((h) => h.status !== 'ACCESSIBLE').length} at risk)
               </div>
               <div className="divide-y divide-onyx-850">
-                {evaluationResult.baseline.hospitals.map((baseH, idx) => {
-                  const planH = selectedPlanMetrics.hospitals[idx];
+                {(screenedComparison?.baseHospitals ?? evaluationResult.baseline.hospitals).map((baseH, idx) => {
+                  const planH = (screenedComparison?.planHospitals ?? selectedPlanMetrics.hospitals)[idx];
                   const improved = baseH.status !== 'ACCESSIBLE' && planH && planH.status === 'ACCESSIBLE';
                   const statusTone = (status: string) =>
                     status === 'ACCESSIBLE'
@@ -1392,14 +1453,16 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             {/* Top Affected Roads */}
             <div className="bg-onyx-950 border border-onyx-800 rounded overflow-hidden">
               <div className="px-2.5 py-1.5 bg-onyx-900 border-b border-onyx-800 text-[10px] font-bold uppercase text-storm-200">
-                Key Emergency Corridors ({evaluationResult.baseline.impassableRoadCount} → {selectedPlanMetrics.impassableRoadCount} ≥30 cm)
+                Key Emergency Corridors ({screenedComparison?.baseImpassableCount ?? evaluationResult.baseline.impassableRoadCount} → {screenedComparison?.planImpassableCount ?? selectedPlanMetrics.impassableRoadCount} ≥30 cm)
               </div>
               <div className="divide-y divide-onyx-850">
                 {(() => {
                   // Aggregate by unique corridor name (max depth across segments) so table rows match countImpassableCorridors 1-to-1
                   const byCorridor = new Map<string, { name: string; roadId: string; baseMaxM: number; planMaxM: number }>();
-                  for (const baseR of evaluationResult.baseline.roads) {
-                    const planR = selectedPlanMetrics.roads.find((r) => r.roadId === baseR.roadId);
+                  const baseRoadsList = screenedComparison?.baseRoads ?? evaluationResult.baseline.roads;
+                  const planRoadsList = screenedComparison?.planRoads ?? selectedPlanMetrics.roads;
+                  for (const baseR of baseRoadsList) {
+                    const planR = planRoadsList.find((r) => r.roadId === baseR.roadId);
                     const planDepth = planR?.maxDepthM ?? baseR.maxDepthM;
                     const existing = byCorridor.get(baseR.name);
                     if (!existing) {
@@ -1435,6 +1498,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 })()}
               </div>
             </div>
+          </div>
+          <div className="text-[10px] font-mono text-storm-300 pt-1">
+            Placement-occupied cells (barrier/pump footprint) are excluded from road and hospital screening statistics.
           </div>
         </div>
       )}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { loadBostonCatchment } from '../../src/data/catchmentLoader';
-import { executeSpatialDisruptionComparison } from '../../src/simulation/disruptionEngine';
+import {
+  evaluateHospitalAccess,
+  evaluateRoadPassability,
+  executeSpatialDisruptionComparison
+} from '../../src/simulation/disruptionEngine';
+import { countImpassableCorridors } from '../../src/simulation/impassableCorridors';
 import {
   AUTHORITATIVE_STRESS_PROFILES,
   evaluateCustomPlanOnExactGridAsync,
@@ -105,4 +110,46 @@ describe('Step 2 Full-Storm Consistency, Plan Custom 64x64 Parity & 4-Plan Ranki
     expect(ranked.recommendedPlanId).toBe('plan-custom');
     expect(ranked.orderedPlanIds[0]).toBe('plan-custom');
   });
+
+  it('excludes placement-occupied cells from road/hospital screening stats, removing the BCH/Longwood CLEARED artefact on Plan Custom', async () => {
+    const dataset = loadBostonCatchment();
+    const profile = AUTHORITATIVE_STRESS_PROFILES['reference-noaa-50yr'];
+    const disruptions = ['disruption-brookline-culvert', 'disruption-fenway-choke', 'disruption-sump-loss'];
+    const step1 = executeSpatialDisruptionComparison(dataset, disruptions, profile, 60.0);
+    const suggested = computeOptimalSandboxPlacements(dataset, step1.disrupted.waterDepth, step1.activeDisruptions);
+    const step2 = await executeMultiScenarioEvaluationAsync(
+      dataset,
+      profile,
+      profile.totalRainfallMm / profile.durationHours,
+      60.0,
+      disruptions,
+      { maxSubStepSeconds: 5.0, coarsenFactor: 2 }
+    );
+    const custom = await evaluateCustomPlanOnExactGridAsync(
+      dataset,
+      profile,
+      disruptions,
+      suggested,
+      step2.baseline,
+      60.0,
+      { maxSubStepSeconds: 5.0, coarsenFactor: 2 }
+    );
+
+    const nx = dataset.metadata.grid.nx;
+    const excludedCells = new Set(
+      suggested
+        .filter((a) => a.type === 'BARRIER' || a.type === 'PUMP')
+        .map((a) => a.row * nx + a.col)
+    );
+
+    const baseHosp = evaluateHospitalAccess(dataset, step2.baseline.waterDepth, excludedCells);
+    const planHosp = evaluateHospitalAccess(dataset, custom.metrics.waterDepth, excludedCells);
+    const baseRoads = evaluateRoadPassability(dataset, step2.baseline.waterDepth, undefined, excludedCells);
+    const planRoads = evaluateRoadPassability(dataset, custom.metrics.waterDepth, undefined, excludedCells);
+
+    expect(baseHosp.filter((h) => h.status !== 'ACCESSIBLE').length).toBe(
+      planHosp.filter((h) => h.status !== 'ACCESSIBLE').length
+    );
+    expect(countImpassableCorridors(baseRoads)).toBe(countImpassableCorridors(planRoads));
+  }, 120000);
 });

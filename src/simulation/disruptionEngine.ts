@@ -156,7 +156,8 @@ export const AUTHORITATIVE_DISRUPTIONS: DisruptionScenario[] = [
  */
 export function evaluateHospitalAccess(
   dataset: BostonCatchmentDataset,
-  waterDepth: Float64Array
+  waterDepth: Float64Array,
+  excludedCells?: ReadonlySet<number>
 ): HospitalImpact[] {
   const { nx, ny } = dataset.metadata.grid;
 
@@ -165,7 +166,7 @@ export function evaluateHospitalAccess(
     const depthM = waterDepth[r * nx + c] || 0;
     const campusElev = dataset.elevationMatrix[r]?.[c] ?? 0;
 
-    // Check perimeter 8-neighborhood
+    // Check perimeter 8-neighborhood (excluding placement-occupied cells when supplied)
     let perimeterMax = 0;
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
@@ -173,19 +174,23 @@ export function evaluateHospitalAccess(
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= 0 && nr < ny && nc >= 0 && nc < nx) {
-          const pd = waterDepth[nr * nx + nc] || 0;
+          const idx = nr * nx + nc;
+          if (excludedCells?.has(idx)) continue;
+          const pd = waterDepth[idx] || 0;
           if (pd > perimeterMax) perimeterMax = pd;
         }
       }
     }
 
-    // Check named access arteries
+    // Check named access arteries (excluding placement-occupied cells when supplied)
     const accessRoutesStatus: HospitalAccessRouteDetail[] = fac.accessArteries.map((arteryName) => {
       let arteryMaxDepth = 0;
       for (const road of dataset.criticalRoads) {
         if (road.name.toLowerCase().includes(arteryName.toLowerCase()) || arteryName.toLowerCase().includes(road.name.toLowerCase())) {
           for (const [rr, cc] of road.gridCells) {
-            const rd = waterDepth[rr * nx + cc] || 0;
+            const idx = rr * nx + cc;
+            if (excludedCells?.has(idx)) continue;
+            const rd = waterDepth[idx] || 0;
             if (rd > arteryMaxDepth) arteryMaxDepth = rd;
           }
         }
@@ -253,7 +258,8 @@ export function evaluateHospitalAccess(
 export function evaluateRoadPassability(
   dataset: BostonCatchmentDataset,
   waterDepth: Float64Array,
-  baselineImpassableSet?: Set<string>
+  baselineImpassableSet?: Set<string>,
+  excludedCells?: ReadonlySet<number>
 ): RoadPassabilityImpact[] {
   const { nx } = dataset.metadata.grid;
   const impacts: RoadPassabilityImpact[] = [];
@@ -264,9 +270,13 @@ export function evaluateRoadPassability(
     let passableCount = 0;
     let cautionCount = 0;
     let impassableCount = 0;
+    let totalCells = 0;
 
     for (const [r, c] of road.gridCells) {
-      const d = waterDepth[r * nx + c] || 0;
+      const idx = r * nx + c;
+      if (excludedCells?.has(idx)) continue;
+      totalCells++;
+      const d = waterDepth[idx] || 0;
       if (d > maxDepth) maxDepth = d;
       sumDepth += d;
 
@@ -275,7 +285,6 @@ export function evaluateRoadPassability(
       else passableCount++;
     }
 
-    const totalCells = road.gridCells.length;
     const avgDepth = totalCells > 0 ? sumDepth / totalCells : 0;
 
     let status: RoadPassabilityImpact['status'] = 'DRY_PASSABLE';
