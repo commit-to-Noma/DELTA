@@ -1396,5 +1396,69 @@ describe('Task 0.7.1.3: Hardened Authorization, Uncertainty & Provenance Suite (
     expect(createdPayloads[1].fields.summary).toBe('[Mobile Pump Crew] Plan Custom: Multi-Point Staging');
     expect(createdPayloads[1].fields.summary).not.toContain('—');
   });
+
+  it('links only originating field-report issues and matching-decision issues, excluding older DELTA dispatches and subtasks', async () => {
+    const store = new Map<string, any>();
+    const storage = {
+      async get(key: string) { return store.get(key); },
+      async set(key: string, val: any) { store.set(key, val); },
+      async delete(key: string) { store.delete(key); }
+    };
+    const decision = {
+      ...SAMPLE_APPROVED_DECISION_BETA,
+      decisionId: 'DEC-LINK-FILTER',
+      linkedIssueKey: undefined,
+      projectKey: 'PLAT',
+      humanApprover: { displayName: 'Nomathemba Ncube', role: 'Incident Commanders' }
+    };
+    await seedSimulationSnapshotsIn(storage, decision.scenarioHash);
+    await recordDecision(
+      decision,
+      storage,
+      { ...COMMANDER_AUTH, accountId: 'acc-commander-1', displayName: 'Nomathemba Ncube' }
+    );
+
+    const linkedTargets: string[] = [];
+    const jiraClient = {
+      async requestJira(path: string, opts: any = {}) {
+        if (path === '/rest/api/3/project/PLAT') {
+          return { issueTypes: [{ name: 'Task', subtask: false }, { name: 'Subtask', subtask: true }] };
+        }
+        if (path === '/rest/api/3/issue' && opts.method === 'POST') {
+          const body = opts.body;
+          if (body?.fields?.issuetype?.name === 'Subtask') {
+            return { id: '201', key: 'PLAT-301', self: 'https://example.atlassian.net/rest/api/3/issue/201' };
+          }
+          return { id: '200', key: 'PLAT-300', self: 'https://example.atlassian.net/rest/api/3/issue/200' };
+        }
+        if (path === '/rest/api/3/search/jql') {
+          const parsedBody = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body;
+          if (String(parsedBody?.jql || '').includes('summary ~ "flood"')) {
+            return {
+              issues: [
+                { key: 'PLAT-10', fields: { summary: 'Emergency Sandbag Deployment - Longwood Ambulance Bay', labels: ['delta-flood'], issuetype: { subtask: false } } },
+                { key: 'PLAT-20', fields: { summary: 'FIELD DISPATCH: Plan Beta [DEC-OLD]', labels: ['delta-dispatch', 'DEC-OLD'], issuetype: { subtask: false } } },
+                { key: 'PLAT-21', fields: { summary: '[Mobile Pump Crew] Plan Beta', labels: ['delta-dispatch'], issuetype: { subtask: true } } },
+                { key: 'PLAT-22', fields: { summary: 'FIELD DISPATCH: Companion Task', labels: ['delta-dispatch', 'DEC-LINK-FILTER'], issuetype: { subtask: false } } }
+              ]
+            };
+          }
+          return { issues: [] };
+        }
+        if (path === '/rest/api/3/issueLink') {
+          linkedTargets.push(opts.body.outwardIssue.key);
+          return {};
+        }
+        return {};
+      }
+    };
+
+    const res: any = await createDispatchTicket(
+      { decisionId: 'DEC-LINK-FILTER', projectKey: 'PLAT' },
+      { ...AUTH_OPTIONS, customJiraClient: jiraClient, storageOverride: storage }
+    );
+    expect(res.success).toBe(true);
+    expect(linkedTargets).toEqual(['PLAT-10', 'PLAT-22']);
+  });
 });
 });

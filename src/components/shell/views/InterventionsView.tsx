@@ -6,7 +6,7 @@
  * an identical baseline under the shared active rainfall profile and active disruptions.
  *
  * Features:
- * - Synchronized Side-by-Side, Comparison Curtain, and Signed Δh Overlay canvas modes
+ * - Synchronized Side-by-Side, Comparison Curtain, and Δh overlay canvas modes
  * - Shared cell inspector displaying Baseline depth, Plan depth, and signed Δh = h_baseline - h_plan
  * - Honest adverse local ponding warnings (e.g., Plan Alpha surcharge)
  * - Discrete solver-derived temporal threshold screening (with explicit Δt resolution disclosure)
@@ -205,15 +205,12 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    invokeSafe('getSiteReadiness')
+    invokeSafe('getGovernanceSettings')
       .then((res: any) => {
         if (!active || confluenceUserToggledRef.current) return;
-        const hasConfluence = Boolean(
-          res?.confluenceReady ||
-          (Array.isArray(res?.confluenceSpaces) && res.confluenceSpaces.length > 0) ||
-          (Array.isArray(res?.spaces) && res.spaces.length > 0)
-        );
-        if (hasConfluence) {
+        const savedKey = typeof res?.data?.confluenceSpaceKey === 'string' ? res.data.confluenceSpaceKey.trim() : '';
+        if (savedKey) {
+          setConfluenceSpaceKey(savedKey);
           setPublishToConfluence(true);
         }
       })
@@ -522,9 +519,9 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
           createdAt: new Date().toISOString()
         };
         setApprovedRecord(saved);
-        if (publishToConfluence) {
+        if (publishToConfluence && confluenceSpaceKey.trim()) {
           try {
-            const pub: any = await invokeSafe('publishAuditToConfluence', { decisionId: saved.decisionId, spaceKey: confluenceSpaceKey.trim() || undefined });
+            const pub: any = await invokeSafe('publishAuditToConfluence', { decisionId: saved.decisionId, spaceKey: confluenceSpaceKey.trim() });
             if (pub?.success) {
               setConfluencePageUrl(pub.pageUrl || null);
               if (pub.pageUrl) {
@@ -532,9 +529,11 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 setApprovedRecord(saved);
                 try { localStorage.setItem('delta_confluence_audit_url', pub.pageUrl); } catch { /* non-fatal */ }
               }
-              setConfluenceNotice(`Audit page published to Confluence space ${pub.spaceKey || confluenceSpaceKey || '(auto-discovered)'}${pub.pageId ? ` (page ${pub.pageId})` : ''}.`);
+              setConfluenceNotice(`Audit page published to Confluence space ${pub.spaceKey || confluenceSpaceKey.trim()}${pub.pageId ? ` (page ${pub.pageId})` : ''}.`);
             } else setConfluenceNotice(pub?.error?.message || pub?.message || 'Confluence audit export was not completed (requires Forge Confluence access).');
           } catch { setConfluenceNotice('Confluence audit export was not completed (requires Forge Confluence access).'); }
+        } else if (publishToConfluence) {
+          setConfluenceNotice('Confluence audit skipped: enter an explicit space key or save one in Governance Settings.');
         }
         registerNewDecision(saved);
         // Stage a real work order bound to the server-saved decision so Step 3
@@ -798,7 +797,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
             return (
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-storm-300">Hospitals Reachable:</span>
+                  <span className="text-storm-300">Hospitals screened accessible:</span>
                   <span className={`font-bold ${planReachable > baseReachable ? 'text-emerald-300' : 'text-white'}`}>
                     {baseReachable}/5 → {planReachable}/5
                   </span>
@@ -810,7 +809,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 </div>
                 <span className="text-onyx-700">|</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-storm-300">Passable Corridors:</span>
+                  <span className="text-storm-300">Corridors under 30 cm:</span>
                   <span className={`font-bold ${planPassable > basePassable ? 'text-emerald-300' : 'text-white'}`}>
                     {basePassable}/{totalCorridors} → {planPassable}/{totalCorridors}
                   </span>
@@ -1021,7 +1020,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-300 uppercase block">Peak Depth Δ</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Peak Δ (river channel cell)</span>
                   <span className="text-sm font-bold text-white">
                     {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
@@ -1523,7 +1522,7 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                   </span>
                 </div>
                 <div className="bg-onyx-900/90 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] uppercase text-storm-300 block">Peak Depth Drop</span>
+                  <span className="text-[9px] uppercase text-storm-300 block">Peak Drop (river channel cell)</span>
                   <span className="text-white font-bold text-xs">
                     {formatPeakDepthDeltaCm(selectedDiff.peakDepthReductionM)}
                   </span>
@@ -1557,7 +1556,15 @@ export const InterventionsView: React.FC<InterventionsViewProps> = ({
                 <span>Publish audit playbook to Confluence</span>
               </label>
               {publishToConfluence && (
-                <input type="text" value={confluenceSpaceKey} onChange={(e) => setConfluenceSpaceKey(e.target.value)} placeholder="Space key (optional: first available space is auto-discovered)" aria-label="Confluence space key (optional)" className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-[11px] text-storm-100 placeholder-storm-500 focus:outline-none focus:border-cyan-500" />
+                <div className="space-y-1">
+                  <div className="text-[10px] text-storm-300">
+                    Target Confluence space:{' '}
+                    <span className={confluenceSpaceKey.trim() ? 'text-cyan-300 font-bold' : 'text-amber-300'}>
+                      {confluenceSpaceKey.trim() || 'Enter space key (required)'}
+                    </span>
+                  </div>
+                  <input type="text" value={confluenceSpaceKey} onChange={(e) => setConfluenceSpaceKey(e.target.value)} placeholder="Enter Confluence space key (e.g. OPS) - required to publish" aria-label="Confluence space key (required)" className="w-full bg-onyx-950 border border-onyx-700 rounded px-2.5 py-1.5 text-[11px] text-storm-100 placeholder-storm-500 focus:outline-none focus:border-cyan-500" />
+                </div>
               )}
               {confluenceNotice && <div className="text-[11px] text-cyan-300">{confluenceNotice}</div>}
             </div>

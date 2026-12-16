@@ -551,7 +551,7 @@ const AppShellInner: React.FC<AppShellProps> = ({ onExitToLanding }) => {
                 <div className="flex flex-wrap items-center justify-between gap-2 bg-onyx-900 border border-onyx-800 px-3.5 py-2.5 rounded-lg font-sans text-xs text-storm-300 backdrop-blur-sm shadow-sm">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-safety-orange animate-pulse" />
-                    <span>JIRA ISSUE PANEL CONTEXTUAL INTEGRATION</span>
+                    <span>JIRA ISSUE PANEL PREVIEW</span>
                   </div>
                   <div className="text-[11px] text-storm-300">
                     Contextual panel preview · Scenario Hash:{' '}

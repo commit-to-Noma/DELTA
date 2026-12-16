@@ -202,7 +202,7 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
     await expect(publishAuditToConfluence({ decisionId: 'DEC-CONF-1', spaceKey: 'OPS' }, {})).rejects.toThrow(/No Confluence space available|requires a Forge runtime/);
   });
 
-  it('Confluence export auto-discovers first space when key missing or unknown (e.g. DELTA)', async () => {
+  it('Confluence export requires explicit space key and never silently picks first space', async () => {
     await recordDecision({
       decisionId: 'DEC-CONF-2', scenarioHash: 'hash-3', status: 'APPROVED', linkedIssueKey: 'DEMO-21',
       chosenPlan: { planId: 'plan-beta', name: 'Plan Beta' }, engineeringRationale: 'Approved based on deterministic solver output.', humanApprover: { accountId: 'qm:commander-demo', displayName: 'Cmdr Demo' }
@@ -215,11 +215,11 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
         return { id: '999', _links: { base: 'https://example.atlassian.net', webui: '/wiki/spaces/FRESH/pages/999' } };
       }
     };
-    const noKey: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-2' }, { customConfluenceClient: client });
-    expect(noKey.success).toBe(true); expect(noKey.spaceKey).toBe('FRESH'); expect(noKey.spaceDiscovered).toBe(true); expect(noKey.pageUrl).toBe('https://example.atlassian.net/wiki/spaces/FRESH/pages/999');
+    await expect(publishAuditToConfluence({ decisionId: 'DEC-CONF-2' }, { customConfluenceClient: client })).rejects.toThrow(/No Confluence space key configured/);
+    await expect(publishAuditToConfluence({ decisionId: 'DEC-CONF-2', spaceKey: 'DELTA' }, { customConfluenceClient: client })).rejects.toThrow(/was not found/);
+    const explicitKey: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-2', spaceKey: 'FRESH' }, { customConfluenceClient: client });
+    expect(explicitKey.success).toBe(true); expect(explicitKey.spaceKey).toBe('FRESH'); expect(explicitKey.spaceDiscovered).toBe(false); expect(explicitKey.pageUrl).toBe('https://example.atlassian.net/wiki/spaces/FRESH/pages/999');
     expect(captured[0].space.key).toBe('FRESH');
-    const unknownKey: any = await publishAuditToConfluence({ decisionId: 'DEC-CONF-2', spaceKey: 'DELTA' }, { customConfluenceClient: client });
-    expect(unknownKey.spaceKey).toBe('FRESH'); expect(unknownKey.spaceDiscovered).toBe(true);
   });
 
   it('builds an absolute Confluence URL from the Forge site context when API links omit a base', async () => {
@@ -233,7 +233,7 @@ describe('Dynamic project binding, Admin fallback, TWG & Confluence', () => {
       humanApprover: { accountId: 'qm:commander-demo', displayName: 'Cmdr Demo' }
     }, null, { accountId: 'qm:commander-demo' });
     const result: any = await publishAuditToConfluence(
-      { decisionId: 'DEC-CONF-CONTEXT' },
+      { decisionId: 'DEC-CONF-CONTEXT', spaceKey: 'OPS' },
       {
         context: { siteUrl: 'https://one-atlas-xttm.atlassian.net' },
         customConfluenceClient: {

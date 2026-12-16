@@ -46,7 +46,7 @@
 
 ![DELTA End-to-End Walkthrough: Landing → 1. Simulate → 2. Decide → Approve → 3. Dispatch](docs/assets/delta-demo.gif)
 
-*Captured from DELTA (`1440×900`): Landing Page → Step 1 (`1. Simulate` + `Auto-Suggest`) → Step 2 (`2. Decide` + `Signed Δh Overlay`) → Commander Override Approval → Step 3 (`3. Dispatch` Jira Launchpad).*
+*Captured from DELTA (`1440×900`): Landing Page → Step 1 (`1. Simulate` + `Auto-Suggest`) → Step 2 (`2. Decide` + `Δh overlay`) → Commander Override Approval → Step 3 (`3. Dispatch` Jira Launchpad).*
 
 </div>
 
@@ -54,11 +54,11 @@
 
 ## Project Overview
 
-**DELTA** is an Atlassian Forge application (`Runs on Atlassian` eligible, zero external solver egress) built for **hospital healthcare operations, university/corporate campus facilities teams, and municipal emergency coordinators already running Jira**. Incident Commanders evaluate federal **NOAA Atlas 14** design-storm benchmarks (or upload any custom **2 MB JSON/GeoJSON catchment**) against real terrain, compare candidate field interventions on equal physical footing, record human-signed Decision Records in Forge KVS, and dispatch workload-balanced FEMA NIMS/ICS Task Forces natively across **Jira Software, Jira Work Management, or Jira Service Management** via Jira Platform REST v3 (`POST /rest/api/3/issue`, `write:jira-work`) with zero extra JSM licensing required, while a hard `jira:workflowValidator` gate blocks unapproved tickets from transitioning to `Done`.
+**DELTA** is an Atlassian Forge application (`Runs on Atlassian` eligible, zero external solver egress) built for **hospital healthcare operations, university/corporate campus facilities teams, and municipal emergency coordinators already running Jira**. Incident Commanders evaluate federal **NOAA Atlas 14** design-storm benchmarks (or upload any custom **2 MB JSON/GeoJSON catchment**) against real terrain, compare candidate field interventions on equal physical footing, record human-signed Decision Records in Forge KVS, and dispatch workload-balanced FEMA NIMS/ICS Task Forces tested on **Jira Software Cloud** via standard Jira Platform REST v3 (`POST /rest/api/3/issue`, `write:jira-work`), while a hard `jira:workflowValidator` gate blocks unapproved tickets from transitioning to `Done`.
 
 - **Primary Category:** `Apps for Specialized Industries` (Hospital Healthcare Operations, Campus Facilities & Municipal Emergency Management)
 - **Targeted Bonus Categories:** `Best Rovo Agents`, `Best app with Atlassian MCP`, `Best apps with Teamwork Graph integration`, and `Best Marketplace published app`
-- **Platform:** `Runs on Atlassian` eligible (100% Forge, Forge KVS only, zero external egress)
+- **Platform:** `Runs on Atlassian` eligible (eligible for the Runs on Atlassian program, Forge KVS only, zero external egress)
 
 ### 4-Track Bonus Prize Alignment
 
@@ -108,7 +108,7 @@
 | 1. Simulate: Command Center & Live Map Inspector | 2. Decide: 4-Plan Comparison & Signed $\Delta h$ Overlay |
 | :---: | :---: |
 | ![DELTA Command Center](docs/assets/delta-command-center.png) | ![DELTA Intervention Comparison](docs/assets/intervention-comparison.png) |
-| *64×64 USGS 3DEP / OSM flood depth map, `With Placements` emerald drawdown, hospital markers (`BCH`, `BWH`, `DFCI`, `BIDMC-W/E`), and right-side solver telemetry.* | *`Signed Δh Overlay` with `Plan Custom` hardware (`AUTO BARRIER` + `AUTO PUMP` arrow), `Outcome Scoreboard`, and `Policy Tolerance` (`0 / 3 / 5 cm`) toggle.* |
+| *64×64 USGS 3DEP / OSM flood depth map, `With Placements` emerald drawdown, hospital markers (`BCH`, `BWH`, `DFCI`, `BIDMC-W/E`), and right-side solver telemetry.* | *`Δh overlay` with `Plan Custom` hardware (`AUTO BARRIER` + `AUTO PUMP` arrow), `Hospitals screened accessible` / `Corridors under 30 cm` scoreboard, and `Policy Tolerance` (`0 / 3 / 5 cm`) toggle.* |
 
 | 3. Dispatch: Minimalist Jira Launchpad (Core 6) | 4. Enforce: Live Jira Workflow Gate (`PLAT-33525`) |
 | :---: | :---: |

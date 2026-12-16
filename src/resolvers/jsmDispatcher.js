@@ -241,7 +241,7 @@ async function addWatchersSafely(issueKey, accountIds, { customJiraClient, hasFo
   return added;
 }
 
-async function linkRelatedOpenIssuesSafely(projectKey, createdIssueKey, excludeKeys, { customJiraClient, hasForgeRuntime }) {
+async function linkRelatedOpenIssuesSafely(projectKey, createdIssueKey, excludeKeys, { customJiraClient, hasForgeRuntime, decisionId, operationId }) {
   const linkedKeys = [];
   const jql = `project = "${projectKey}" AND statusCategory != Done AND (summary ~ "flood" OR summary ~ "drainage" OR summary ~ "culvert" OR labels = "delta-flood") ORDER BY updated DESC`;
   try {
@@ -251,14 +251,14 @@ async function linkRelatedOpenIssuesSafely(projectKey, createdIssueKey, excludeK
     } else if (customJiraClient?.requestJira) {
       const res = await customJiraClient.requestJira('/rest/api/3/search/jql', {
         method: 'POST',
-        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status'] })
+        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status', 'labels', 'issuetype'] })
       });
       issues = Array.isArray(res?.issues) ? res.issues : [];
     } else if (hasForgeRuntime) {
       const resp = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status'] })
+        body: JSON.stringify({ jql, maxResults: 10, fields: ['summary', 'status', 'labels', 'issuetype'] })
       });
       if (resp.ok) {
         const parsed = await resp.json();
@@ -268,8 +268,24 @@ async function linkRelatedOpenIssuesSafely(projectKey, createdIssueKey, excludeK
 
     const excluded = new Set([createdIssueKey, ...excludeKeys]);
     const targets = issues
+      .filter((issue) => {
+        const key = issue?.key;
+        if (!key || excluded.has(key)) return false;
+        const fields = issue?.fields || {};
+        if (fields.issuetype?.subtask) return false;
+        const summary = String(fields.summary || '');
+        const labels = Array.isArray(fields.labels) ? fields.labels : [];
+        const sharesDecisionLabel = Boolean(
+          (decisionId && labels.includes(decisionId)) ||
+          (operationId && labels.includes(operationId))
+        );
+        if (sharesDecisionLabel) return true;
+        if (labels.includes('delta-dispatch') || /^FIELD DISPATCH:/i.test(summary)) {
+          return false;
+        }
+        return true;
+      })
       .map((i) => i?.key)
-      .filter((k) => k && !excluded.has(k))
       .slice(0, 3);
 
     for (const targetKey of targets) {
@@ -1162,12 +1178,12 @@ export async function createDispatchTicket(dispatchOrder, options = {}) {
     }
   }
 
-  // 9c. Link up to 3 open related flood/drainage issues in Jira ("Linked work items")
+  // 9c. Link originating field-report issues or issues sharing this decision label (never older DELTA dispatches or subtasks)
   const linkedWorkItems = await linkRelatedOpenIssuesSafely(
     projectKey,
     createdIssue.key,
     specialistSubtasks.map((s) => s.issueKey).filter(Boolean),
-    { customJiraClient, hasForgeRuntime }
+    { customJiraClient, hasForgeRuntime, decisionId: decision.decisionId, operationId }
   );
 
   // 10. Persist Completed Dispatch Record into KVS

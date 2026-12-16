@@ -226,7 +226,10 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
 
   const panelState = issuePanelState({ issueKey, isLoading, linkedDecision });
   const panelSummary = buildPanelDecisionSummary(linkedDecision);
-  const confluenceAuditUrl = storedConfluenceAuditUrl();
+  const resolvedConfluenceUrl =
+    (linkedDecision as any)?.confluencePageUrl ||
+    (linkedDecision as any)?.confluenceAuditUrl ||
+    storedConfluenceAuditUrl();
 
   const rationale = linkedDecision?.engineeringRationale || linkedDecision?.notes || linkedDecision?.chosenPlan?.tradeOffSummary;
   const avoidedVol = linkedDecision?.differentialMetrics?.avoidedSurfaceVolumeM3;
@@ -240,8 +243,8 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
     snapshot?.evaluation?.status === 'COMPLETED_EVALUATION' &&
     simulationMatchesEvaluation(snapshotRun, snapshotEvaluation)
   );
-  const planBeta = snapshotMatchesEvaluation
-    ? snapshotEvaluation?.differentials?.['plan-beta']
+  const evaluatedPlanDiff = snapshotMatchesEvaluation
+    ? (snapshotEvaluation?.differentials?.['plan-custom'] || snapshotEvaluation?.differentials?.['plan-beta'])
     : null;
 
   return (
@@ -255,6 +258,11 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
           <div>
             <div className={`font-bold text-sm tracking-wide flex items-center gap-2 ${darkTheme ? 'text-white' : 'text-gray-900'}`}>
               <span>DELTA HYDRAULIC DECISION CONTEXT</span>
+              {!issueKey && (
+                <span className={`text-[10px] px-2 py-0.5 rounded border font-mono ${darkTheme ? 'bg-amber-950/70 border-amber-700 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
+                  PREVIEW
+                </span>
+              )}
               {issueKey && (
                 <span className={`text-[10px] px-2 py-0.5 rounded border ${darkTheme ? 'bg-onyx-900 border-onyx-700 text-cyan-300' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
                   {issueKey}
@@ -358,7 +366,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                   : 'time unavailable'}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <span>Saved-run peak depth<br /><strong className={darkTheme ? 'text-cyan-300' : 'text-blue-700'}>
+                <span>Saved-run peak (river channel cell)<br /><strong className={darkTheme ? 'text-cyan-300' : 'text-blue-700'}>
                   {Number.isFinite(snapshotRun.maxWaterDepthM) ? `${snapshotRun.maxWaterDepthM} m` : '—'}
                 </strong></span>
                 <span>Saved-run surface storage<br /><strong className={darkTheme ? 'text-cyan-300' : 'text-blue-700'}>
@@ -366,10 +374,12 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                     ? `${Math.round(snapshotRun.currentStorageM3).toLocaleString()} m³`
                     : '—'}
                 </strong></span>
-                <span>Plan Beta avoided volume<br /><strong className={planBeta?.avoidedSurfaceVolumeM3 != null ? (darkTheme ? 'text-emerald-400' : 'text-green-700') : (darkTheme ? 'text-storm-400' : 'text-gray-500')}>
-                  {planBeta?.avoidedSurfaceVolumeM3 != null
-                    ? `${Math.round(planBeta.avoidedSurfaceVolumeM3).toLocaleString()} m³`
-                    : 'Pending Step 2 comparison'}
+                <span>Evaluated plan avoided volume<br /><strong className={evaluatedPlanDiff?.avoidedSurfaceVolumeM3 != null ? (darkTheme ? 'text-emerald-400' : 'text-green-700') : (darkTheme ? 'text-storm-400' : 'text-gray-500')}>
+                  {evaluatedPlanDiff?.avoidedSurfaceVolumeM3 != null
+                    ? `${Math.round(evaluatedPlanDiff.avoidedSurfaceVolumeM3).toLocaleString()} m³`
+                    : issueKey
+                      ? 'Not yet evaluated'
+                      : 'Preview only · open a Jira issue'}
                 </strong></span>
               </div>
             </>
@@ -382,7 +392,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
           )}
           {snapshotRun && !snapshotMatchesEvaluation && (
             <p className={`mt-1 text-[10px] ${darkTheme ? 'text-storm-300' : 'text-gray-500'}`}>
-              Plan Beta metrics are hidden until the saved run and evaluation have the same canonical scenario and disruption set.
+              Evaluated plan metrics are hidden until the saved run and evaluation share the same canonical scenario and disruption set.
             </p>
           )}
           <div className="flex flex-wrap gap-3 pt-2">
@@ -433,7 +443,7 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
               </div>
 
               <div className="bg-white p-2 rounded border border-gray-200">
-                <span className="text-gray-500 block text-[9px] uppercase">PEAK DEPTH DELTA</span>
+                <span className="text-gray-500 block text-[9px] uppercase">PEAK Δ (RIVER CHANNEL CELL)</span>
                 <span className="text-green-700 font-bold">
                   {depthDelta !== undefined ? `-${depthDelta.toFixed(3)} m` : 'Evaluated'}
                 </span>
@@ -461,11 +471,16 @@ export const IssuePanel: React.FC<IssuePanelProps> = ({
                 <span className="font-bold text-[11px] uppercase tracking-wider text-gray-800">Decision · {panelSummary.decisionId}</span>
                 <span className="text-[10px] text-gray-500">Signed: {panelSummary.approver}</span>
               </div>
+              {linkedDecision.scenarioHash && (
+                <div className="text-[10px] font-mono text-gray-600">
+                  Scenario hash: <span className="text-gray-900 font-bold">{linkedDecision.scenarioHash}</span>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-3 text-[11px]">
-                {confluenceAuditUrl ? (
-                  <a href={confluenceAuditUrl} target="_blank" rel="noreferrer" className="text-blue-700 underline font-bold">Confluence audit page</a>
+                {resolvedConfluenceUrl ? (
+                  <a href={resolvedConfluenceUrl} target="_blank" rel="noreferrer" className="text-blue-700 underline font-bold">Confluence audit page</a>
                 ) : (
-                  <span className="text-gray-500">Confluence audit link appears after Publish in Step 2.</span>
+                  <span className="text-gray-500">Confluence audit link appears when published with an explicit space key.</span>
                 )}
                 {linkedWorkOrder ? (
                   <span className="text-gray-800">Dispatch: <strong>{linkedWorkOrder.workOrderId}</strong> · {linkedWorkOrder.stage.replace(/_/g, ' ')}</span>

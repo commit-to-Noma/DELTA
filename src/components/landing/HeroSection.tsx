@@ -41,7 +41,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
             </div>
 
             <p className="text-sm sm:text-base text-storm-300 leading-relaxed font-sans max-w-2xl mb-6">
-              Built for <strong className="text-storm-100 font-semibold">hospital healthcare operations, campus facilities teams, and emergency coordinators already running Jira</strong>. When extreme rain threatens ambulance bays or campus infrastructure, <strong className="text-storm-100 font-semibold">DELTA</strong> runs deterministic 2D flood physics inside Atlassian Forge (preloaded with Boston Longwood or any uploaded <strong className="text-storm-100 font-semibold">2 MB GeoJSON catchment</strong>) and dispatches natively across Jira Software, Jira Work Management, or JSM with Confluence playbooks, Rovo insights, and workflow governance.
+              Built for <strong className="text-storm-100 font-semibold">hospital healthcare operations, campus facilities teams, and emergency coordinators already running Jira</strong>. When extreme rain threatens ambulance bays or campus infrastructure, <strong className="text-storm-100 font-semibold">DELTA</strong> runs deterministic 2D flood physics inside Atlassian Forge (preloaded with Boston Longwood or any uploaded <strong className="text-storm-100 font-semibold">2 MB GeoJSON catchment</strong>) and dispatches natively on Jira Software Cloud via standard Jira REST v3 with Confluence playbooks, Rovo insights, and workflow governance.
             </p>
 
             {/* Primary CTA and Spec Buttons */}
@@ -88,7 +88,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onEnterApp }) => {
               <ShieldCheck className="w-3.5 h-3.5 text-hydro-500" />
             </div>
             <div className="font-display font-semibold text-lg text-storm-100">Runs on Atlassian</div>
-            <div className="font-mono text-[10px] text-storm-300 mt-0.5">2D Physics Inside Your Tenant</div>
+            <div className="font-mono text-[10px] text-storm-300 mt-0.5">Eligible · Zero External Egress</div>
           </div>
 
           <div className="delta-fade-up bg-onyx-900/85 backdrop-blur-md p-3.5 rounded border border-onyx-800 hover:border-onyx-700 hover:-translate-y-0.5 transition-all duration-200 shadow-tactical" style={{ animationDelay: '120ms' }}>

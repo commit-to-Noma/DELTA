@@ -742,7 +742,7 @@ export const FloodSimulationView: React.FC = () => {
           {autoSuggestNotice && (
             <div className="text-[11px] font-mono text-cyan-200 bg-cyan-950/40 border border-cyan-800/60 rounded px-2.5 py-1.5" role="status">
               {autoSuggestNotice}
-              {sandboxResult ? ` · ${sandboxResult.summary}` : ''}
+              {sandboxResult ? ` · Placement side-effect: ${sandboxResult.summary}` : ''}
             </div>
           )}
 
@@ -1035,7 +1035,7 @@ export const FloodSimulationView: React.FC = () => {
                   </span>
                 </div>
                 <div className="bg-onyx-950 border border-onyx-800 rounded p-2">
-                  <span className="text-[9px] text-storm-300 uppercase block">Adverse Rise (≥1cm)</span>
+                  <span className="text-[9px] text-storm-300 uppercase block">Blockage effect vs nominal (≥1cm)</span>
                   <span className="text-sm font-bold text-amber-300">
                     {disruptionComparison.delta.adverseCellCount} cells (+{(disruptionComparison.delta.peakAdverseDepthRiseM * 100).toFixed(1)}cm)
                   </span>
@@ -1059,7 +1059,7 @@ export const FloodSimulationView: React.FC = () => {
                     {disruptionComparison.nominal.impassableRoadCount} → {disruptionComparison.disrupted.impassableRoadCount}
                     {disruptionComparison.delta.newlyImpassableRoads.length > 0 && (
                       <span className="text-red-400 ml-1">
-                        (+{disruptionComparison.delta.newlyImpassableRoads.length} newly ≥30cm segment{disruptionComparison.delta.newlyImpassableRoads.length === 1 ? '' : 's'})
+                        (+{Array.from(new Set(disruptionComparison.delta.newlyImpassableRoads.map((r) => r.name))).join(', ')})
                       </span>
                     )}
                   </span>

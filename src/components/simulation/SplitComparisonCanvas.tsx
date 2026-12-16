@@ -173,7 +173,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             }`}
           >
             <Layers className="w-3 h-3 text-emerald-400" />
-            <span>Signed Δh Overlay</span>
+            <span>Δh overlay</span>
           </button>
           <button
             type="button"
@@ -218,7 +218,7 @@ export const SplitComparisonCanvas: React.FC<SplitComparisonCanvasProps> = ({
             Convention: <span className="text-storm-200">Δh = h_baseline − h_plan</span>{' '}
             (<span className="text-emerald-400">+ drawdown</span> · <span className="text-amber-400">− adverse ponding</span>)
           </span>
-          <span className="text-cyan-300/90">Tip: use Signed Δh Overlay to spot localized drawdown.</span>
+          <span className="text-cyan-300/90">Tip: use Δh overlay to spot localized drawdown.</span>
         </div>
       </div>
 

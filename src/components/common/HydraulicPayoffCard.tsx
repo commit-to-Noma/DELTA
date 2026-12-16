@@ -67,7 +67,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
                 {isMetric(baselineVolumeM3) ? Math.round(baselineVolumeM3).toLocaleString() : '—'} m³
               </strong>
               <span className={`text-[10px] text-storm-300 block ${compact ? 'mt-0.5' : 'mt-1'}`}>
-                Peak depth {isMetric(baselinePeakDepthM) ? `${(baselinePeakDepthM * 100).toFixed(1)} cm` : '—'}
+                Peak (river channel cell) {isMetric(baselinePeakDepthM) ? `${(baselinePeakDepthM * 100).toFixed(1)} cm` : '—'}
               </span>
             </div>
 
@@ -79,7 +79,7 @@ export const HydraulicPayoffCard: React.FC<HydraulicPayoffCardProps> = ({
                 {isMetric(avoidedVolumeM3) ? volumeLabel(avoidedVolumeM3) : '—'}
               </strong>
               <span className={`text-[10px] text-storm-300 block ${compact ? 'mt-0.5' : 'mt-1'}`}>
-                Peak-depth change {isMetric(peakDepthReductionM) ? depthLabel(peakDepthReductionM) : '—'}
+                Peak change (river channel cell) {isMetric(peakDepthReductionM) ? depthLabel(peakDepthReductionM) : '—'}
               </span>
             </div>
           </div>
