@@ -12,7 +12,7 @@
 [![Tests](https://img.shields.io/badge/Vitest-376_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
 [![Tech Stack](https://img.shields.io/badge/Stack-Forge_·_React_·_TypeScript_·_2D_PDE-0F172A?style=for-the-badge)](manifest.yml)
 
-[Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Forge Shareable Install Link (Pending Final Production Freeze)](#judge-quick-start) · [Public YouTube Demo (<5 min, Pending Upload)](#demo-walkthrough) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](docs/PRIVACY.md)
+[Open Live Jira Project (`PLAT`)](https://one-atlas-xttm.atlassian.net/browse/PLAT-33511) · [Forge Shareable Install Link (Pending Final Production Freeze)](#judge-quick-start) · [Watch YouTube Demo](https://youtu.be/vibGFiLO0As) · [Rovo & MCP Tool Spec](mcp/SKILL.md) · [Privacy & Zero-Egress](docs/PRIVACY.md)
 
 </div>
 
@@ -44,9 +44,11 @@
 
 <div align="center">
 
-![DELTA End-to-End Walkthrough: Landing → 1. Simulate → 2. Decide → Approve → 3. Dispatch](docs/assets/delta-demo.gif)
+[![DELTA End-to-End Demo Video on YouTube](https://img.youtube.com/vi/vibGFiLO0As/maxresdefault.jpg)](https://youtu.be/vibGFiLO0As)
 
-*Captured from DELTA (`1440×900`): Landing Page → Step 1 (`1. Simulate` + `Auto-Suggest`) → Step 2 (`2. Decide` + `Δh overlay`) → Commander Override Approval → Step 3 (`3. Dispatch` Jira Launchpad).*
+**[▶ Watch Full DELTA Demo on YouTube](https://youtu.be/vibGFiLO0As)**
+
+*Live DELTA Walkthrough: Landing Page → Step 1 (`1. Simulate` + `Auto-Suggest`) → Step 2 (`2. Decide` + `Policy Tolerance` + `Commander Override`) → Confluence Audit Playbook → Step 3 (`3. Dispatch` Jira Issue, Subtasks & Issue Panel) → `jira:workflowValidator` Gate → Rovo `DELTA Hydraulic Advisor`.*
 
 </div>
 

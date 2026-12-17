@@ -16,10 +16,10 @@ One-page proof map for judges, auditors, and release verification. Code baseline
 | Live Jira Components & Core 6 Dispatch | Live `PLAT` plan-specific Components (`Mobile Pump Crew`, `Flood Barrier Crew`, `Culvert Jetting Crew`), live JQL workload balancing (`maxResults=50`), `(Component Lead · N open)` labels, named `@mention` crews + auto-Watchers, `delta-flood-impact-map.png` native Jira attachment, `Start/Due Date` + `Original Estimate`, `Linked work items` (`Relates`), Confluence playbook default-on + `remotelink`, and interactive ADF `taskList` subtask checklists | ✅ Verified in code & `tests/resolvers/jsmDispatcher.test.ts` |
 | Live Workflow Gate (`Done` block/pass) | Verified live on `PLAT-33525` (**BLOCKED**) and `PLAT-33522` (**PASSED**); unit-tested in `tests/resolvers/workflowValidator.test.ts` and `tests/resolvers/pass3-storage-and-strict-gate.test.ts` | ✅ Live-verified |
 | Live Rovo `simulate-what-if` | Live-verified on `DELTA Hydraulic Advisor` in `PLAT`: computes real drainage (`77.81 m³`), reports 10-minute screening burst disclosure, never fabricates hospital/vehicle clearance | ✅ Verified |
-| YouTube / Devpost / Marketplace | Final screen recording, Shareable Install Link, Marketplace review ticket, and Devpost submission pending | ⏳ Pending user promotion & recording |
+| YouTube / Devpost / Marketplace | Live YouTube demo published ([Watch Demo](https://youtu.be/vibGFiLO0As)); Shareable Install Link, Marketplace review ticket, and Devpost submission pending | ✅ Video Live |
 
 ## Final Pre-Submission Release Checklist
 1. Promote `v8.117.0` to `production` (`forge deploy -e production`) and generate the Forge Shareable Install Link.
 2. Test the Shareable Install Link on a fresh Atlassian Cloud site (including Rovo auto-chaining to `simulate-what-if`).
-3. Record the <5:00 YouTube demo video using [`docs/competition/VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) on `production`.
+3. Live YouTube demo video published: [https://youtu.be/vibGFiLO0As](https://youtu.be/vibGFiLO0As).
 4. Submit the Atlassian Marketplace review ticket, replace the two placeholder links in `README.md`, and submit on Devpost.
