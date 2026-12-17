@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/assets/delta-banner.jpg" alt="DELTA: Simulate. Decide. Dispatch. (2D Flood Physics in Jira · Runs on Atlassian)" width="100%" />
-
 # DELTA: Urban Flood Physics & Governed Jira Dispatch
 
 **Deterministic 2D flood hydraulics inside Atlassian Forge for hospital healthcare operations, campus facilities teams, and municipal emergency coordinators. Test which pump, barrier, or culvert clearance protects ambulance access, prove the math, and enforce human-signed approval gates before any field crew is dispatched.**
