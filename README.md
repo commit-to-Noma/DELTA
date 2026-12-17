@@ -8,7 +8,7 @@
 
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Specialized_Industries-0052CC?style=for-the-badge&logo=atlassian)](https://developer.atlassian.com/)
 [![Runs on Atlassian](https://img.shields.io/badge/Runs_on_Atlassian-Zero_External_Egress-36B37E?style=for-the-badge&logo=atlassian)](docs/PRIVACY.md)
-[![Rovo & MCP](https://img.shields.io/badge/Rovo_Agent_%2B_rovo%3Amcp-8_GET_Tools-FF5630?style=for-the-badge)](mcp/SKILL.md)
+[![Bonus Prize](https://img.shields.io/badge/Bonus_Prize-Best_Rovo_Agents-FF5630?style=for-the-badge&logo=atlassian)](skills/delta-hydraulic-advisor/SKILL.md)
 [![Tests](https://img.shields.io/badge/Vitest-378_Passing_(36_Suites)-22C55E?style=for-the-badge&logo=vitest)](tests/)
 [![Tech Stack](https://img.shields.io/badge/Stack-Forge_·_React_·_TypeScript_·_2D_PDE-0F172A?style=for-the-badge)](manifest.yml)
 
@@ -22,6 +22,7 @@
 
 - [Demo Walkthrough](#demo-walkthrough)
 - [Project Overview](#project-overview)
+- [Why DELTA for Specialized Industries & Best Rovo Agents](#why-delta-for-specialized-industries--best-rovo-agents)
 - [The Problem](#the-problem)
 - [Judge Quick Start](#judge-quick-start)
 - [See DELTA in Action](#see-delta-in-action)
@@ -62,11 +63,23 @@
 - **Targeted Bonus Prize:** `Best Rovo Agents` (dedicated `rovo:agent`, `rovo:skill`, and 8 read-only action modules)
 - **Platform:** `Runs on Atlassian` eligible (Forge KVS only, zero external solver egress)
 
-### Targeted Bonus Prize: Best Rovo Agents
+---
 
-| Bonus Track | DELTA Implementation | Code & Spec Evidence |
-| :--- | :--- | :--- |
-| **Best Rovo Agents** | `DELTA Hydraulic Advisor` (`rovo:agent` + `rovo:skill` backed by 8 read-only action modules) explains live simulation status, evaluates plan trade-offs, auto-chains to live `simulate-what-if` when KVS is unseeded, and refuses autonomous approval or dispatch. | [`manifest.yml`](manifest.yml), [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), [`src/resolvers/rovoExplanation.js`](src/resolvers/rovoExplanation.js), [`src/resolvers/index.js`](src/resolvers/index.js) |
+## Why DELTA for Specialized Industries & Best Rovo Agents
+
+### Main Category: Apps for Specialized Industries
+
+- **True 2D Flood Physics Inside Forge (Zero External Egress):** Runs a deterministic `Float64Array` 2D diffusive-wave PDE solver (`0.00%` mass-balance error) on **USGS 3DEP** elevation, **OpenStreetMap** roads/hospitals (`EPSG:26986`), and **NOAA Atlas 14** (`104.2 mm` 50-year benchmark) directly in Atlassian Forge, plus **2 MB custom JSON/GeoJSON catchment** import for any campus or district.
+- **Policy-Aware Trade-Off Governance & Hard Workflow Gate:** Incident Commanders toggle `Policy Tolerance` (`0 / 3 / 5 cm`), document a mandatory **Commander Override** when accepting localized rise (`+3.0 cm` on `~0.25 ha` to avoid `47,144 m³`), and enforce human-signed KVS records via `jira:workflowValidator` (verified live on [`PLAT-33571`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33571): blocked unlinked, passed after linking `DEC-MXQQLAZD-0155`).
+- **Field-Ready FEMA NIMS/ICS Jira Dispatch & Confluence Audit:** Creates workload-balanced Jira parent issues and 3 subtasks with `@mention` rosters, auto-Watchers, plan Components, `delta-flood-impact-map.png` visual attachment, interactive ADF `taskList` checklists ([`PLAT-33584`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33584), [`PLAT-33585`](https://one-atlas-xttm.atlassian.net/browse/PLAT-33585)), and opt-in Confluence audit playbooks (`DEC-MXROCHEJ-RI1A`).
+- **Scientific Honesty & Verification:** Separates `25 m` (`64×64`) playback from `50 m` (`32×32`) `Compare Plans` solves, excludes placement cells from road/hospital screening statistics (`0` screened corridors improved in this extreme 50-year run), and passes **`378 / 378` Vitest tests across `36` suites**.
+
+### Bonus Prize: Best Rovo Agents (`DELTA Hydraulic Advisor`)
+
+- **Dedicated `rovo:agent` + `rovo:skill` + 8 Read-Only Action Modules:** Grounded in [`manifest.yml`](manifest.yml) and [`skills/delta-hydraulic-advisor/SKILL.md`](skills/delta-hydraulic-advisor/SKILL.md), `DELTA Hydraulic Advisor` explains live flood metrics, compares candidate plans, and auto-chains into a `<2 s` server-side 2D PDE `simulate-what-if` screening burst (`rainfallScale`, `blockagePercentage`) even on a fresh site before KVS is seeded.
+- **Zero-Hallucination Truth Gate:** Enforced in [`src/resolvers/rovoExplanation.js`](src/resolvers/rovoExplanation.js) and verified by [`tests/rovo/`](tests/rovo/) so Rovo never invents flood depths, road closures, or hospital clearances outside tool outputs.
+- **Live Human-in-the-Loop Governance Refusal:** Demonstrated live at `03:47–03:52` in the [demo video](https://youtu.be/vibGFiLO0As): when asked to approve a plan or dispatch crews, `DELTA Hydraulic Advisor` explicitly refuses and directs the Incident Commander to sign off in DELTA Engine.
+- **Per-User Project Authorization:** Every Rovo and action call enforces `verifyProjectReadAccess` (`read:jira-work`) in [`src/resolvers/index.js`](src/resolvers/index.js).
 
 ### Additional Forge Platform Capabilities
 
