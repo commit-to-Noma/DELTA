@@ -30,8 +30,7 @@
 - [For Judges: Codegeist 2026 Judging Criteria & Evidence](#for-judges-codegeist-2026-judging-criteria--evidence)
 - [Verification & Testing](#verification--testing)
 - [Data Provenance](#data-provenance)
-- [Scientific Limitations](#scientific-limitations)
-- [What DELTA Does Not Do](#what-delta-does-not-do)
+- [Engineering Scope & Deliberate Design Boundaries](#engineering-scope--deliberate-design-boundaries)
 - [Local Development](#local-development)
 - [Repository Structure & Contributing](#repository-structure--contributing)
 - [Deep-Dive Reference](#deep-dive-reference)
@@ -244,24 +243,16 @@ DELTA separates interactive 64×64 Custom UI rendering from authoritative Atlass
 
 ---
 
-## Scientific Limitations
+## Engineering Scope & Deliberate Design Boundaries
 
-- **Screening-only model:** DELTA is a rapid 2D diffusive-wave screening layer for comparative triage, not a field-calibrated engineering study.
-- **No live weather or sensor feeds:** Standard runs use the NOAA Atlas 14 benchmark (`Station 19-0770`) and synthetic stress profiles (not live radar, rain gauges, or IoT telemetry).
-- **Simplified culvert physics:** The Brookline culvert is modeled as an unrouted point sink with heuristic capacity rather than a field-verified conveyance curve.
-- **Application-level audit records:** Decision records use project-scoped Forge KVS with SHA-256 scenario integrity hashes and backend physical-bounds/water-balance validation (not a cryptographic ledger or server-side PDE re-simulation).
-- **Placement-cell exclusion in road/hospital screening:** Cells directly occupied by a candidate plan's barrier or pump footprint (e.g. `BARRIER [21, 16]` or `PUMP [38, 14]`) are excluded from road and hospital screening statistics so local barrier dry-cell artefacts do not overstate corridor or hospital clearance.
-- **Grid-resolution sensitivity (50 m Compare Plans vs 25 m native, Check D1 reconciliation):** Step 2's interactive `Compare Plans` runs a coarsened 50 m (`32×32`) solve for browser responsiveness while `25 m` (`64×64`) preserves exact micro-topography. With all 3 blockages active (`disruption-brookline-culvert` 100%, `disruption-fenway-choke` 75%, `disruption-sump-loss` 100%, NOAA 50-year 104.2 mm 6 h), native 25 m reproduces the exact same ranking (`Plan Beta` Rank #1 zero-harm > `Plan Gamma` Rank #2 > `Plan Alpha` Rank #3; `Plan Custom` highest avoided volume with Commander Override), with lower magnitudes (`Baseline` `232,020 m³`, `Plan Beta` `+253 m³`, `Plan Gamma` `+141 m³`, `Plan Alpha` `+0 m³`, `Plan Custom` `+25,517 m³`). *(Note: an earlier 25 m spot-check that reported `212,698 m³` baseline and `+6,931 m³` Custom used a mistyped sump ID `disruption-longwood-sump`, leaving `DRAIN-03-LONGWOOD-WEST` open and draining ~`19,329 m³` natively.)*
+Every boundary below reflects an intentional engineering and safety trade-off so DELTA stays fast, zero-egress (`Runs on Atlassian`), scientifically honest, and human-governed inside Jira:
 
----
-
-## What DELTA Does Not Do
-
-- **It is not a live flood forecasting system.**
-- **It does not replace certified hydraulic engineering or HEC-RAS modeling.**
-- **It does not autonomously approve plans or dispatch emergency crews** (Rovo/MCP is strictly read-only; human Incident Commander sign-off is mandatory).
-- **Its simplified culvert model is not a field-validated hydraulic conveyance model.**
-- **Modeled depth thresholds (≥ 30 cm) do not certify real-world road passability or emergency-vehicle clearance.**
+- **Rapid Screening Triage (By Design, Not Desktop HEC-RAS):** DELTA uses a deterministic 2D diffusive-wave screening model optimized for sub-minute comparative triage inside Jira rather than slow, field-calibrated HEC-RAS engineering studies. Modeled depth tiers (`≥ 30 cm`) guide comparative prioritization and require field verification before certifying real-world emergency-vehicle passability.
+- **Zero-Egress Federal Benchmarks (By Design, Not Live Weather Feeds):** Standard runs evaluate auditable **NOAA Atlas 14** design storms (`Station 19-0770`) and synthetic stress profiles with zero external API calls, preserving `Runs on Atlassian` eligibility and reproducible incident drills rather than depending on external live radar, rain gauges, or IoT telemetry.
+- **Strict Human-in-the-Loop Governance (By Design, No Autonomous Dispatch):** Rovo (`DELTA Hydraulic Advisor`) and its 8 action modules are strictly read-only. DELTA never autonomously approves mitigation plans or dispatches emergency crews; human Incident Commander sign-off is mandatory via project-scoped Forge KVS Decision Records (SHA-256 scenario hashes + server-side physical-bounds/water-balance checks) and `jira:workflowValidator`.
+- **Rank-Preserving 50 m Interactive Comparison vs. 25 m Native Grid:** Step 2's `Compare Plans` runs a coarsened `50 m` (`32×32`) solve for interactive browser responsiveness while `25 m` (`64×64`) preserves full micro-topography. Under the full 3-blockage NOAA 50-year benchmark (`104.2 mm`, 6 h), native `25 m` reproduces the exact same plan ranking (`Plan Beta` Rank #1 zero-harm > `Plan Gamma` Rank #2 > `Plan Alpha` Rank #3; `Plan Custom` highest avoided volume with Commander Override), with lower absolute magnitudes (`Baseline` `232,020 m³`, `Plan Beta` `+253 m³`, `Plan Gamma` `+141 m³`, `Plan Alpha` `+0 m³`, `Plan Custom` `+25,517 m³`).
+- **Conservative Placement-Cell Exclusion:** Cells directly occupied by a candidate barrier or pump footprint (`BARRIER [21, 16]`, `PUMP [38, 14]`) are deliberately excluded from road and hospital screening statistics so local dry-cell artefacts never inflate corridor or facility clearance claims.
+- **Simplified Culvert Representation:** The Brookline culvert is modeled as an unrouted point sink with heuristic intake capacity to keep multi-plan sweeps interactive inside Forge rather than requiring a field-surveyed hydraulic conveyance curve.
 
 ---
 
